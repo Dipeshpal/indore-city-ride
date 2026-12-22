@@ -1,12 +1,14 @@
 # Indore City Ride
 
+[Play in your browser](https://indore-city-ride.vercel.app/) ? [Contributing](CONTRIBUTING.md)
+
 Run `npm ci` and `npm start` with Node and Python 3 installed. Open http://127.0.0.1:5185. The local server serves Three.js from node_modules.
 
 ## Riding
 
 Start tour takes you from Sarafa to Palasia via Rajwada, Krishnapura Chhatris, Mahatma Gandhi Marg, Shastri Flyover and Regal. The speed selector sets the tour pace and manual top speed. Use Go to for individual stops.
 
-- WASD or arrows to ride. Space brakes, Shift raises the manual limit to 100 km/h. Steering or pedalling takes over from the tour.
+- WASD or arrows to ride. Space brakes, The default limit is 100 km/h. Hold W or the up arrow to accelerate. Shift temporarily restores the maximum if a lower speed is selected. Steering or pedalling takes over from the tour.
 - Drag to look around. Release for automatic centering or press C. V cycles through full bike, aerial and first person. R returns to Rajwada.
 - Click the map or press M for the full route. North is up. Gold indicates the tour and mint marks your heading.
 - Press B for the bicycle bell. Sound starts on interaction and can be muted.
@@ -24,7 +26,7 @@ The tour uses a scripted path. Manual riding checks nearby walls, moving vehicle
 
 Run `npm run build` for the static production files in `dist`. Vercel builds them on deployment.
 
-With the server running and Python Playwright and Edge installed, use `python check.py` for screenshots, `python verify.py` for the tour and control checks and `python audit.py` for road clearance around Rajwada.
+With the server running and Python Playwright and Edge installed, use `python check.py` for screenshots, `python verify.py` for the tour and control checks and `python audit.py` for road clearance on mapped roads at least four metres wide.
 
 ## License
 

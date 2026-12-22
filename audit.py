@@ -1,7 +1,8 @@
+import sys
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 with sync_playwright() as p:
- b=p.chromium.launch(channel="msedge",args=['--enable-unsafe-swiftshader'])
+ b=p.chromium.launch(channel='msedge' if sys.platform=='win32' else 'chromium',args=['--enable-unsafe-swiftshader'])
  t=b.new_page()
  js=Path("ride.js").read_text(encoding="utf8")+"""
  window.audit=()=>{
@@ -11,7 +12,7 @@ with sync_playwright() as p:
  let edge=Infinity,hit=null,n=0
  for(let k=0;k<=l;k+=.35){
  const u=x+k*a/l,w=z+k*d/l
- if(Math.hypot(u-50,w+50)>360)continue
+ if(u < -600 || u>4170 || w < -1250 || w>435)continue
  for(let j=-width/2+.2;j<=width/2;j+=.35){
  const X=u+j*d/l,Z=w-j*a/l
  if(wall(X,Z,.23)){
@@ -30,3 +31,5 @@ with sync_playwright() as p:
  t.wait_for_function('!!window.audit')
  r=t.evaluate('audit()')
  print(len(r),r[:45])
+
+ assert not r, r[:10]

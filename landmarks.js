@@ -315,6 +315,63 @@ export function landmarks({ block, ring, face, sign, place, rand }) {
     0xbc411e,
   );
   shop(83, -17.2, Math.PI, 20, 2, 0x9d493b, "", red, 1);
+
+  // Palace return and the verandas facing the western exit of the square.
+  ring(
+    11,
+    -14.9,
+    0,
+    3.35,
+    [
+      [0, 1],
+      [5.65, 1],
+      [5.88, 1.08],
+      [6, 1.08],
+      [6, 0],
+    ],
+    0x867768,
+    8,
+  );
+  ring(
+    11,
+    -14.9,
+    6,
+    3.4,
+    [
+      [0, 1],
+      [9.2, 1],
+      [9.45, 1.1],
+      [10, 1.1],
+      [10, 0],
+    ],
+    0xf1dfb2,
+    8,
+  );
+  for (let j = 0; j < 8; j++)
+    place(11, -14.9, ((j + 0.5) * Math.PI) / 4, () => {
+      block(0, 3.17, 1.15, 0.12, 8, 2.3, 0x483131);
+      block(0, 3.26, 1.52, 0.28, 7.91, 0.16, sand);
+      for (let k = -3; k <= 3; k++)
+        block(k * 0.145, 3.26, 0.038, 0.04, 8, 2.3, iron);
+    });
+  place(37, -6.1, Math.PI - 0.32, () => {
+    block(0, -2.3, 10, 4.6, 0, 11, 0xb18564);
+    for (let floor = 0; floor < 3; floor++) {
+      const y = floor * 3.45;
+      block(0, 0.08, 9.5, 0.18, y + 0.25, 2.87, 0x392e27);
+      block(0, 0.45, 10, 0.95, y + 3.12, 0.28, 0x68402d);
+      for (let k = -2; k <= 2; k++)
+        block(k * 2.25, 0.68, 0.19, 0.2, y, 3.2, 0x815236);
+      if (floor) {
+        block(0, 0.82, 10, 0.12, y + 1.12, 0.1, 0xd6aa74);
+        for (let j = -21; j <= 21; j++)
+          block(j * 0.227, 0.81, 0.068, 0.1, y, 0.99, 0xc49163);
+      }
+    }
+  });
+  sign("USHA", 36.65, 2.54, -7.18, Math.PI - 0.32, 6.4, 0.82, 0xb12e21);
+  sign("orient", 36.65, 3.74, -7.18, Math.PI - 0.32, 6.4, 1, 0xcf552c);
+  sign("Indo Thai", 67.3, 8.2, -103.1, 0, 6.1, 1.24, 0x2a5884);
   // Treasure Island facade facing MG Road
   const angle = Math.PI - 0.26;
   place(2412, -397, angle, () => {
@@ -350,6 +407,56 @@ export function landmarks({ block, ring, face, sign, place, rand }) {
   }
   palm(2397, -399, 10);
   palm(2420, -405, 11);
+
+  // Pedestrian overbridge and planted divider outside Treasure Island.
+  place(2399, -416, -0.282, () => {
+    block(0, 0, 3.7, 34, 6.3, 0.45, 0x767671);
+    block(0, 0, 4, 34, 9.5, 0.2, 0x505455);
+    for (const side of [-1, 1]) {
+      for (let j = -16; j <= 16; j += 2)
+        block(side * 1.74, j, 0.12, 0.12, 6.7, 2.9, 0x3f474d);
+      block(side * 1.74, 0, 0.18, 34, 7.7, 0.14, 0xb6afa1);
+      block(side * 1.74, 0, 0.18, 34, 8.9, 0.14, 0x484844);
+    }
+    for (const z of [-16.6, 16.6]) block(0, z, 1.4, 0.85, 0, 6.4, 0x908a82);
+    for (let j = 0; j < 32; j++) {
+      const x = 1.85 + j * 0.34,
+        y = 6.28 - j * 0.196;
+      block(x, 16, 0.35, 2.55, y, 0.21, 0x8c8780);
+      for (const z of [14.74, 17.25])
+        block(x, z, 0.35, 0.09, y, 1.14, 0x506068);
+    }
+  });
+  for (let i = 0; i < 60; i++) {
+    const x = 2375 + i * 1.1,
+      z = -420.2 - (x - 2394.8) * 0.289 + 5.51;
+    if (Math.abs(x - 2395) < 6 || Math.abs(x - 2430) < 6) continue;
+    block(x, z, 1.1, 0.66, 0, 0.36, i % 2 ? iron : gold);
+    ring(
+      x,
+      z,
+      0.36,
+      0.47,
+      [
+        [0, 0.58],
+        [0.56, 1],
+        [0.8, 0.45],
+        [0.9, 0],
+      ],
+      i % 2 ? 0x4c7134 : 0x628544,
+      7,
+    );
+    for (let j = 0; j < 4; j++)
+      block(
+        x + rand() * 0.63 - 0.32,
+        z + rand() * 0.48 - 0.24,
+        0.09,
+        0.08,
+        1.1 + rand() * 0.12,
+        0.1,
+        0xdb4034,
+      );
+  }
   // Regal traffic island
   ring(
     1644,

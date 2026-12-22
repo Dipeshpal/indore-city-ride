@@ -1,6 +1,15 @@
 import { landmarks } from "./landmarks.js";
 import * as T from "./node_modules/three/build/three.module.js";
-export function decorate({ scene, block, vertices, tracks, rand, ring, face }) {
+export function decorate({
+  scene,
+  block,
+  vertices,
+  tracks,
+  rand,
+  ring,
+  face,
+  segments,
+}) {
   const shades = [0x9c2734, 0x154451, 0x236852, 0x203c73, 0xd35928];
   const signs = new Map(),
     panels = [];
@@ -36,6 +45,23 @@ export function decorate({ scene, block, vertices, tracks, rand, ring, face }) {
       vertices[k + 2] = z + u * Math.sin(a) + v * Math.cos(a);
     }
   }
+
+  // Reject any prop whose footprint would cover a mapped road, including junctions.
+  function clear(x, z, radius) {
+    for (const s of segments) {
+      const u = x - s.x,
+        v = z - s.z,
+        limit = s.width / 2 + radius;
+      if (
+        Math.abs(u) > Math.abs(s.a) + limit ||
+        Math.abs(v) > Math.abs(s.d) + limit
+      )
+        continue;
+      const t = Math.max(0, Math.min(1, (s.a * u + s.d * v) / (s.l * s.l)));
+      if ((u - t * s.a) ** 2 + (v - t * s.d) ** 2 < limit * limit) return false;
+    }
+    return true;
+  }
   let index = 0;
   for (const [k, path] of tracks.entries()) {
     if (k === 1) continue;
@@ -67,11 +93,11 @@ export function decorate({ scene, block, vertices, tracks, rand, ring, face }) {
               [-300, -148, -235, -375, -118].some((j) => Math.abs(j - X) < 5.6))
           )
             continue;
-          if (k === 1 && Math.hypot(A - 63, B + 60) < 30) continue;
-          if (k === 1 && A < 34 && B > -83) continue;
-          if (k === 1 && B > -39 && A < 98) continue;
+
           if (k === 2 && (X > 3220 || (X > 2300 && X < 2500))) continue;
           if (k === 2 && s < 0 && X > 1640) continue;
+          if (k === 0 && X < -380) continue;
+          if (k === 2 && !clear(A, B, 0.55)) continue;
           const id = index++ % 10,
             c = shades[id % 5],
             w = k === 0 ? 4.96 : k === 1 ? 5.74 : 8.7;
@@ -94,6 +120,7 @@ export function decorate({ scene, block, vertices, tracks, rand, ring, face }) {
               );
             continue;
           }
+          if (k === 2 && !clear(A + dx * 2.2, B + dz * 2.2, 5.25)) continue;
           const h = 6 + Math.floor(rand() * 3) * 3;
           place(A, B, a, () => {
             block(
@@ -155,6 +182,8 @@ export function decorate({ scene, block, vertices, tracks, rand, ring, face }) {
       const X = x + ((u - x) * spacing) / l,
         Z = z + ((v - z) * spacing) / l;
       if (X < 420 || (X > 1150 && X < 1640)) continue;
+      if (!clear(X + Math.sin(angle) * 5.2, Z - Math.cos(angle) * 5.2, 0.44))
+        continue;
       place(X, Z, angle, () => {
         block(0, -5.1, 0.16, 0.16, 0, 7.24, 0x474e50);
         block(0, -5.1, 0.32, 0.32, 0, 0.83, 0x333738);
@@ -182,6 +211,7 @@ export function decorate({ scene, block, vertices, tracks, rand, ring, face }) {
     [2794, -539],
     [3236, -654],
   ]) {
+    if (!clear(x, z, 0.38)) continue;
     block(x, z, 0.2, 0.2, 0, 5, 0x3a3938);
     block(x, z, 0.5, 1.05, 3.45, 2.54, 0x222427);
     for (let j = 0; j < 3; j++)
@@ -196,11 +226,12 @@ export function decorate({ scene, block, vertices, tracks, rand, ring, face }) {
       );
   }
   for (const [x, z, text] of [
-    [1170, -192, "SHASTRI BRIDGE  ↑"],
-    [1573, -231, "REGAL  •  रीगल  ↑"],
-    [2164, -357, "PALASIA  ↑"],
+    [1170, -194, "SHASTRI BRIDGE  ↑"],
+    [1573, -233, "REGAL  •  रीगल  ↑"],
+    [2142, -353, "PALASIA  ↑"],
     [3032, -606, "पलासिया  ↑"],
   ]) {
+    if (!clear(x, z, 0.38)) continue;
     block(x, z, 0.16, 0.16, 0, 5.8, 0x58646a);
     block(x, z + 3, 0.16, 6, 5.72, 0.16, 0x58646a);
     sign(text, x - 0.15, 5.1, z + 3, Math.PI / 2, 5.7, 1.33, 0x176050);
@@ -232,7 +263,7 @@ export function decorate({ scene, block, vertices, tracks, rand, ring, face }) {
     for (let j = -4; j <= 4; j++)
       block(x, z + j * 0.36, 1.9, 0.36, 2.3, 0.13, j % 2 ? c : 0xffebc0);
   }
-  for (const [x, z, r] of [[3257, -635, 7]]) {
+  for (const [x, z, r] of [[3257, -635, 4.2]]) {
     ring(
       x,
       z,

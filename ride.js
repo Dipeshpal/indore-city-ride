@@ -141,12 +141,41 @@ for (const [points, levels] of b.sort((a, b) => a[0][0][0] - b[0][0][0])) {
         dz = (0.26 * (v - z)) / count;
       for (let y = 1.2; y < h - 1; y += 3.2) {
         const start = vertices.length;
+        if (
+          l > 3 &&
+          Math.abs(Z + Math.max(56, X * 0.266 - 247)) < 95 &&
+          X > -400
+        ) {
+          const point = (u, h) => [X + dx * u, h, Z + dz * u];
+          quad(
+            point(-1.13, y - 0.12),
+            point(1.13, y - 0.12),
+            point(1.13, y),
+            point(-1.13, y),
+            0xe6d8c2,
+          );
+          quad(
+            point(-1.13, y + 1.35),
+            point(1.13, y + 1.35),
+            point(1.13, y + 1.48),
+            point(-1.13, y + 1.48),
+            0xe6d8c2,
+          );
+          for (const side of [-1, 1])
+            quad(
+              point(side, y),
+              point(1.09 * side, y),
+              point(1.09 * side, y + 1.35),
+              point(side, y + 1.35),
+              0xe7ceb7,
+            );
+        }
         quad(
           [X - dx, y, Z - dz],
           [X + dx, y, Z + dz],
           [X + dx, y + 1.35, Z + dz],
           [X - dx, y + 1.35, Z - dz],
-          0x495353,
+          j % 4 === 2 ? 0x464946 : 0x35454c,
         );
         for (let k = start; k < vertices.length; k += 3) {
           vertices[k] += (sign * 0.045 * (v - z)) / l;
@@ -632,7 +661,16 @@ scene.traverse((o) => {
   if (o.isMesh) o.castShadow = o.receiveShadow = true;
 });
 const tracks = [sarafa, r.find(([, n]) => n === "Rajwada Square")[0], east];
-const fronts = decorate({ scene, block, vertices, tracks, rand, ring, face });
+const fronts = decorate({
+  scene,
+  block,
+  vertices,
+  tracks,
+  rand,
+  ring,
+  face,
+  segments,
+});
 flush();
 scene.children.at(-1).castShadow = scene.children.at(-1).receiveShadow = true;
 const rider = cycle(scene),
@@ -720,7 +758,8 @@ const starts = {
   ti: [2420, -427.5, -2.89],
   market: [-299.8, 6, 1.53],
   ghat: [270.7, -102.2, 1.59],
-  regal: [1604, -228.8, 1.63],
+  bridge: [1337.7, -196.9, 1.448],
+  regal: [1622, -232.3, 2.09],
   palasia: [3221.8, -647.8, 1.76],
 };
 $("jump").onchange = (e) => {
@@ -993,7 +1032,7 @@ function frame(now) {
     [61, -98, 0, "hyVmWIyITciT5dO-FwezEw"],
     [59, -8, Math.PI, "aeb25kbFKY_tJYQWDGwi1Q"],
     [2420, -427, 2.88, "G0BO8W-_g5q9QYQWDuF2Xw"],
-    [1604, -229, 2.09, "1O2eMByP4EHtCJLj9C5vTw"],
+    [1622, -232, 2.09, "1O2eMByP4EHtCJLj9C5vTw"],
   ];
   for (const [X, Z, h, pano] of views)
     if (Math.hypot(x - X, z - Z) < 8 && Math.cos(yaw - h) > 0.45) {
@@ -1020,7 +1059,15 @@ function frame(now) {
     : chase
       ? T.MathUtils.clamp(-0.275 + tilt, -1, 0.08)
       : 0.035 +
-        (Math.hypot(x - 2420, z + 427) < 46 ? 0.255 : 0) +
+        0.255 *
+          (1 - T.MathUtils.smoothstep(Math.hypot(x - 2420, z + 427), 8, 50)) *
+          Math.max(0, -Math.cos(heading)) +
+        0.155 *
+          (1 - T.MathUtils.smoothstep(Math.hypot(x - 90, z + 60), 13, 35)) *
+          Math.max(0, Math.sin(heading)) +
+        0.145 *
+          (1 - T.MathUtils.smoothstep(Math.hypot(x - 61, z + 98), 8, 25)) *
+          Math.max(0, Math.cos(heading)) +
         0.388 *
           (1 - T.MathUtils.smoothstep(nearGate, 3, 18)) *
           Math.max(0, -Math.sin(heading)) +
