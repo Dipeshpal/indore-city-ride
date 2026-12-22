@@ -849,10 +849,13 @@ $("tour").onclick = () => {
   tour = true;
   $("tour").textContent = "Stop tour";
 };
+function cruiseSpeed() {
+  return Math.min(60 / 3.6, Number($("gear").value) || 60 / 3.6);
+}
 function guide(dt) {
   const atPalace = x < 39 && z < -45 && palacePause > 0;
   if (atPalace) palacePause -= dt;
-  v = atPalace ? 0 : (+$("gear").value || 60 / 3.6);
+  v = atPalace ? 0 : cruiseSpeed();
   distance = Math.min(length, distance + dt * v);
   const pos = route.getPoint(distance / length);
   const target = route.getPoint(Math.min(1, (distance + 9) / length));
@@ -1087,7 +1090,7 @@ function frame(now) {
     steering +=
       (held("d", "arrowright") - held("a", "arrowleft") - steering) *
       (1 - Math.exp(-14 * dt));
-    const cap = keys.shift ? 100 / 3.6 : +$("gear").value;
+    const cap = keys.shift ? 100 / 3.6 : cruiseSpeed();
     v = velocity(v, pedal, keys[" "], cap, dt);
     const steps = Math.max(1, Math.ceil((Math.abs(v) * dt) / 0.14));
     for (let i = 0; i < steps; i++) {
