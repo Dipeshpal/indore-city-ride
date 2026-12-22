@@ -1,3 +1,4 @@
+import { glazing } from "./cinema.js";
 import {mapControls} from "./map.js";
 import { sound } from "./audio.js";
 import { indexWalls, wall, contact, velocity } from "./physics.js";
@@ -10,6 +11,8 @@ const { b, r, water, east } = await (await fetch("city.json")).json();
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(75, 1, 0.08, 1400),
   gl = new T.WebGLRenderer({ antialias: true });
+gl.toneMapping = T.ACESFilmicToneMapping;
+gl.toneMappingExposure = 1.08;
 document.body.append(gl.domElement);
 onresize = () => {
   cam.aspect = innerWidth / innerHeight;
@@ -22,7 +25,7 @@ scene.background = new T.Color(0xffeed6);
 new HDRLoader().load("assets/sky.hdr", (tex) => {
   tex.mapping = T.EquirectangularReflectionMapping;
   scene.background = tex;
-  scene.backgroundIntensity = 0.54;
+  scene.backgroundIntensity = 0.39;
 });
 const textures = ["pavement_03", "rough_plaster_03", "asphalt_02"].map(
   (name) => {
@@ -33,8 +36,8 @@ const textures = ["pavement_03", "rough_plaster_03", "asphalt_02"].map(
   },
 );
 let surface = 0;
-scene.fog = new T.FogExp2(0xffeed6, 0.007);
-const sun = new T.DirectionalLight(0xffedcc, 2.24);
+scene.fog = new T.FogExp2(0xf8dec3, 0.005);
+const sun = new T.DirectionalLight(0xffd39a, 3.15);
 gl.shadowMap.enabled = true;
 gl.shadowMap.type = T.PCFShadowMap;
 gl.shadowMap.autoUpdate = false;
@@ -54,7 +57,7 @@ sun.shadow.normalBias = 0.035;
 scene.add(sun.target);
 let lightX = Infinity,
   lightZ = Infinity;
-scene.add(sun, new T.HemisphereLight(0xfffaff, 0xffd6be, 1.32));
+scene.add(sun, new T.HemisphereLight(0xd5e6ff, 0xffd3b6, 1.47));
 const vertices = [],
   colors = [],
   segments = [];
@@ -103,11 +106,13 @@ function flush() {
 }
 flush();
 surface = 1;
+const glass = glazing(scene);
 let sector;
 for (const [points, levels] of b.sort((a, b) => a[0][0][0] - b[0][0][0])) {
   const key = Math.floor(points[0][0] / 160);
   if (key !== sector) {
     flush();
+    glass.flush();
     sector = key;
   }
   const p = points.slice(0, -1);
@@ -172,13 +177,7 @@ for (const [points, levels] of b.sort((a, b) => a[0][0][0] - b[0][0][0])) {
               0xe7ceb7,
             );
         }
-        quad(
-          [X - dx, y, Z - dz],
-          [X + dx, y, Z + dz],
-          [X + dx, y + 1.35, Z + dz],
-          [X - dx, y + 1.35, Z - dz],
-          j % 4 === 2 ? 0x464946 : 0x35454c,
-        );
+        glass.pane(X + sign*.05*(v-z)/l, y, Z - sign*.05*(u-x)/l, dx, dz);
         for (let k = start; k < vertices.length; k += 3) {
           vertices[k] += (sign * 0.045 * (v - z)) / l;
           vertices[k + 2] -= (sign * 0.045 * (u - x)) / l;
@@ -187,6 +186,7 @@ for (const [points, levels] of b.sort((a, b) => a[0][0][0] - b[0][0][0])) {
     }
   }
 }
+glass.flush();
 flush();
 surface = 2;
 function deck(X) {
@@ -309,7 +309,7 @@ function arch(x, z, y, w, h, c) {
 const facadeStart = vertices.length;
 const basalt = 0x90806c,
   trim = 0xb4a08a,
-  plaster = 0xf2dbab,
+  plaster = 0xe1a477,
   wood = 0x532b29,
   shutter = 0x843e32,
   shade = 0x281e1c;
@@ -344,6 +344,11 @@ function windowBay(x, z, y, w, h, open, upper) {
         0x70372e,
       );
     }
+  }
+  if (!open) for (const side of [-1,1]) {
+    for(let j=0;j<6;j++)
+      block(x+.156,z+side*w*.21,.035,w*.28,y+.38+j*(h-.95)/6,.048,wood);
+    block(x+.172,z+side*w*.08,.042,.052,y+h*.41,.11,gold);
   }
   block(x + 0.1, z, 0.42, w + 0.13, y - 0.03, 0.14, frame);
 }
@@ -478,6 +483,11 @@ for (let i = 0; i < 6; i++)
     if (y + 0.74 > 6.08 + Math.sqrt(6.6 - z * z)) continue;
     block(15.36, z, 0.09, 0.73, y, 0.72, 0x693720);
     block(15.43, z, 0.1, 0.6, y + 0.065, 0.6, 0xb06a42);
+    for (const s of [-1,1]){
+      block(15.487,z+s*.259,.027,.035,y+.099,.53,wood);
+      block(15.49,z,.03,.55,y+.36+s*.25,.035,wood);
+    }
+    block(15.51,z,.078,.092,y+.314,.092,0xd9a451);
     block(15.52, z + 0.32, 0.12, 0.09, y + 0.65, 0.1, dark);
   }
 block(15.55, 0, 0.14, 0.11, 0, 8.63, wood);
@@ -700,7 +710,11 @@ function batch(start, end, offset) {
   scene.add(
     new T.Mesh(
       g,
-      new T.MeshLambertMaterial({
+      new T.MeshPhongMaterial({
+        bumpMap: textures[surface],
+        bumpScale: [0.085, 0.045, 0.055][surface],
+        shininess: surface === 2 ? 15 : 6,
+        specular: surface === 2 ? 0x252322 : 0x12100e,
         side: T.DoubleSide,
         vertexColors: true,
         map: textures[surface],
@@ -719,6 +733,7 @@ scene.traverse((o) => {
 const tracks = [sarafa, r.find(([, n]) => n === "Rajwada Square")[0], east];
 const fronts = decorate({
   scene,
+  buildings: b,
   block,
   vertices,
   tracks,
@@ -1283,11 +1298,11 @@ function frame(now) {
     z + Math.cos(heading) * back,
   );
   cam.rotation.set(angle, air ? 0 : -heading, 0, "YXZ");
-  scene.fog.density = air ? 0.0016 : 0.006;
+  scene.fog.density = air ? 0.0016 : 0.0049;
   if (Math.hypot(x - lightX, z - lightZ) > 26) {
     lightX = x;
     lightZ = z;
-    sun.position.set(x + 62, 118, z + 45);
+    sun.position.set(x + 84, 69, z + 72);
     sun.target.position.set(x, 0, z);
     gl.shadowMap.needsUpdate = true;
   }

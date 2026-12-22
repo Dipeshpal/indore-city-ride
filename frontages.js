@@ -1,4 +1,5 @@
 import { landmarks } from "./landmarks.js";
+import { plantingPlan } from "./vegetation.js";
 import * as T from "./node_modules/three/build/three.module.js";
 export function decorate({
   scene,
@@ -9,7 +10,9 @@ export function decorate({
   ring,
   face,
   segments,
+  buildings,
 }) {
+  const planting = plantingPlan(buildings);
   const shades = [0x9c2734, 0x154451, 0x236852, 0x203c73, 0xd35928];
   const signs = new Map(),
     panels = [];
@@ -38,12 +41,24 @@ export function decorate({
   function place(x, z, a, draw) {
     const start = vertices.length;
     draw();
+    // Bound the complete shop in local space, including balconies and signs.
+    let left = Infinity, back = Infinity, right = -Infinity, front = -Infinity;
+    let height = 0;
     for (let k = start; k < vertices.length; k += 3) {
       const u = vertices[k],
         v = vertices[k + 2];
+      left = Math.min(left,u);
+      right = Math.max(right,u);
+      back = Math.min(back,v);
+      front = Math.max(front,v);
+      height = Math.max(height,vertices[k+1]);
       vertices[k] = x + u * Math.cos(a) - v * Math.sin(a);
       vertices[k + 2] = z + u * Math.sin(a) + v * Math.cos(a);
     }
+    if (height > 2)
+      planting.reserve([[left,back],[right,back],[right,front],[left,front]].map(
+        ([u,v]) => [x + u*Math.cos(a) - v*Math.sin(a), z + u*Math.sin(a) + v*Math.cos(a)]
+      ));
   }
 
   // Reject any prop whose footprint would cover a mapped road, including junctions.
@@ -102,22 +117,25 @@ export function decorate({
             c = shades[id % 5],
             w = k === 0 ? 4.96 : k === 1 ? 5.74 : 8.7;
           if (k === 2 && (index % 3 === 0 || (X > 1800 && rand() < 0.61))) {
-            block(A, B, 0.35, 0.35, 0, 5, 0x69452f);
-            for (let j = 0; j < 3; j++)
-              ring(
-                A + j - 1,
-                B,
-                3 + j * 0.38,
-                2 + rand(),
-                [
-                  [0, 0.3],
-                  [1, 1],
-                  [3, 0.82],
-                  [4.3, 0],
-                ],
-                j === 0 ? 0x376548 : 0x588045,
-                8,
-              );
+            const radii = [2 + rand(), 2 + rand(), 2 + rand()];
+            planting.queue(A, B, 1 + Math.max(...radii), () => {
+              block(A, B, 0.35, 0.35, 0, 5, 0x69452f);
+              for (let j = 0; j < 3; j++)
+                ring(
+                  A + j - 1,
+                  B,
+                  3 + j * 0.38,
+                  radii[j],
+                  [
+                    [0, 0.3],
+                    [1, 1],
+                    [3, 0.82],
+                    [4.3, 0],
+                  ],
+                  j === 0 ? 0x376548 : 0x588045,
+                  8,
+                );
+            });
             continue;
           }
           if (k === 2 && !clear(A + dx * 2.2, B + dz * 2.2, 5.25)) continue;
@@ -357,7 +375,8 @@ export function decorate({
       );
     }
   }
-  landmarks({ block, ring, face, sign, place, rand });
+  landmarks({ block, ring, face, sign, place, rand, planting });
+  planting.plant();
   return (x, z) => {
     for (const p of panels)
       p.visible = Math.hypot(x - p.position.x, z - p.position.z) < 130;

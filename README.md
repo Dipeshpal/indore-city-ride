@@ -8,11 +8,15 @@ Run `npm ci` and `npm start` with Node and Python 3 installed. Open http://127.0
 
 Start tour takes you from Sarafa to Palasia via Rajwada, Krishnapura Chhatris, Mahatma Gandhi Marg, Shastri Flyover and Regal. The speed selector sets the tour pace and manual top speed. Use Go to for individual stops.
 
-- WASD or arrows to ride. Space brakes, The default limit is 100 km/h. Hold W or the up arrow to accelerate. Shift temporarily restores the maximum if a lower speed is selected. Steering or pedalling takes over from the tour.
+- WASD or arrows to ride. Space brakes, The default limit is 60 km/h. Hold W or the up arrow to accelerate. Shift boosts to 100 km/h. Steering or pedalling takes over from the tour.
 - Drag to look around. Release for automatic centering or press C. V cycles through full bike, aerial and first person. R returns to Rajwada.
 - Click the map or press M for the full route. North is up. Gold indicates the tour and mint marks your heading.
 - Press B for the bicycle bell. Sound starts on interaction and can be muted.
 - Use the Street View link near selected landmarks for a visual comparison. Elsewhere Google Maps opens the approximate rider location.
+
+## Cinematic rendering
+
+The renderer uses ACES filmic tone mapping, warm directional sunlight, sky fill and textured relief. A generated window atlas batches the glazing by city sector. Tree placement checks the full crown against mapped buildings and custom frontage bounds before drawing. On mobile, open the ride menu to change destinations or go full screen.
 
 ## Geography and reuse
 

@@ -16,6 +16,7 @@ with sync_playwright() as p:
 
  t.click('#map')
  t.set_viewport_size({'width':390,'height':844})
+ t.click('#menu')
  t.select_option('#jump','home')
  t.wait_for_timeout(500)
  t.screenshot(path='mobile.jpg')
