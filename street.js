@@ -146,15 +146,18 @@ function person(i) {
   oval(head, hair, 0, 0.1, 0.015, 0.136, 0.094, 0.145);
   if(i%5===0) oval(head,[0x873c2c,0xe4b647,0x336e68][Math.floor(i/5)%3],0,0.035,0.009,0.137,0.122,0.141);
   const eyes=[];
+  head.scale.set(.94+.035*(i%4),.96+.03*(i%3),1);
+  if(i%4===1) oval(head,0xb52d25,0,.062,.123,.009,.01,.007);
+  if(i%4===2) oval(head,hair,0,-.052,.132,.05,.012,.009);
   for(const side of [-1,1]){
     oval(head,complexion,side*.127,-.015,0,.036,.05,.04);
     const eye=oval(head,0xf4e5ce,side*.047,.013,.119,.027,.018,.012);
-    oval(head,0x211c18,side*.047,.013,.132,.012,.014,.007);
+    const pupil=oval(head,0x211c18,side*.047,.013,.132,.012,.014,.007);
     oval(head,hair,side*.047,.047,.116,.033,.009,.009);
-    eyes.push(eye);
+    eyes.push({eye,pupil,x:pupil.position.x});
   }
   oval(head,complexion,0,-.017,.132,.018,.035,.022);
-  oval(head,0x57352f,0,-.075,.126,.035,.008,.009);
+  const mouth=oval(head,0x57352f,0,-.075,.126,.035,.008,.009);
   oval(g, c, 0, 1.14, 0, 0.225, 0.351, 0.145);
   const limbs = [];
   for (const side of [-1, 1]) {
@@ -168,14 +171,23 @@ function person(i) {
     oval(arm, c, 0, -0.12, 0, 0.073, 0.19, 0.085);
     limbs.push([leg, arm, side]);
   }
-  g.userData.walk = (t) => {
+  g.userData.walk = (t,time) => {
     for (const [l, a, side] of limbs) {
       l.rotation.x = side * 0.37 * Math.sin(t);
       a.rotation.x = -l.rotation.x;
     }
-    head.rotation.y=0.09*Math.sin(t*0.19+i);
-    const blink=((t+i*1.71)%8.4)<0.15;
-    for(const eye of eyes)eye.scale.y=blink?0.08:1;
+    const glance=Math.sin(time*1.14+i);
+    head.rotation.y=Math.PI+.18*glance;
+    head.rotation.x=.045*Math.sin(time*2+i);
+    const phase=(time+i*1.71)%(3.2+.37*(i%5));
+    const openness=Math.min(1,Math.abs(phase-.09)/.09);
+    for(const {eye,pupil,x} of eyes){
+      eye.scale.y=.018*Math.max(.06,openness);
+      pupil.scale.y=.014*openness;
+      pupil.visible=openness>.15;
+      pupil.position.x=x+.006*glance;
+    }
+    mouth.scale.y=.008+.009*Math.max(0,Math.sin(time*2.1+i))**6;
   };
   return g;
 }
@@ -456,7 +468,7 @@ export function traffic(scene, tracks, ground, roads) {
       g.position.set(X, ground(X, Z), Z);
       g.rotation.y = -Math.atan2(d.x, -d.y);
       g.visible = true;
-      if (walk) g.userData.walk(blocked ? 0 : time * 6 + a.id);
+      if (walk) g.userData.walk(blocked ? 0 : time * 6 + a.id,time);
     }
 
     return contacts;

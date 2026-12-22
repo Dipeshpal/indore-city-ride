@@ -61,16 +61,24 @@ export function monuments({face,block,ring,sign}){
  oval(stone,1.27*Math.sin(a),1.67,1.27*Math.cos(a),.087,.094,.086)
  }
  }
- // Regal Square, standing bronze with a staff and marigolds.
- ring(1644,-216,.36,3.6,[[0,1],[.22,1],[.23,.88],[.53,.88],[.55,0]],0x962e22,40)
- block(1644,-216,2.75,2.75,.91,1.23,0x57352c)
- block(1644,-216,2.61,2.61,2.14,2.77,ochre)
- const {oval,rod,garland}=model(1644,4.91,-216,-2.14,2.3)
+ // Regal Square, Gandhi bronze with a staff and marigolds.
+ ring(1681,-237,.36,3.6,[[0,1],[.22,1],[.23,.88],[.53,.88],[.55,0]],0x962e22,40)
+ block(1681,-237,2.75,2.75,.91,1.23,0x57352c)
+ block(1681,-237,2.61,2.61,2.14,2.77,ochre)
+ const {oval,rod,garland}=model(1681,4.91,-237,-2.14,2.3)
  oval(bronze,0,.93,0,.283,.44,.166)
  oval(bronze,0,.626,.014,.245,.243,.173)
  oval(bronze,.012,1.447,.098,.145,.175,.16)
  oval(bronze,0,1.437,.25,.028,.044,.037)
  for(const s of [-1,1]){
+ // Round spectacles and a folded shawl.
+ for(let j=0;j<16;j++){
+ const a=j*Math.PI/8,b=a+Math.PI/8
+ const rim=t=>[s*.061+.047*Math.cos(t),1.47+.044*Math.sin(t),.249]
+ rod(0x362924,.005,rim(a),rim(b))
+ }
+ rod(0x362924,.005,[s*.11,1.47,.249],[s*.145,1.455,.104])
+ oval(0x362924,s*.061,1.47,.238,.013,.008,.008)
  oval(bronze,.142*s,1.43,.086,.038,.056,.04)
  rod(bronze,.079,[s*.111,.56,0],[s*.102,.065,.1*s])
  oval(bronze,s*.102,.048,.1*s+.06,.079,.046,.141)
@@ -78,6 +86,8 @@ export function monuments({face,block,ring,sign}){
  rod(bronze,.055,[s*.307,.89,.012],[s*.265,.836+s*.224,.238])
  oval(bronze,s*.265,.836+s*.224,.238,.055,.07,.061)
  }
+ rod(0x362924,.005,[-.016,1.47,.25],[.016,1.47,.25])
+ for(let j=0;j<5;j++)rod(0x885434,.029,[-.21,1.27-j*.04,.095],[.21,1.05-j*.04,.167])
  rod(0x492d20,.019,[.351,0,.302],[.242,1.405,.22])
  garland(1.33,.186,.6,.14)
  garland(1.29,.205,.938,.16)

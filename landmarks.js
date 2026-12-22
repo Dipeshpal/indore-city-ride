@@ -166,36 +166,6 @@ export function landmarks({ block, ring, face, sign, place, rand }) {
       i % 2 ? 0x9bbe51 : 0x476b2e,
     );
   }
-  block(54, -56, 3.6, 3.6, 0.34, 0.54, sand);
-  ring(
-    54,
-    -56,
-    0.88,
-    1.4,
-    [
-      [0, 1],
-      [0.4, 0.78],
-      [2, 0.69],
-      [2.2, 0.93],
-      [2.36, 0],
-    ],
-    0xe9dfcc,
-  );
-  ring(
-    54,
-    -56,
-    3.22,
-    0.55,
-    [
-      [0, 1],
-      [1.46, 0.58],
-      [1.61, 0.75],
-      [1.92, 0.46],
-      [2.25, 0.42],
-      [2.49, 0],
-    ],
-    0x66482c,
-  );
   // Blocks are aligned to the street. Local +Z points towards the rider.
   function shop(x, z, a, w, floors, color, label, board, kind) {
     place(x, z, a, () => {
@@ -496,20 +466,6 @@ export function landmarks({ block, ring, face, sign, place, rand }) {
     place(x, z, a + Math.PI / 2, () => block(0, 0, 1.51, 0.2, 0.95, 0.15, red));
     if (i % 10 === 0) lamp(x, z);
   }
-  block(1681, -237, 4, 4, 0.36, 2.6, red);
-  ring(
-    1681,
-    -237,
-    2.96,
-    1.1,
-    [
-      [0, 1],
-      [2, 0.48],
-      [2.8, 0.61],
-      [3.2, 0],
-    ],
-    0x534536,
-  );
   block(1638, -217, 0.25, 0.25, 0, 19, iron);
   ring(
     1638,

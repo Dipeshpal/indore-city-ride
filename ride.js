@@ -498,13 +498,41 @@ for (let i = -25; i <= 25; i++)
       8,
     );
 for (let i = facadeStart + 2; i < vertices.length; i += 3) vertices[i] -= 46.4;
+// Outer edges of the paired carriageways share one deck across the Kanh.
+// Centre, heading vector, half length and half width in local metres.
+const crossings = [
+  [333,-190,54,-20,18,10.6], // MG Marg
+  [443.5,-61,12,32,19,10.9], // River Side Road
+  [622,182,60,3.6,22,9.5], // Jawahar Marg
+  [662,297.5,24,3.7,18,3.1],
+].map(([x,z,a,d,length,width])=>{
+  const l=Math.hypot(a,d), dx=a/l, dz=d/l;
+  const point=(t,w)=>[x+dx*t-dz*w,z+dz*t+dx*w];
+  const slab=(start,end,left,right,y,h,color)=>solid([
+    point(start,left),point(end,left),point(end,right),point(start,right)
+  ],h,color,y);
+  slab(-length,length,-width,width,0,.024,0x888889);
+  for(const side of [-1,1]){
+    const edge=side*width;
+    slab(-length,length,edge-.15,edge+.15,.024,.79,0xaaa598);
+    slab(-length,length,edge-.19,edge+.19,.814,.09,0xe2dac4);
+    for(let t=-length;t<length;t+=1.5)
+      slab(t,Math.min(length,t+1.5),edge-.17,edge+.17,.04,.24,
+        Math.round((t+length)/1.5)%2 ? 0x292825 : 0xf3b52d);
+  }
+  return {x,z,dx,dz,length,width};
+});
+const channel=[];
 // River centreline and stepped banks
 for (const path of water)
   for (let i = 1; i < path.length; i++) {
     const [x, z] = path[i - 1],
       [u, v] = path[i],
       len = Math.hypot(u - x, v - z);
-    if (!len || x > 730 || Math.abs(z) > 575) continue;
+    if (!len) continue;
+    if(Math.min(x,u)<4186 && Math.max(x,u)>-616 && Math.min(z,v)<451 && Math.max(z,v)>-1266)
+      channel.push({x,z,dx:u-x,dz:v-z,len2:len*len});
+    if (x > 730 || Math.abs(z) > 575) continue;
     const edge = (a, b, d) => [
       a + (d * (v - z)) / len,
       0.014,
@@ -824,7 +852,7 @@ $("tour").onclick = () => {
 function guide(dt) {
   const atPalace = x < 39 && z < -45 && palacePause > 0;
   if (atPalace) palacePause -= dt;
-  v = atPalace ? 0 : +$("gear").value;
+  v = atPalace ? 0 : (+$("gear").value || 60 / 3.6);
   distance = Math.min(length, distance + dt * v);
   const pos = route.getPoint(distance / length);
   const target = route.getPoint(Math.min(1, (distance + 9) / length));
@@ -877,25 +905,22 @@ function nearest(X, Z) {
   return { best, road };
 }
 
+function safeCrossing(X,Z) {
+  for(const {x,z,dx,dz,length,width} of crossings){
+    const a=X-x,b=Z-z;
+    if(Math.abs(a*dx+b*dz)<=length && Math.abs(b*dx-a*dz)<width-.5)
+      return true;
+  }
+  for(const {x,z,dx,dz,len2} of channel){
+    const a=X-x,b=Z-z,t=T.MathUtils.clamp((a*dx+b*dz)/len2,0,1);
+    if((a-t*dx)**2+(b-t*dz)**2<15.4**2)return false;
+  }
+  return true;
+}
 function rideable(X, Z) {
+  if(X < -600 || X > 4170 || Z < -1250 || Z > 435 || !safeCrossing(X,Z))return false;
   const { best, road } = nearest(X, Z);
   if (road.name === "Shastri Flyover") return best < -0.34;
-  // River centerlines from the city map are rendered with 15 m banks; keep
-  // the rider and map-drop placement on the bank, not in the water surface.
-  for (const path of water) for (let i = 1; i < path.length; i++) {
-    const [ax, az] = path[i - 1], [bx, bz] = path[i];
-    const dx = bx - ax, dz = bz - az, len = dx * dx + dz * dz;
-    if (!len) continue;
-    const t = T.MathUtils.clamp(((X-ax)*dx+(Z-az)*dz)/len, 0, 1);
-    if (Math.hypot(X-ax-t*dx, Z-az-t*dz) < 16.2) {
-      const roadLen=Math.hypot(road.a,road.d), waterLen=Math.sqrt(len);
-      const crossing=Math.abs((road.a*dz-road.d*dx)/(roadLen*waterLen));
-      // A mapped road that crosses the channel at right angles is a bridge;
-      // permit its usable carriageway while keeping the riverbanks blocked.
-      if (crossing > 0.72 && best < 0.2) continue;
-      return false;
-    }
-  }
   if (X > 24 && X < 99 && Z > -105 && Z < 0) {
     // The paved plaza is continuous around the garden, except for walls and the island.
     if (X > 46.6 && X < 79.4 && Z > -84.4 && Z < -35.6) return false;
@@ -1084,6 +1109,7 @@ function frame(now) {
         contact(fx, fz, actors) ||
         contact(X, Z, actors) ||
         !rideable(X, Z) ||
+        !safeCrossing(fx, fz) ||
         X < -600 ||
         X > 4170 ||
         Z < -1250 ||
@@ -1116,7 +1142,7 @@ function frame(now) {
   $("street").textContent =
     Math.hypot(x - 270.7, z + 102.2) < 28
       ? "Krishnapura Chhatris"
-      : Math.hypot(x - 1644, z + 216) < 48
+      : Math.hypot(x - 1681, z + 237) < 48
         ? "Regal Square"
         : Math.hypot(x - 3257, z + 635) < 47
           ? "Palasia Square"
