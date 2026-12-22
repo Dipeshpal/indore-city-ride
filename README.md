@@ -22,6 +22,8 @@ The renderer uses ACES filmic tone mapping, warm directional sunlight, sky fill 
 
 Street and building data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). city.json is distributed under ODbL. Download the three extracts as [raw.json](https://api.openstreetmap.org/api/0.6/map.json?bbox=75.849,22.714,75.862,22.723), [east.json](https://api.openstreetmap.org/api/0.6/map.json?bbox=75.861,22.716,75.879,22.726) and [pal.json](https://api.openstreetmap.org/api/0.6/map.json?bbox=75.878,22.718,75.897,22.730), then run `node extract.cjs` followed by `python clear_roads.py` with Shapely 2 installed. Coordinates are approximate metres east and south from 22.718 N, 75.855 E. Route anchors use the current map snapshot and may require updating after OSM edits.
 
+See [Rajwada map coverage](RAJWADA-DATA.md) for the 2 km expansion, shop pins and regeneration steps. Zoom in on the full map for shop labels.
+
 The palace, garden, several shopfronts, Regal and Treasure Island were modelled using local references. Frontage widths, signs and tenant positions are approximate. Commercial names reflect visible historical signage, not a current business directory. Buildings outside these areas are procedural.
 
 The tour uses a scripted path. Manual riding checks nearby walls, moving vehicles, people and parked scooters, and allows riding on paved areas. Traffic uses scripted lanes, with simplified stopping and no full intersection simulation. The game is for exploration, not navigation.

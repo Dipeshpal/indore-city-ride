@@ -7,7 +7,17 @@ import { cycle, traffic } from "./street.js";
 import { decorate } from "./frontages.js";
 import { monuments } from "./monuments.js";
 import * as T from "./node_modules/three/build/three.module.js";
-const { b, r, water, east } = await (await fetch("city.json")).json();
+const [city, expansion] = await Promise.all(["city.json","expansion.json"].map(async file => {
+  const response = await fetch(file);
+  if (!response.ok) throw new Error("Cannot load " + file);
+  return response.json();
+}));
+const {water,east}=city;
+const replaced=new Set(expansion.remove);
+const b=city.b.filter((_,i)=>!replaced.has(i)).concat(expansion.b);
+const r=city.r.concat(expansion.r);
+const inBounds=(x,z)=>(x>=-600 && x<=4170 && z>=-1250 && z<=435) ||
+  (x-15)**2+(z+46.4)**2<=2000**2;
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(75, 1, 0.08, 1400),
   gl = new T.WebGLRenderer({ antialias: true });
@@ -93,7 +103,7 @@ function solid(p, h, c, y = 0) {
     quad([x, y, z], [u, y, v], top[j], top[i], c);
   }
 }
-block(1500, -200, 6500, 4000, -1, 1, 0xddd2c5);
+block(1050, -100, 7000, 4600, -1, 1, 0xddd2c5);
 let seed = 987;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const palette = [
@@ -107,9 +117,10 @@ function flush() {
 flush();
 surface = 1;
 const glass = glazing(scene);
+const sectorOf = ([p]) => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
 let sector;
-for (const [points, levels] of b.sort((a, b) => a[0][0][0] - b[0][0][0])) {
-  const key = Math.floor(points[0][0] / 160);
+for (const [points, levels] of b.sort((a,b)=>sectorOf(a)-sectorOf(b))) {
+  const key = sectorOf([points]);
   if (key !== sector) {
     flush();
     glass.flush();
@@ -127,26 +138,20 @@ for (const [points, levels] of b.sort((a, b) => a[0][0][0] - b[0][0][0])) {
   const h = 3.2 * (levels || Math.floor(1.5 + rand() * 3)),
     c = palette[Math.floor(rand() * palette.length)];
   solid(p, h, c);
+  const sign = T.ShapeUtils.isClockWise(p.map((v) => new T.Vector2(...v))) ? -1 : 1;
   for (let i = 0; i < p.length; i++) {
     const [x, z] = p[i],
       [u, v] = p[(i + 1) % p.length],
       l = Math.hypot(x - u, z - v);
-    if (
-      l < 2 ||
-      (Math.hypot(x, z) > 510 &&
-        Math.abs(z + Math.max(205, x * 0.28 - 265)) > 100)
-    )
-      continue;
-    const sign = T.ShapeUtils.isClockWise(p.map((v) => new T.Vector2(...v)))
-        ? -1
-        : 1,
-      count = Math.ceil(l / 3.3);
+    if (l < 2) continue;
+    const detailed = Math.hypot(x,z)<510 || Math.abs(z+Math.max(205,x*.28-265))<100;
+    const count = Math.min(20, Math.ceil(l / (detailed ? 3.3 : 5)));
     for (let j = 0; j < count; j++) {
       const X = x + ((u - x) * (j + 0.5)) / count,
         Z = z + ((v - z) * (j + 0.5)) / count;
       const dx = (0.26 * (u - x)) / count,
         dz = (0.26 * (v - z)) / count;
-      for (let y = 1.2; y < h - 1; y += 3.2) {
+      for (let y = 1.2; y < Math.min(h - 1, 32); y += 3.2) {
         const start = vertices.length;
         if (
           l > 3 &&
@@ -515,6 +520,14 @@ const crossings = [
   [443.5,-61,12,32,19,11.7], // River Side Road
   [622,182,60,3.6,22,9.5], // Jawahar Marg
   [662,297.5,24,3.7,18,3.1],
+  [390.1,-603.9,-44.9,26.4,21,5.3],
+  [393.2,-1118.3,72,-.8,20,4.4],
+  [683.3,-1621.6,45.2,69.8,24,5.4],
+  [943.7,504.9,31.1,53.6,24,4.4],
+  [1202.5,558.4,62.7,11.1,28,4.4],
+  [1278.9,614.9,13,-26,22,3.4],
+  [1042,304.3,-3.5,-57.3,23,3.4],
+  [1212.3,570.7,-50.8,-9.6,28,4.4],
 ].map(([x,z,a,d,length,width])=>{
   const l=Math.hypot(a,d), dx=a/l, dz=d/l;
   const point=(t,w)=>[x+dx*t-dz*w,z+dz*t+dx*w];
@@ -524,11 +537,22 @@ const crossings = [
   slab(-length,length,-width,width,0,.024,0x888889);
   for(const side of [-1,1]){
     const edge=side*width;
-    slab(-length,length,edge-.15,edge+.15,.024,.79,0xaaa598);
-    slab(-length,length,edge-.19,edge+.19,.814,.09,0xe2dac4);
-    for(let t=-length;t<length;t+=1.5)
-      slab(t,Math.min(length,t+1.5),edge-.17,edge+.17,.04,.24,
+    // Leave openings at junctions where the approach turns into the parapet.
+    const nearby=segments.filter(s=>Math.hypot(s.x-x,s.z-z)<s.l+length+width+10);
+    for(let t=-length;t<length;t+=1.5){
+      const end=Math.min(length,t+1.5);
+      const [X,Z]=point((t+end)/2,edge);
+      const intrudes=nearby.some(s=>{
+        const a=X-s.x,b=Z-s.z;
+        const f=T.MathUtils.clamp((a*s.a+b*s.d)/(s.l*s.l),0,1);
+        return Math.hypot(a-f*s.a,b-f*s.d)<s.width/2+.5;
+      });
+      if(intrudes)continue;
+      slab(t,end,edge-.15,edge+.15,.024,.79,0xaaa598);
+      slab(t,end,edge-.19,edge+.19,.814,.09,0xe2dac4);
+      slab(t,end,edge-.17,edge+.17,.04,.24,
         Math.round((t+length)/1.5)%2 ? 0x292825 : 0xf3b52d);
+    }
   }
   return {x,z,dx,dz,length,width};
 });
@@ -540,9 +564,8 @@ for (const path of water)
       [u, v] = path[i],
       len = Math.hypot(u - x, v - z);
     if (!len) continue;
-    if(Math.min(x,u)<4186 && Math.max(x,u)>-616 && Math.min(z,v)<451 && Math.max(z,v)>-1266)
-      channel.push({x,z,dx:u-x,dz:v-z,len2:len*len});
-    if (x > 730 || Math.abs(z) > 575) continue;
+    if(Math.min(x,u)>2100 || Math.max(x,u)<-2100 || Math.min(z,v)>2060 || Math.max(z,v)<-2150)continue;
+    channel.push({x,z,dx:u-x,dz:v-z,len2:len*len});
     const edge = (a, b, d) => [
       a + (d * (v - z)) / len,
       0.014,
@@ -951,10 +974,22 @@ for (const el of controls) {
     el.classList.toggle("held", keys[el.dataset.k]);
   };
 }
+// Keep an 18 m margin around each road, wider than the rideable verge.
+const roadsByCell=new Map();
+const cell=n=>Math.floor(n/48);
+for(const road of segments){
+  const {x,z,a,d}=road;
+  for(let i=cell(Math.min(x,x+a)-18);i<=cell(Math.max(x,x+a)+18);i++)
+    for(let j=cell(Math.min(z,z+d)-18);j<=cell(Math.max(z,z+d)+18);j++){
+      const id=i*65536+j;
+      if(!roadsByCell.has(id))roadsByCell.set(id,[]);
+      roadsByCell.get(id).push(road);
+    }
+}
 function nearest(X, Z) {
   let best = Infinity,
     road;
-  for (const s of segments) {
+  for (const s of roadsByCell.get(cell(X)*65536+cell(Z)) ?? segments) {
     const u = X - s.x,
       w = Z - s.z,
       t = T.MathUtils.clamp((u * s.a + w * s.d) / (s.l * s.l), 0, 1);
@@ -980,7 +1015,7 @@ function safeCrossing(X,Z) {
   return true;
 }
 function rideable(X, Z) {
-  if(X < -600 || X > 4170 || Z < -1250 || Z > 435 || !safeCrossing(X,Z))return false;
+  if(!inBounds(X,Z) || !safeCrossing(X,Z))return false;
   const { best, road } = nearest(X, Z);
   if (road.name === "Shastri Flyover") return best < -0.34;
   if (X > 24 && X < 99 && Z > -105 && Z < 0) {
@@ -993,13 +1028,13 @@ function rideable(X, Z) {
 const board = $("map");
 let noteTimer
 function drop(X,Z){
- X=T.MathUtils.clamp(X,-599,4169)
- Z=T.MathUtils.clamp(Z,-1249,434)
+ X=T.MathUtils.clamp(X,-1985,4170)
+ Z=T.MathUtils.clamp(Z,-2046.4,1953.6)
  const candidates=[]
  for(const road of segments){
   const t=T.MathUtils.clamp(((X-road.x)*road.a+(Z-road.z)*road.d)/(road.l*road.l),0,1)
   const u=road.x+t*road.a,w=road.z+t*road.d
-  if(u< -599||u>4169||w< -1249||w>434)continue
+  if(!inBounds(u,w))continue
   candidates.push({u,w,road,dist:Math.hypot(X-u,Z-w)})
  }
  candidates.sort((a,b)=>a.dist-b.dist)
@@ -1062,7 +1097,9 @@ function map() {
   ctx.font = "bold " + (big ? 24 : 25) + "px system-ui";
   ctx.textAlign = "center";
   const zoomNames=big&&scale>4?[[63,-60,"Rajwada garden"],[96,-61,"Raj Jewellers"],[53,-6,"ICICI Bank"],[61,-104,"Hotel Malak"]]:[]
-  for (const [i, pt] of [...places,...zoomNames].entries()) {
+  const labels=[];
+  const shops=big && scale>1.1 ? expansion.shops : [];
+  for (const [i, pt] of [...places,...zoomNames,...shops].entries()) {
     const [a, b] = point(pt);
     if (a < 0 || a > W || b < 0 || b > H) continue;
     ctx.fillStyle = "#ffbd50";
@@ -1071,6 +1108,9 @@ function map() {
     ctx.fill();
     const X = Math.max(94, Math.min(W - 94, a)),
       Y = Math.max(28, Math.min(H - 6, b + (i % 2 ? -29 : 46)));
+    const half=ctx.measureText(pt[2]).width/2+8;
+    if(labels.some(([u,v,w])=>Math.abs(X-u)<half+w&&Math.abs(Y-v)<33))continue;
+    labels.push([X,Y,half]);
     ctx.strokeStyle = "#132d2b";
     ctx.lineWidth = 7;
     ctx.strokeText(pt[2], X, Y);
@@ -1184,11 +1224,7 @@ function frame(now) {
         contact(fx, fz, actors) ||
         contact(X, Z, actors) ||
         !rideable(X, Z) ||
-        !safeCrossing(fx, fz) ||
-        X < -600 ||
-        X > 4170 ||
-        Z < -1250 ||
-        Z > 435
+        !safeCrossing(fx, fz)
       ) {
         impact = Math.abs(v) > 1.5;
         v = 0;
