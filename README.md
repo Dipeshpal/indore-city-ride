@@ -1,0 +1,31 @@
+# Indore City Ride
+
+Run `npm ci` and `npm start` with Node and Python 3 installed. Open http://127.0.0.1:5185. The local server serves Three.js from node_modules.
+
+## Riding
+
+Start tour takes you from Sarafa to Palasia via Rajwada, Krishnapura Chhatris, Mahatma Gandhi Marg, Shastri Flyover and Regal. The speed selector sets the tour pace and manual top speed. Use Go to for individual stops.
+
+- WASD or arrows to ride. Space brakes, Shift raises the manual limit to 100 km/h. Steering or pedalling takes over from the tour.
+- Drag to look around. Release for automatic centering or press C. V cycles through full bike, aerial and first person. R returns to Rajwada.
+- Click the map or press M for the full route. North is up. Gold indicates the tour and mint marks your heading.
+- Press B for the bicycle bell. Sound starts on interaction and can be muted.
+- Use the Street View link near selected landmarks for a visual comparison. Elsewhere Google Maps opens the approximate rider location.
+
+## Geography and reuse
+
+Street and building data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). city.json is distributed under ODbL. Download the three extracts as [raw.json](https://api.openstreetmap.org/api/0.6/map.json?bbox=75.849,22.714,75.862,22.723), [east.json](https://api.openstreetmap.org/api/0.6/map.json?bbox=75.861,22.716,75.879,22.726) and [pal.json](https://api.openstreetmap.org/api/0.6/map.json?bbox=75.878,22.718,75.897,22.730), then run `node extract.cjs` followed by `python clear_roads.py` with Shapely 2 installed. Coordinates are approximate metres east and south from 22.718 N, 75.855 E. Route anchors use the current map snapshot and may require updating after OSM edits.
+
+The palace, garden, several shopfronts, Regal and Treasure Island were modelled using local references. Frontage widths, signs and tenant positions are approximate. Commercial names reflect visible historical signage, not a current business directory. Buildings outside these areas are procedural.
+
+The tour uses a scripted path. Manual riding checks nearby walls, moving vehicles, people and parked scooters, and allows riding on paved areas. Traffic uses scripted lanes, with simplified stopping and no full intersection simulation. The game is for exploration, not navigation.
+
+## Build and tests
+
+Run `npm run build` for the static production files in `dist`. Vercel builds them on deployment.
+
+With the server running and Python Playwright and Edge installed, use `python check.py` for screenshots, `python verify.py` for the tour and control checks and `python audit.py` for road clearance around Rajwada.
+
+## License
+
+Original code is MIT licensed. See [credits and data terms](CREDITS.md) for map data and asset licenses.

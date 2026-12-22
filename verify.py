@@ -1,0 +1,67 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+ b=p.chromium.launch(channel='msedge',args=['--enable-unsafe-swiftshader'])
+ t=b.new_page(viewport={'width':1200,'height':720})
+ errors=[]
+ t.on('pageerror',lambda e:errors.append(str(e)))
+ js=Path('ride.js').read_text(encoding='utf8')+"""
+ window.stats=()=>[x,z,look,tilt,v,mode]
+ window.testRide=()=>{
+ const assert=(ok,label)=>{if(!ok)throw Error(label)}
+ const a=crowd(37,-45,0,0).filter(o=>!o.parked)
+ function color(body){
+ const mesh=scene.getObjectByProperty('uuid',body.model)
+ const materials=[]
+ mesh.traverse(m=>{if(m.material)materials.push(m.material.color.getHex())})
+ return materials.join(',')
+ }
+ const orig=new Map(a.map(o=>[o.id,color(o)]))
+ const c=crowd(91,-70,1,0).filter(o=>orig.has(o.id))
+ assert(c.length>0&&c.every(o=>color(o)===orig.get(o.id)),'identity while moving')
+ const cars=crowd(2420,-420,2,0).filter(o=>!o.walk&&!o.parked)
+ assert(cars.some(o=>o.dx>0)&&cars.some(o=>o.dx<0),'both directions')
+ const back=crowd(37,-45,3,0).filter(o=>!o.parked)
+ assert(back.length===a.length&&back.every(o=>color(o)===orig.get(o.id)),'colors after return')
+ assert(contact(back[0].x,back[0].z,back),'moving contact')
+ assert(wall(47,-55)&&!rideable(48,-55),'fence')
+ assert(rideable(42,-55)&&nearest(42,-55).best>0&&!wall(42,-55),'roadside tile')
+ let speed=0
+ for(let i=0;i<600;i++)speed=velocity(speed,1,false,100/3.6,1/60)
+ assert(speed*3.6===100,'top speed')
+ for(let i=0;i<180;i++)speed=velocity(speed,0,true,100/3.6,1/60)
+ assert(speed===0,'braking')
+ $('gear').value='27.777778';$('tour').click()
+ let frames=0,pause=0
+ while(tour&&frames++<12000){
+ guide(.02)
+ if(!v&&tour)pause++
+ assert(!wall(x,z)&&rideable(x,z),'obstruction '+x+' '+z)
+ }
+ assert(!tour&&Math.abs(x-3254.4)<.01&&pause>200,'tour')
+ return [a.length,c.length,cars.length,length,pause]
+ }
+ """
+ t.route('**/ride.js',lambda r:r.fulfill(body=js,content_type='application/javascript'))
+ t.goto('http://127.0.0.1:5185')
+ t.wait_for_function('!!window.testRide')
+ print(t.evaluate('testRide()'))
+ t.select_option('#jump','market')
+ t.keyboard.press('v')
+ t.mouse.move(456,330);t.mouse.down();t.mouse.move(557,356,steps=4)
+ assert abs(t.evaluate('stats()[2]'))>.1
+ t.mouse.up()
+ t.keyboard.down('w');t.wait_for_timeout(1300)
+ assert t.evaluate('stats()[4]')>0
+ t.keyboard.up('w');t.keyboard.down('Space');t.wait_for_timeout(2200)
+ print(t.evaluate('stats()'))
+ assert abs(t.evaluate('stats()[2]'))<.06 and t.evaluate('stats()[4]')==0
+ t.keyboard.up('Space');t.keyboard.press('v');t.wait_for_timeout(400)
+ assert t.locator('#locator').is_visible()
+ t.keyboard.press('b')
+ t.click('#audio')
+ assert t.locator('#audio').inner_text()=='Muted'
+ t.click('#audio')
+ assert t.locator('#audio').inner_text()=='Sound on'
+ assert not errors,errors
+ print('Passed')

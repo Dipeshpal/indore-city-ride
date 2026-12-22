@@ -1,0 +1,11 @@
+node_modules/
+raw.json
+check.jpg
+east.json
+pal.json
+dist/
+.vercel/
+*.jpg
+!assets/*.jpg
+.env*
+__pycache__/

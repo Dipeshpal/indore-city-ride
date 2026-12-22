@@ -1,0 +1,1060 @@
+import { sound } from "./audio.js";
+import { indexWalls, wall, contact, velocity } from "./physics.js";
+import { HDRLoader } from "./node_modules/three/examples/jsm/loaders/HDRLoader.js";
+import { cycle, traffic } from "./street.js";
+import { decorate } from "./frontages.js";
+import * as T from "./node_modules/three/build/three.module.js";
+const { b, r, water, east } = await (await fetch("city.json")).json();
+const scene = new T.Scene(),
+  cam = new T.PerspectiveCamera(75, 1, 0.08, 1400),
+  gl = new T.WebGLRenderer({ antialias: true });
+document.body.append(gl.domElement);
+onresize = () => {
+  cam.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+  gl.setSize(innerWidth, innerHeight);
+};
+onresize();
+scene.background = new T.Color(0xffeed6);
+
+new HDRLoader().load("assets/sky.hdr", (tex) => {
+  tex.mapping = T.EquirectangularReflectionMapping;
+  scene.background = tex;
+  scene.backgroundIntensity = 0.54;
+});
+const textures = ["pavement_03", "rough_plaster_03", "asphalt_02"].map(
+  (name) => {
+    const tex = new T.TextureLoader().load("assets/" + name + ".jpg");
+    tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    tex.anisotropy = 4;
+    return tex;
+  },
+);
+let surface = 0;
+scene.fog = new T.FogExp2(0xffeed6, 0.007);
+const sun = new T.DirectionalLight(0xffedcc, 2.24);
+gl.shadowMap.enabled = true;
+gl.shadowMap.type = T.PCFShadowMap;
+gl.shadowMap.autoUpdate = false;
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {
+  left: -68,
+  right: 68,
+  bottom: -68,
+  top: 68,
+  near: 1,
+  far: 280,
+});
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias = -0.00055;
+sun.shadow.normalBias = 0.035;
+scene.add(sun.target);
+let lightX = Infinity,
+  lightZ = Infinity;
+scene.add(sun, new T.HemisphereLight(0xfffaff, 0xffd6be, 1.32));
+const vertices = [],
+  colors = [],
+  segments = [];
+function face(a, b, c, color) {
+  vertices.push(...a, ...b, ...c);
+  const col = new T.Color(color);
+  for (let i = 0; i < 3; i++) colors.push(col.r, col.g, col.b);
+}
+function quad(a, b, c, d, col) {
+  face(a, b, c, col);
+  face(a, c, d, col);
+}
+function block(x, z, w, d, y, h, c) {
+  const p = [
+    [x - w / 2, z - d / 2],
+    [x + w / 2, z - d / 2],
+    [x + w / 2, z + d / 2],
+    [x - w / 2, z + d / 2],
+  ];
+  solid(p, h, c, y);
+}
+function solid(p, h, c, y = 0) {
+  const top = p.map(([x, z]) => [x, y + h, z]);
+  for (const [i, j, k] of T.ShapeUtils.triangulateShape(
+    p.map((v) => new T.Vector2(...v)),
+    [],
+  ))
+    face(top[k], top[j], top[i], c);
+  for (let i = 0; i < p.length; i++) {
+    const j = (i + 1) % p.length,
+      [x, z] = p[i],
+      [u, v] = p[j];
+    quad([x, y, z], [u, y, v], top[j], top[i], c);
+  }
+}
+block(1500, -200, 6500, 4000, -1, 1, 0xddd2c5);
+let seed = 987;
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const palette = [
+  0xe4aa78, 0xffdfa7, 0xe98b65, 0xf9cd90, 0xb7d6ce, 0xf3e2c8, 0xf8bda0,
+];
+function flush() {
+  if (!vertices.length) return;
+  batch(0, vertices.length, false);
+  vertices.length = colors.length = 0;
+}
+flush();
+surface = 1;
+let sector;
+for (const [points, levels] of b.sort((a, b) => a[0][0][0] - b[0][0][0])) {
+  const key = Math.floor(points[0][0] / 160);
+  if (key !== sector) {
+    flush();
+    sector = key;
+  }
+  const p = points.slice(0, -1);
+  const cx = p.reduce((a, v) => a + v[0], 0) / p.length,
+    cz = p.reduce((a, v) => a + v[1], 0) / p.length;
+  if (
+    (cx > 95 && cx < 112 && cz < -34 && cz > -95) ||
+    (cx > 37 && cx < 74 && cz < -103 && cz > -121)
+  )
+    continue;
+  if (p.length < 3) continue;
+  const h = 3.2 * (levels || Math.floor(1.5 + rand() * 3)),
+    c = palette[Math.floor(rand() * palette.length)];
+  solid(p, h, c);
+  for (let i = 0; i < p.length; i++) {
+    const [x, z] = p[i],
+      [u, v] = p[(i + 1) % p.length],
+      l = Math.hypot(x - u, z - v);
+    if (
+      l < 2 ||
+      (Math.hypot(x, z) > 510 &&
+        Math.abs(z + Math.max(205, x * 0.28 - 265)) > 100)
+    )
+      continue;
+    const sign = T.ShapeUtils.isClockWise(p.map((v) => new T.Vector2(...v)))
+        ? -1
+        : 1,
+      count = Math.ceil(l / 3.3);
+    for (let j = 0; j < count; j++) {
+      const X = x + ((u - x) * (j + 0.5)) / count,
+        Z = z + ((v - z) * (j + 0.5)) / count;
+      const dx = (0.26 * (u - x)) / count,
+        dz = (0.26 * (v - z)) / count;
+      for (let y = 1.2; y < h - 1; y += 3.2) {
+        const start = vertices.length;
+        quad(
+          [X - dx, y, Z - dz],
+          [X + dx, y, Z + dz],
+          [X + dx, y + 1.35, Z + dz],
+          [X - dx, y + 1.35, Z - dz],
+          0x495353,
+        );
+        for (let k = start; k < vertices.length; k += 3) {
+          vertices[k] += (sign * 0.045 * (v - z)) / l;
+          vertices[k + 2] -= (sign * 0.045 * (u - x)) / l;
+        }
+      }
+    }
+  }
+}
+flush();
+surface = 2;
+function deck(X) {
+  return Math.max(0, Math.min(8, (X - 1169.2) * 0.05, (1622 - X) * 0.05));
+}
+function ground(X, Z) {
+  if (X < 1169.2 || X > 1622 || Math.abs(Z + 186 + (X - 1200) * 0.105) > 23)
+    return 0;
+  const j = east.findIndex(([u]) => u >= X);
+  const a = east[j - 1][0],
+    b = east[j][0];
+  return T.MathUtils.lerp(deck(a), deck(b), (X - a) / (b - a));
+}
+for (const [p, name, width] of r)
+  for (let i = 1; i < p.length; i++) {
+    const [x, z] = p[i - 1],
+      [u, v] = p[i],
+      a = u - x,
+      d = v - z,
+      l = Math.hypot(a, d);
+    if (!l) continue;
+    segments.push({ x, z, a, d, l, width, name });
+    function stripe(w, y, c, start, end) {
+      const X = (d * w) / l,
+        Z = (-a * w) / l;
+      const pt = (t, s) => [
+        x + (a * t) / l + s * X,
+        y +
+          (name === "Shastri Flyover"
+            ? T.MathUtils.lerp(deck(x), deck(u), t / l)
+            : 0),
+        z + (d * t) / l + s * Z,
+      ];
+      quad(pt(start, 1), pt(end, 1), pt(end, -1), pt(start, -1), c);
+    }
+    if (name === "Shastri Flyover") {
+      for (const side of [-1, 1]) {
+        const edge = (t, h) => [
+          x + a * t + (d / l) * side * 4.46,
+          T.MathUtils.lerp(deck(x), deck(u), t) + h,
+          z + d * t - (a / l) * side * 4.46,
+        ];
+        quad(
+          edge(0, -0.5),
+          edge(1, -0.5),
+          edge(1, 0.72),
+          edge(0, 0.72),
+          0x918f82,
+        );
+      }
+    }
+    stripe(width / 2, 0.03, 0xa1a0a1, -0.8, l + 0.8);
+    if (width >= 7)
+      for (let j = 1; j < l - 1; j += 5) stripe(0.07, 0.05, 0xffedbb, j, j + 2);
+  }
+
+flush();
+surface = 1;
+// Lathed stone, timber and metal details
+function ring(x, z, y, radius, profile, color, n = 16) {
+  const point = (i, [h, r]) => [
+    x + radius * r * Math.cos((i * 2 * Math.PI) / n),
+    y + h,
+    z + radius * r * Math.sin((i * 2 * Math.PI) / n),
+  ];
+  for (let k = 1; k < profile.length; k++)
+    for (let i = 0; i < n; i++) {
+      const a = profile[k - 1],
+        b = profile[k];
+      quad(point(i, a), point(i, b), point(i + 1, b), point(i + 1, a), color);
+    }
+}
+const dark = 0x44251e,
+  cream = 0xffda92,
+  stone = 0xb56a44,
+  gold = 0xe6a541;
+function arch(x, z, y, w, h, c) {
+  const pt = (a) => [
+    x,
+    y + h - w * 0.5 + w * 0.5 * Math.sin(a),
+    z + w * 0.5 * Math.cos(a),
+  ];
+  quad([x, y, z - w / 2], [x, y, z + w / 2], pt(0), pt(Math.PI), c);
+  for (let i = 0; i < 16; i++)
+    face(
+      [x, y + h - w / 2, z],
+      pt((i * Math.PI) / 16),
+      pt(((i + 1) * Math.PI) / 16),
+      c,
+    );
+}
+
+// Rajwada. Work in local coordinates about the gateway centre.
+const facadeStart = vertices.length;
+const basalt = 0x90806c,
+  trim = 0xb4a08a,
+  plaster = 0xf2dbab,
+  wood = 0x532b29,
+  shutter = 0x843e32,
+  shade = 0x281e1c;
+function ledge(x, z, w, y, c) {
+  block(x, z, 1.2, w, y, 0.24, c);
+  block(x - 0.12, z, 1, w - 0.2, y - 0.17, 0.16, shade);
+  for (let k = -w / 2 + 0.24; k < w / 2; k += 0.44)
+    block(x, z + k, 0.74, 0.14, y - 0.42, 0.3, c);
+}
+function windowBay(x, z, y, w, h, open, upper) {
+  const frame = upper ? 0xffe9bc : trim;
+  arch(x, z, y, w, h, frame);
+  arch(x + 0.02, z, y + 0.12, w - 0.26, h - 0.29, shade);
+  if (!open) {
+    for (const side of [-1, 1]) {
+      block(
+        x + 0.055,
+        z + side * w * 0.21,
+        0.1,
+        w * 0.37,
+        y + 0.14,
+        h - 0.53,
+        shutter,
+      );
+      block(
+        x + 0.12,
+        z + side * w * 0.21,
+        0.05,
+        w * 0.29,
+        y + 0.28,
+        h - 0.84,
+        0x70372e,
+      );
+    }
+  }
+  block(x + 0.1, z, 0.42, w + 0.13, y - 0.03, 0.14, frame);
+}
+function gallery(x, z, y, w, n, c) {
+  block(x - 0.45, z, 1, w, y, 2.5, c);
+  ledge(x, z, w + 0.35, y, c);
+  for (let i = 0; i < n; i++)
+    arch(
+      x + 0.07,
+      z - w / 2 + (w * (i + 0.5)) / n,
+      y + 0.26,
+      w / n - 0.13,
+      1.94,
+      shade,
+    );
+  block(x + 0.15, z, 0.48, w + 0.27, y + 2.38, 0.19, c);
+}
+for (const side of [-1, 1]) {
+  const z = side * 24;
+  block(4, z, 20, 18, 0, 5.8, basalt);
+  block(4, z, 20, 18, 5.8, 9.5, plaster);
+  for (const y of [5.8, 12.4, 15.25]) block(14, z, 0.62, 18, y, 0.22, cream);
+  for (let j = -2; j <= 2; j++) {
+    windowBay(14.03, z + j * 3.45, 2, 1.35, 2, false, false);
+    windowBay(14.03, z + j * 3.45, 7.3, 1.55, 3, false, true);
+    arch(14.07, z + j * 3.45, 13, 1.25, 1.9, 0xd6bc93);
+  }
+}
+const floors = [0, 5.9, 9.8, 13.7, 17.6, 21.5, 25.4];
+for (let f = 0; f < 6; f++) {
+  const y = floors[f],
+    h = floors[f + 1] - y,
+    upper = f >= 3,
+    c = upper ? plaster : basalt,
+    edge = upper ? wood : trim;
+  block(6, 0, 18, 30, y, h, c);
+  if (f) ledge(15.1, 0, 31, y + h - 0.18, edge);
+  else
+    for (const side of [-1, 1])
+      ledge(15.1, side * 9.4, 12.2, y + h - 0.18, edge);
+  for (const side of [-1, 1]) {
+    const z = side * 9;
+    if (f) windowBay(15.04, side * 13.66, y + 0.63, 1.44, 2.35, true, upper);
+    if (f > 2) windowBay(15.04, side * 4.6, y + 0.56, 1.67, 2.77, false, true);
+    const profile = [
+      [0, 1],
+      [h - 0.42, 1],
+      [h - 0.24, 1.06],
+      [h, 1.06],
+      [h, 0],
+    ];
+    ring(15, z, y, 3.62, profile, c, 32);
+    ring(
+      15,
+      z,
+      y + h - 0.43,
+      3.98,
+      [
+        [0, 0.9],
+        [0.2, 1],
+        [0.44, 1],
+        [0.44, 0],
+      ],
+      edge,
+      32,
+    );
+    if (f)
+      for (let k = -2; k <= 2; k++) {
+        const a = (k * Math.PI) / 5,
+          start = vertices.length;
+        block(3.42, 0, 0.48, 2.36, y + 0.06, h - 0.5, c);
+        windowBay(3.69, 0, y + 0.55, 1.79, 2.59, f === 2, upper);
+        if (upper) {
+          for (let m = -5; m <= 5; m++)
+            block(3.93, m * 0.22, 0.08, 0.07, y + 0.03, 0.48, wood);
+          block(3.93, 0, 0.15, 2.47, y + 0.49, 0.1, wood);
+        }
+        for (let i = start; i < vertices.length; i += 3) {
+          const u = vertices[i],
+            v = vertices[i + 2];
+          vertices[i] = 15 + u * Math.cos(a) - v * Math.sin(a);
+          vertices[i + 2] = z + u * Math.sin(a) + v * Math.cos(a);
+        }
+      }
+  }
+}
+for (const side of [-1, 1]) {
+  gallery(16, side * 4.38, 6.15, 2.14, 3, trim);
+  gallery(16, side * 4.65, 10.32, 1.85, 3, trim);
+  gallery(16, side * 4.63, 14.42, 2.05, 2, shutter);
+}
+gallery(16.4, 0, 10.1, 6.42, 7, trim);
+gallery(16.3, 0, 14.32, 6, 5, shutter);
+for (let f = 0; f < 3; f++) {
+  const y = 17.6 + f * 3.9,
+    w = f === 2 ? 5 : 6;
+  block(9, 0, 15, w, y, 3.9, f === 1 ? shutter : plaster);
+  ledge(16.6, 0, w + 0.52, y + 3.7, f === 2 ? cream : wood);
+  for (let j = -1; j <= 1; j++)
+    windowBay(16.54, j * w * 0.31, y + 0.46, w * 0.26, 2.8, false, true);
+}
+for (const z of [-14, -9, -5, 0, 5, 9, 14]) {
+  const y = z === 0 ? 29.4 : 25.4;
+  ring(
+    15,
+    z,
+    y,
+    1,
+    [
+      [0, 1],
+      [0.6, 0.97],
+      [1.13, 0.65],
+      [1.4, 0],
+    ],
+    cream,
+  );
+}
+block(15, 0, 0.09, 0.09, 30.5, 1.9, dark);
+face([15, 32.4, 0], [15, 31.6, 0], [15, 31.9, 1.5], 0xff6611);
+// Panelled timber door with scalloped trim.
+arch(15.1, 0, 0, 6.1, 9.24, trim);
+arch(15.2, 0, 0, 5.55, 8.98, shade);
+arch(15.3, 0, 0, 5.17, 8.72, 0x925037);
+for (let j = 0; j < 13; j++) {
+  const a = (j * Math.PI) / 12;
+  arch(15.24, 2.69 * Math.cos(a), 5.91 + 2.69 * Math.sin(a), 0.47, 0.45, trim);
+}
+for (let i = 0; i < 6; i++)
+  for (let j = 0; j < 10; j++) {
+    const z = (i - 2.5) * 0.82,
+      y = 0.12 + j * 0.81;
+    if (y + 0.74 > 6.08 + Math.sqrt(6.6 - z * z)) continue;
+    block(15.36, z, 0.09, 0.73, y, 0.72, 0x693720);
+    block(15.43, z, 0.1, 0.6, y + 0.065, 0.6, 0xb06a42);
+    block(15.52, z + 0.32, 0.12, 0.09, y + 0.65, 0.1, dark);
+  }
+block(15.55, 0, 0.14, 0.11, 0, 8.63, wood);
+block(20, 0, 10, 62, 0, 0.12, 0xb69e80);
+for (let i = -25; i <= 25; i++)
+  if (Math.abs(i) > 2)
+    ring(
+      24.75,
+      i,
+      0.12,
+      0.071,
+      [
+        [0, 1],
+        [1, 1],
+        [1.05, 0],
+      ],
+      0x565254,
+      8,
+    );
+for (let i = facadeStart + 2; i < vertices.length; i += 3) vertices[i] -= 46.4;
+// River centreline and stepped banks
+for (const path of water)
+  for (let i = 1; i < path.length; i++) {
+    const [x, z] = path[i - 1],
+      [u, v] = path[i],
+      len = Math.hypot(u - x, v - z);
+    if (!len || x > 730 || Math.abs(z) > 575) continue;
+    const edge = (a, b, d) => [
+      a + (d * (v - z)) / len,
+      0.014,
+      b - (d * (u - x)) / len,
+    ];
+    quad(
+      edge(x, z, 15),
+      edge(u, v, 15),
+      edge(u, v, -15),
+      edge(x, z, -15),
+      0x488b95,
+    );
+    ring(
+      x,
+      z,
+      0.012,
+      15,
+      [
+        [0, 1],
+        [0.001, 0],
+      ],
+      0x488b95,
+    );
+  }
+for (const [x, z, h] of [
+  [308, -138, 13],
+  [311, -101, 20],
+  [319, -63, 15],
+]) {
+  for (let i = 0; i < 7; i++)
+    block(x, z, 27 - i, 27 - i, i * 0.27, 0.28, i % 2 ? 0xc48a69 : 0xe9ae81);
+  for (let a = -2; a <= 2; a++)
+    for (let b = -2; b <= 2; b++) {
+      if (Math.max(Math.abs(a), Math.abs(b)) !== 2) continue;
+      ring(
+        x + 4 * a,
+        z + 4 * b,
+        1.89,
+        0.76,
+        [
+          [0, 1.2],
+          [0.65, 1.2],
+          [1, 0.76],
+          [5, 0.62],
+          [5.6, 1.25],
+          [6, 1.25],
+        ],
+        stone,
+        8,
+      );
+    }
+  block(x, z, 9, 9, 1.9, 6, 0x8b4b33);
+  arch(x - 4.55, z, 1.9, 3.6, 5, dark);
+  for (let i = 0; i < 4; i++)
+    block(x, z, 20 - i, 20 - i, 7.88 + i * 0.42, 0.43, i % 2 ? stone : cream);
+  for (const a of [-7, 7])
+    for (const b of [-7, 7])
+      ring(
+        x + a,
+        z + b,
+        9.5,
+        2,
+        [
+          [0, 1],
+          [1, 1],
+          [2, 0.8],
+          [4, 0],
+        ],
+        stone,
+      );
+  for (let i = 0; i < 11; i++) {
+    const radius = 7 * Math.pow(1 - i / 12, 1.36);
+    ring(
+      x,
+      z,
+      9.5 + (i * h) / 11,
+      radius,
+      [
+        [0, 1],
+        [h / 11, 0.93],
+        [h / 11, 0],
+      ],
+      i % 2 ? 0xbf7243 : 0xda9358,
+      12,
+    );
+  }
+  ring(
+    x,
+    z,
+    9.5 + h,
+    1,
+    [
+      [0, 1],
+      [0.6, 1.3],
+      [1, 0.5],
+      [3, 0],
+    ],
+    gold,
+  );
+}
+const sarafa = r.find(([, n]) => n === "Sarafa Street")[0];
+for (let i = 0; i < 52; i++) {
+  const x = -353 + i * 5;
+  if ([-300, -148, -235, -118].some((j) => Math.abs(j - x) < 6)) continue;
+  const k = sarafa.findIndex(([u]) => u > x),
+    [a, b] = sarafa[k - 1],
+    [u, v] = sarafa[k];
+  const mid = b + ((x - a) * (v - b)) / (u - a),
+    side = i % 2 ? 1 : -1,
+    z = mid + side * 3.7;
+  const shade = [0xd73525, 0x158578, 0xee9913][i % 3];
+  block(x, z, 4, 1.6, 0, 1, shade);
+  for (const d of [-1.8, 1.8]) block(x + d, z, 0.08, 0.08, 0, 2.6, dark);
+  for (let j = 0; j < 8; j++)
+    block(x - 1.75 + j * 0.5, z, 0.5, 2.6, 2.6, 0.16, j % 2 ? cream : shade);
+  for (let j = -2; j <= 2; j++)
+    ring(
+      x + j * 0.65,
+      z - side * 0.48,
+      1,
+      0.29,
+      [
+        [0, 0.8],
+        [0.14, 1],
+        [0.33, 0],
+      ],
+      j % 2 ? gold : 0xd85d22,
+      8,
+    );
+  if (i % 3 === 0)
+    for (let j = -5; j <= 5; j++) {
+      const y = 4.4 + Math.abs(j) * 0.14;
+      block(x, mid + j * 0.6, 0.035, 0.63, y, 0.04, dark);
+      face(
+        [x, y, mid + j * 0.6 - 0.28],
+        [x, y, mid + j * 0.6 + 0.28],
+        [x, y - 0.58, mid + j * 0.6],
+        j % 2 ? shade : gold,
+      );
+    }
+}
+function batch(start, end, offset) {
+  const g = new T.BufferGeometry();
+  for (const [key, array] of [
+    ["position", vertices],
+    ["color", colors],
+  ])
+    g.setAttribute(
+      key,
+      new T.Float32BufferAttribute(array.slice(start, end), 3),
+    );
+  g.computeVertexNormals();
+  if (surface === 1) indexWalls(vertices);
+  const pos = g.attributes.position.array,
+    norm = g.attributes.normal.array;
+  const uv = new Float32Array((pos.length / 3) * 2);
+  for (let i = 0, j = 0; i < pos.length; i += 3) {
+    const flat = Math.abs(norm[i + 1]) > 0.65;
+    uv[j++] =
+      (flat || Math.abs(norm[i + 2]) > 0.65 ? pos[i] : pos[i + 2]) /
+      (surface === 2 ? 6 : 3.6);
+    uv[j++] = (flat ? pos[i + 2] : pos[i + 1]) / (surface === 2 ? 6 : 3.6);
+  }
+  g.setAttribute("uv", new T.BufferAttribute(uv, 2));
+  scene.add(
+    new T.Mesh(
+      g,
+      new T.MeshLambertMaterial({
+        side: T.DoubleSide,
+        vertexColors: true,
+        map: textures[surface],
+        color: new T.Color().setScalar([1.8, 1.38, 1.9][surface]),
+        polygonOffset: offset,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 2,
+      }),
+    ),
+  );
+}
+flush();
+scene.traverse((o) => {
+  if (o.isMesh) o.castShadow = o.receiveShadow = true;
+});
+const tracks = [sarafa, r.find(([, n]) => n === "Rajwada Square")[0], east];
+const fronts = decorate({ scene, block, vertices, tracks, rand, ring, face });
+flush();
+scene.children.at(-1).castShadow = scene.children.at(-1).receiveShadow = true;
+const rider = cycle(scene),
+  crowd = traffic(scene, tracks, ground, r);
+
+const $ = (id) => document.getElementById(id),
+  ctx = $("map").getContext("2d"),
+  keys = {};
+let x,
+  z,
+  yaw,
+  v,
+  air = false,
+  mode = 0,
+  look = 0,
+  tilt = 0,
+  drag = null,
+  released = 0;
+const canvas = gl.domElement;
+canvas.onpointerdown = (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  drag = e.pointerId;
+};
+canvas.onpointermove = (e) => {
+  if (e.pointerId === drag) {
+    look -= e.movementX * 0.005;
+    tilt = T.MathUtils.clamp(tilt + e.movementY * 0.004, -1, 0.85);
+  }
+};
+canvas.onlostpointercapture = () => {
+  drag = null;
+  released = performance.now();
+};
+canvas.ondblclick = () => (look = tilt = 0);
+const places = [
+  [-300, 6, "Sarafa"],
+  [36, -46, "Rajwada"],
+  [287, -101, "Chhatris"],
+  [760, -219, "MG Road"],
+  [1350, -198, "Shastri Bridge"],
+  [1644, -216, "Regal"],
+  [2105, -341, "High Court"],
+  [2426, -396, "TI Mall"],
+  [2810, -530, "Hukumchand"],
+  [3257, -635, "Palasia"],
+];
+
+const square = r.find(([, n]) => n === "Rajwada Square")[0];
+const approach = r.find(([p]) => p[0][0] === 270.7 && p.at(-1)[0] === 96)[0];
+const path = [
+  ...sarafa.slice(2),
+  ...square.slice(11),
+  ...square.slice(1, 7),
+  ...approach.slice().reverse(),
+  ...east.slice(1),
+];
+const route = new T.CurvePath();
+for (let i = 1; i < path.length; i++)
+  route.add(
+    new T.LineCurve(new T.Vector2(...path[i - 1]), new T.Vector2(...path[i])),
+  );
+const length = route.getLength();
+let palacePause = 0,
+  tour = false,
+  distance = 0;
+function stop() {
+  tour = false;
+  v = 0;
+  $("tour").textContent = "Start tour";
+}
+function spawn(X = 36.25, Z = -45.54, A = -1.535) {
+  stop();
+  look = tilt = 0;
+  x = X;
+  z = Z;
+  yaw = A;
+}
+spawn();
+const starts = {
+  home: [],
+  shops: [90.6, -58.7, 1.57],
+  north: [61, -98, 0],
+  garden: [36.2, -52, 1.57],
+  bank: [59, -8, -2.68],
+  ti: [2420, -427.5, -2.89],
+  market: [-299.8, 6, 1.53],
+  ghat: [270.7, -102.2, 1.59],
+  regal: [1604, -228.8, 1.63],
+  palasia: [3221.8, -647.8, 1.76],
+};
+$("jump").onchange = (e) => {
+  if (e.target.value) spawn(...starts[e.target.value]);
+  e.target.value = "";
+};
+$("tour").onclick = () => {
+  if (tour) return stop();
+  spawn(...starts.market);
+  distance = 0;
+  palacePause = 5;
+  tour = true;
+  $("tour").textContent = "Stop tour";
+};
+function guide(dt) {
+  const atPalace = x < 39 && z < -45 && palacePause > 0;
+  if (atPalace) palacePause -= dt;
+  v = atPalace ? 0 : +$("gear").value;
+  distance = Math.min(length, distance + dt * v);
+  const pos = route.getPoint(distance / length);
+  const target = route.getPoint(Math.min(1, (distance + 9) / length));
+  x = pos.x;
+  z = pos.y;
+  if (atPalace && palacePause > 1.2) target.set(17, -46.4);
+  if (distance > length - 25) target.set(3257, -635);
+  const diff = Math.atan2(target.x - x, z - target.y) - yaw;
+  yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.min(1, dt * 5);
+  if (distance === length) stop();
+}
+$("view").onclick = () => {
+  mode = (mode + 1) % 3;
+  air = mode === 2;
+  look = tilt = 0;
+  $("view").textContent = ["Full bike", "Aerial view", "First person"][mode];
+  $("bike").style.display = mode ? "none" : "";
+};
+onkeydown = (e) => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (k === "v" && !e.repeat) $("view").click();
+  if (k === "m" && !e.repeat) $("map").click();
+  if (k === "r") spawn();
+  if (k === "c") look = tilt = 0;
+  if (k === " ") e.preventDefault();
+};
+onkeyup = (e) => (keys[e.key.toLowerCase()] = false);
+onblur = () => Object.keys(keys).forEach((k) => (keys[k] = false));
+for (const el of document.querySelectorAll("[data-k]")) {
+  el.onpointerdown = (e) => {
+    el.setPointerCapture(e.pointerId);
+    keys[el.dataset.k] = true;
+  };
+  el.onlostpointercapture = () => (keys[el.dataset.k] = false);
+}
+function nearest(X, Z) {
+  let best = Infinity,
+    road;
+  for (const s of segments) {
+    const u = X - s.x,
+      w = Z - s.z,
+      t = T.MathUtils.clamp((u * s.a + w * s.d) / (s.l * s.l), 0, 1);
+    const dist = Math.hypot(u - t * s.a, w - t * s.d) - s.width / 2;
+    if (dist < best) {
+      best = dist;
+      road = s;
+    }
+  }
+  return { best, road };
+}
+
+function rideable(X, Z) {
+  const { best, road } = nearest(X, Z);
+  if (road.name === "Shastri Flyover") return best < -0.34;
+  if (X > 24 && X < 99 && Z > -105 && Z < 0) {
+    // The paved plaza is continuous around the garden, except for walls and the island.
+    if (X > 46.6 && X < 79.4 && Z > -84.4 && Z < -35.6) return false;
+    return true;
+  }
+  return best < (road.width >= 7 ? 5.25 : 2.4);
+}
+const board = $("map");
+board.onclick = () => board.classList.toggle("large");
+function map() {
+  const big = board.classList.contains("large"),
+    W = big ? 1700 : 480,
+    H = big ? 550 : 360;
+  if (board.width !== W) {
+    board.width = W;
+    board.height = H;
+  }
+  ctx.clearRect(0, 0, W, H);
+  const scale = big ? 0.408 : 0.69,
+    cx = big ? 1440 : x,
+    cz = big ? -310 : z;
+  const point = ([a, b]) => [
+    W / 2 + (a - cx) * scale,
+    H / 2 + (b - cz) * scale,
+  ];
+  function stroke(points, width, color) {
+    ctx.beginPath();
+    for (const pt of points) ctx.lineTo(...point(pt));
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+  for (const p of water) stroke(p, 13, "#286688");
+  for (const [p, , width] of r) {
+    if (!big && Math.abs(p[0][0] - x) > 550 && Math.abs(p.at(-1)[0] - x) > 550)
+      continue;
+    stroke(p, Math.max(1, width * scale), "#536d69");
+  }
+  stroke(path, 5, "#ffc358");
+  ctx.font = "bold " + (big ? 24 : 25) + "px system-ui";
+  ctx.textAlign = "center";
+  for (const [i, pt] of places.entries()) {
+    const [a, b] = point(pt);
+    if (a < 0 || a > W || b < 0 || b > H) continue;
+    ctx.fillStyle = "#ffbd50";
+    ctx.beginPath();
+    ctx.arc(a, b, 6, 0, 7);
+    ctx.fill();
+    const X = Math.max(94, Math.min(W - 94, a)),
+      Y = Math.max(28, Math.min(H - 6, b + (i % 2 ? -29 : 46)));
+    ctx.strokeStyle = "#132d2b";
+    ctx.lineWidth = 7;
+    ctx.strokeText(pt[2], X, Y);
+    ctx.fillStyle = "white";
+    ctx.fillText(pt[2], X, Y);
+  }
+  ctx.save();
+  ctx.translate(...point([x, z]));
+  if (big) {
+    ctx.fillStyle = "#142d2b";
+    ctx.beginPath();
+    ctx.arc(0, 0, 34, 0, 7);
+    ctx.fill();
+    ctx.fillStyle = "white";
+    ctx.font = "bold 25px system-ui";
+    ctx.fillText("YOU", 0, -44);
+    ctx.scale(1.5, 1.5);
+  }
+  ctx.rotate(yaw);
+  ctx.fillStyle = "#50ffce";
+  ctx.strokeStyle = "#122b28";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, -20);
+  ctx.lineTo(14, 15);
+  ctx.lineTo(0, 9);
+  ctx.lineTo(-14, 15);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+const audio = sound($("audio"));
+let steering = 0,
+  impact = false;
+let clock = 0,
+  previousMap = -1;
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.06, (now - last) / 1000);
+  last = now;
+  const held = (a, b) => Number(keys[a] || keys[b] || false);
+  if (
+    tour &&
+    Object.values(keys).some(Boolean) &&
+    [
+      "a",
+      "s",
+      "d",
+      "w",
+      "arrowleft",
+      "arrowright",
+      "arrowup",
+      "arrowdown",
+    ].some((k) => keys[k])
+  )
+    stop();
+  clock += dt;
+  const actors = crowd(x, z, clock, dt);
+  impact = false;
+  if (tour && keys[" "]) stop();
+  if (tour) guide(dt);
+  else {
+    const pedal = held("w", "arrowup") - held("s", "arrowdown");
+    steering +=
+      (held("d", "arrowright") - held("a", "arrowleft") - steering) *
+      (1 - Math.exp(-14 * dt));
+    const cap = keys.shift ? 100 / 3.6 : +$("gear").value;
+    v = velocity(v, pedal, keys[" "], cap, dt);
+    const steps = Math.max(1, Math.ceil((Math.abs(v) * dt) / 0.14));
+    for (let i = 0; i < steps; i++) {
+      yaw +=
+        ((steering * dt) / steps) *
+        (v < -0.2 ? -1 : 1) *
+        Math.min(1.96, 10 / Math.max(1, Math.abs(v)));
+      const dx = Math.sin(yaw),
+        dz = -Math.cos(yaw);
+      const X = x + (dx * v * dt) / steps,
+        Z = z + (dz * v * dt) / steps;
+      const ahead = Math.sign(v) * 0.56,
+        fx = X + dx * ahead,
+        fz = Z + dz * ahead;
+      if (!v) continue;
+      if (
+        wall(fx, fz) ||
+        wall(X, Z) ||
+        contact(fx, fz, actors) ||
+        contact(X, Z, actors) ||
+        !rideable(X, Z) ||
+        X < -600 ||
+        X > 4170 ||
+        Z < -1250 ||
+        Z > 435
+      ) {
+        impact = Math.abs(v) > 1.5;
+        v = 0;
+        break;
+      }
+      x = X;
+      z = Z;
+    }
+  }
+  audio(
+    v,
+    dt,
+    actors.reduce(
+      (a, o) =>
+        o.walk || o.parked
+          ? a
+          : Math.max(a, 1 - Math.hypot(x - o.x, z - o.z) / 18),
+      0,
+    ),
+    impact,
+    keys[" "] || keys.s,
+  );
+  $("locator").style.display = air ? "block" : "none";
+  $("locator").firstElementChild.style.transform = "rotate(" + yaw + "rad)";
+  const road = nearest(x, z).road;
+  $("street").textContent =
+    Math.hypot(x - 270.7, z + 102.2) < 28
+      ? "Krishnapura Chhatris"
+      : Math.hypot(x - 1644, z + 216) < 48
+        ? "Regal Square"
+        : Math.hypot(x - 3257, z + 635) < 47
+          ? "Palasia Square"
+          : road.name || (x > 500 ? "Indore" : "Old Indore");
+  $("location").href =
+    "https://www.google.com/maps/search/?api=1&query=" +
+    (22.718 - z / 111000).toFixed(6) +
+    "," +
+    (75.855 + x / 102700).toFixed(6);
+  if (Math.hypot(x - 2420, z + 427) < 53)
+    $("street").textContent = "Treasure Island";
+  const nearGate = Math.hypot(x - 36, z + 46);
+  if (nearGate < 10 && Math.sin(yaw) < -0.3)
+    $("location").href =
+      "https://www.google.com/maps/@?api=1&map_action=pano&pano=tNG1zHyHyucgMsRD4I5HLw&heading=272.05&pitch=20.94&fov=75";
+  $("location").textContent =
+    nearGate < 10 && Math.sin(yaw) < -0.3
+      ? "Street View \u2197"
+      : "Google Maps \u2197";
+  const views = [
+    [36, -52, 1.57, "sk-PwkSegsqD7jU0yVrKXg"],
+    [90, -59, 1.57, "sLPu_btXgjn3XEMpovMiaw"],
+    [90, -69, 1.57, "-RIFZfNd7xhvwHc4HAaoGQ"],
+    [90, -38, 1.57, "YSjdjmH4gy1bPzqxZHg8cw"],
+    [61, -98, 0, "hyVmWIyITciT5dO-FwezEw"],
+    [59, -8, Math.PI, "aeb25kbFKY_tJYQWDGwi1Q"],
+    [2420, -427, 2.88, "G0BO8W-_g5q9QYQWDuF2Xw"],
+    [1604, -229, 2.09, "1O2eMByP4EHtCJLj9C5vTw"],
+  ];
+  for (const [X, Z, h, pano] of views)
+    if (Math.hypot(x - X, z - Z) < 8 && Math.cos(yaw - h) > 0.45) {
+      $("location").href =
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=" +
+        pano +
+        "&heading=" +
+        (h * 180) / Math.PI +
+        "&pitch=6";
+      $("location").textContent = "Street View ↗";
+      break;
+    }
+  $("speed").textContent = Math.round(Math.abs(v) * 3.6);
+
+  if (drag === null && now - released > 1100) {
+    look *= Math.exp(-dt * 5);
+    tilt *= Math.exp(-dt * 5);
+  }
+  const heading = yaw + look + (mode === 1 ? 0.29 : 0),
+    height = ground(x, z),
+    chase = mode === 1;
+  const angle = air
+    ? -Math.PI / 2
+    : chase
+      ? T.MathUtils.clamp(-0.275 + tilt, -1, 0.08)
+      : 0.035 +
+        (Math.hypot(x - 2420, z + 427) < 46 ? 0.255 : 0) +
+        0.388 *
+          (1 - T.MathUtils.smoothstep(nearGate, 3, 18)) *
+          Math.max(0, -Math.sin(heading)) +
+        tilt;
+  let back = chase ? 3.65 * Math.cos(angle) : 0;
+  for (let d = 0.35; d < back; d += 0.15) {
+    if (wall(x - Math.sin(heading) * d, z + Math.cos(heading) * d, 0.19)) {
+      back = Math.max(0.3, d - 0.26);
+      break;
+    }
+  }
+  cam.position.set(
+    x - Math.sin(heading) * back,
+    height + (air ? 66 : chase ? 1.32 - 3.65 * Math.sin(angle) : 1.7),
+    z + Math.cos(heading) * back,
+  );
+  cam.rotation.set(angle, air ? 0 : -heading, 0, "YXZ");
+  scene.fog.density = air ? 0.0016 : 0.006;
+  if (Math.hypot(x - lightX, z - lightZ) > 26) {
+    lightX = x;
+    lightZ = z;
+    sun.position.set(x + 62, 118, z + 45);
+    sun.target.position.set(x, 0, z);
+    gl.shadowMap.needsUpdate = true;
+  }
+
+  rider(x, height, z, yaw, v, dt, chase);
+
+  fronts(x, z);
+  if (now - previousMap > 80) {
+    map();
+    previousMap = now;
+  }
+  gl.render(scene, cam);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

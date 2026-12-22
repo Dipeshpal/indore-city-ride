@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Indore • City Ride</title>
+  <style>
+    body {
+      margin: 0;
+      background: #ffedd2;
+      color: white;
+      font: 600 14px system-ui;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+    }
+    header,
+    footer,
+    nav,
+    #touch,
+    #dash {
+      position: absolute;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    header,
+    button,
+    #map,
+    #dash {
+      background: #142d2b;
+      border: 1px solid #ffffff33;
+      border-radius: 15px;
+      padding: 13px 17px;
+    }
+    header {
+      top: 20px;
+      left: 20px;
+      display: block;
+    }
+    small {
+      color: #f9c260;
+      letter-spacing: 2px;
+      font-size: 10px;
+    }
+    h1 {
+      font-size: 21px;
+      margin: 2px 0;
+    }
+    nav {
+      top: 20px;
+      right: 20px;
+    }
+    button {
+      color: white;
+      cursor: pointer;
+      font: inherit;
+    }
+    button:hover {
+      background: #ffbb54;
+      color: #162923;
+    }
+    #map {
+      position: absolute;
+      bottom: 42px;
+      left: 20px;
+      width: 170px;
+      padding: 0;
+    }
+    footer {
+      bottom: 12px;
+      left: 20px;
+      right: 20px;
+      justify-content: space-between;
+      text-shadow: 0 1px 4px black;
+      font-size: 12px;
+    }
+    a {
+      color: white;
+    }
+    #dash {
+      bottom: 42px;
+      right: 20px;
+    }
+    b {
+      font-size: 24px;
+    }
+    svg {
+      position: absolute;
+      width: min(750px, 72vw);
+      bottom: -3px;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+    #touch {
+      display: none;
+    }
+    @media (max-width: 1050px) {
+      #map {
+        width: 112px;
+      }
+      svg {
+        width: 55vw;
+      }
+    }
+    @media (pointer: coarse), (max-width: 760px) {
+      header {
+        top: 8px;
+        left: 8px;
+        padding: 8px;
+      }
+      h1 {
+        font-size: 16px;
+      }
+      nav {
+        top: 80px;
+        left: 8px;
+      }
+      button {
+        padding: 9px;
+      }
+      #map {
+        width: 95px;
+        right: 8px;
+        top: 8px;
+        left: auto;
+      }
+      footer span,
+      #dash {
+        display: none;
+      }
+      #touch {
+        display: flex;
+        left: 10px;
+        right: 10px;
+        bottom: 35px;
+      }
+      #touch button {
+        font-size: 24px;
+        width: 55px;
+      }
+      #touch button:nth-child(3) {
+        margin-left: auto;
+      }
+    }
+
+    #tour {
+      background: #ffc35d;
+      color: #152d2a;
+    }
+    #location {
+      color: #ffcd79;
+      text-decoration: none;
+      font-size: 12px;
+    }
+    @media (max-width: 920px), (pointer: coarse) {
+      nav {
+        left: 8px;
+        right: auto;
+        top: 108px;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      nav button {
+        padding: 8px;
+        font-size: 12px;
+      }
+      header {
+        top: 8px;
+        left: 8px;
+        padding: 8px;
+      }
+      h1 {
+        font-size: 15px;
+      }
+    }
+
+    select {
+      font: inherit;
+      color: white;
+      background: #142d2b;
+      border: 1px solid #ffffff33;
+      padding: 12px;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+    #map {
+      width: 210px;
+      cursor: zoom-in;
+      z-index: 2;
+    }
+    #map.large {
+      width: min(92vw, 1050px);
+      height: auto;
+      top: 50%;
+      left: 50%;
+      bottom: auto;
+      transform: translate(-50%, -50%);
+      cursor: zoom-out;
+    }
+    #dash {
+      display: flex;
+    }
+    body > canvas:last-child {
+      cursor: grab;
+    }
+    body > canvas:last-child:active {
+      cursor: grabbing;
+    }
+    @media (max-width: 970px), (pointer: coarse) {
+      nav {
+        top: 105px;
+        left: 8px;
+        right: 4px;
+        gap: 3px;
+      }
+      nav button,
+      select {
+        font-size: 12px;
+        padding: 8px 5px;
+      }
+      #map {
+        width: 124px;
+        top: 8px;
+        right: 8px;
+        left: auto;
+        bottom: auto;
+      }
+      #dash {
+        bottom: 104px;
+        right: 10px;
+        padding: 5px 9px;
+      }
+      #dash b {
+        font-size: 18px;
+      }
+      h1 {
+        max-width: 195px;
+      }
+      footer span {
+        display: none;
+      }
+    }
+
+    #locator {
+      display: none;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: #102d2dd9;
+      border: 3px solid #fff;
+      box-shadow:
+        0 0 0 10px #21ffc454,
+        0 3px 12px #0008;
+    }
+    #locator:before {
+      content: "YOU";
+      position: absolute;
+      top: -33px;
+      left: 0;
+      width: 100%;
+      border-radius: 6px;
+      background: #102d2d;
+      text-align: center;
+      padding: 3px 0;
+    }
+    #locator i {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #4effc5;
+      clip-path: polygon(50% 10%, 85% 85%, 50% 69%, 15% 85%);
+    }
+    @media (max-width: 970px) {
+      nav {
+        top: 108px;
+        left: 8px;
+        right: 5px;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      nav button,
+      nav select {
+        font-size: 12px;
+        padding: 8px 5px;
+      }
+    }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./node_modules/three/build/three.module.js" } }
+  </script>
+  <div id="locator"><i></i></div>
+  <header>
+    <small>INDORE / CITY RIDE</small>
+    <h1 id="street">Loading streets…</h1>
+    <a id="location" target="_blank" rel="noopener">Google Maps ↗</a>
+  </header>
+  <nav>
+    <select id="jump" aria-label="Jump to location">
+      <option value="">Go to…</option>
+      <option value="home">Rajwada</option>
+      <option value="garden">Rajwada garden</option>
+      <option value="shops">East market</option>
+      <option value="north">North market</option>
+      <option value="bank">ICICI Bank</option>
+      <option value="ti">TI Mall</option>
+      <option value="market">Sarafa</option>
+      <option value="ghat">Chhatris</option>
+      <option value="regal">Regal</option>
+      <option value="palasia">Palasia</option>
+    </select>
+    <button id="tour">Start tour</button><button id="view">Full bike</button>
+    <select id="gear" aria-label="Speed limit">
+      <option value="7">25 km/h</option>
+      <option value="12.5" selected>45 km/h</option>
+      <option value="20">72 km/h</option>
+      <option value="27.777778">100 km/h</option>
+    </select>
+    <button id="audio" aria-pressed="true">Sound on</button>
+  </nav>
+  <canvas id="map" width="360" height="360"></canvas>
+  <svg id="bike" viewBox="0 0 750 128">
+    <g fill="none" stroke="#202425" stroke-width="4">
+      <path d="M139 46Q370 64 435 145M611 46Q380 64 315 145" />
+      <path
+        stroke="#798588"
+        stroke-width="19"
+        d="M25 49L195 34C258 31 257 84 328 84H422C493 84 492 31 555 34L725 49"
+      />
+      <path
+        stroke-width="34"
+        stroke-linecap="round"
+        d="M24 49L135 39M615 39L726 49"
+      />
+      <path stroke-width="30" d="M375 84V145" />
+    </g>
+    <circle
+      cx="375"
+      cy="84"
+      r="23"
+      fill="#142d2b"
+      stroke="#929896"
+      stroke-width="4"
+    />
+    <circle cx="375" cy="84" r="8" fill="#ffbb54" />
+  </svg>
+  <div id="dash"><b id="speed">0</b> km/h</div>
+  <div id="touch">
+    <button data-k="a">←</button><button data-k="d">→</button
+    ><button data-k="s">↓</button><button data-k="w">↑</button>
+  </div>
+  <footer>
+    <a href="https://www.openstreetmap.org/copyright"
+      >© OpenStreetMap contributors · ODbL</a
+    ><span
+      >WASD ride · Shift 100 · B bell · Space brake · Drag to look · V camera ·
+      M map · R reset</span
+    >
+  </footer>
+  <script type="module" src="ride.js"></script>
+</html>
