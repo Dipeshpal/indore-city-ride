@@ -10,6 +10,7 @@ with sync_playwright() as p:
  t.wait_for_function('document.querySelector("#street")?.innerText.includes("Rajwada")')
  assert t.locator('#gear').input_value()=='16.666667'
  assert t.locator('[data-k=\"shift\"]').is_visible()
+ t.click('#menu')
  t.select_option('#jump','bridge')
  t.keyboard.down('w')
  try:
