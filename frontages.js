@@ -1,3 +1,4 @@
+import { rajwada } from "./rajwada.js";
 import { landmarks } from "./landmarks.js";
 import { plantingPlan } from "./vegetation.js";
 import * as T from "./node_modules/three/build/three.module.js";
@@ -376,6 +377,7 @@ export function decorate({
     }
   }
   landmarks({ block, ring, face, sign, place, rand, planting });
+  rajwada({block,ring,face,sign,place});
   planting.plant();
   return (x, z) => {
     for (const p of panels)

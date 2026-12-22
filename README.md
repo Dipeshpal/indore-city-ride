@@ -24,6 +24,8 @@ Street and building data © [OpenStreetMap contributors](https://www.openstreetm
 
 See [Rajwada map coverage](RAJWADA-DATA.md) for the 2 km expansion, shop pins and regeneration steps. Zoom in on the full map for shop labels.
 
+Use **Go to** for Gopal Mandir Road, Bakshi Gali, East market or North market. See [street references](RAJWADA.md) for the individual viewpoints and modelling limits.
+
 The palace, garden, several shopfronts, Regal and Treasure Island were modelled using local references. Frontage widths, signs and tenant positions are approximate. Commercial names reflect visible historical signage, not a current business directory. Buildings outside these areas are procedural.
 
 The tour uses a scripted path. Manual riding checks nearby walls, moving vehicles, people and parked scooters, and allows riding on paved areas. Traffic uses scripted lanes, with simplified stopping and no full intersection simulation. The game is for exploration, not navigation.

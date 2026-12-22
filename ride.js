@@ -116,11 +116,12 @@ function flush() {
 }
 flush();
 surface = 1;
+const sectorStart = scene.children.length;
 const glass = glazing(scene);
-const sectorOf = ([p]) => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
+const sectorOf = p => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
 let sector;
-for (const [points, levels] of b.sort((a,b)=>sectorOf(a)-sectorOf(b))) {
-  const key = sectorOf([points]);
+for (const [points, levels] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
+  const key = sectorOf(points);
   if (key !== sector) {
     flush();
     glass.flush();
@@ -193,6 +194,8 @@ for (const [points, levels] of b.sort((a,b)=>sectorOf(a)-sectorOf(b))) {
 }
 glass.flush();
 flush();
+const districts = scene.children.slice(sectorStart);
+for(const mesh of districts) mesh.geometry.computeBoundingSphere();
 surface = 2;
 function deck(X) {
   return Math.max(0, Math.min(8, (X - 1169.2) * 0.05, (1622 - X) * 0.05));
@@ -312,9 +315,9 @@ function arch(x, z, y, w, h, c) {
 
 // Rajwada. Work in local coordinates about the gateway centre.
 const facadeStart = vertices.length;
-const basalt = 0x90806c,
+const basalt = 0x857e74,
   trim = 0xb4a08a,
-  plaster = 0xe1a477,
+  plaster = 0xf1dcaf,
   wood = 0x532b29,
   shutter = 0x843e32,
   shade = 0x281e1c;
@@ -374,6 +377,17 @@ function gallery(x, z, y, w, n, c) {
 for (const side of [-1, 1]) {
   const z = side * 24;
   block(4, z, 20, 18, 0, 5.8, basalt);
+  // Dark, staggered masonry courses below the limewashed wings.
+  for(let row=0;row<14;row++){
+    const y=.13+row*.4;
+    for(let col=0;col<23;col++){
+      const a=Math.max(-9,-9+col*.82-(row%2)*.41);
+      const b=Math.min(9,-9+(col+1)*.82-(row%2)*.41);
+      if(b-a<.04)continue;
+      const tint=[0x71695f,0x84776b,0x7d7065,0x746859][(col*3+row*7+row*col)%4];
+      quad([14.012,y,z+a],[14.012,y,z+b-.025],[14.012,y+.373,z+b-.025],[14.012,y+.373,z+a],tint);
+    }
+  }
   block(4, z, 20, 18, 5.8, 9.5, plaster);
   for (const y of [5.8, 12.4, 15.25]) block(14, z, 0.62, 18, y, 0.22, cream);
   for (let j = -2; j <= 2; j++) {
@@ -406,6 +420,16 @@ for (let f = 0; f < 6; f++) {
       [h, 0],
     ];
     ring(15, z, y, 3.62, profile, c, 32);
+    if(!f) {
+      for(let row=0;row<11;row++){
+        const base=.18+row*.48;
+        ring(15,z,base,3.627,[[0,1],[.014,1]],0x635d55,32);
+        for(let k=-7;k<8;k+=2){
+          const a=(k+(row%2))*Math.PI/16;
+          block(15+3.626*Math.cos(a),z+3.626*Math.sin(a),.018,.018,base,.477,0x635d55);
+        }
+      }
+    }
     ring(
       15,
       z,
@@ -477,9 +501,24 @@ face([15, 32.4, 0], [15, 31.6, 0], [15, 31.9, 1.5], 0xff6611);
 arch(15.1, 0, 0, 6.1, 9.24, trim);
 arch(15.2, 0, 0, 5.55, 8.98, shade);
 arch(15.3, 0, 0, 5.17, 8.72, 0x925037);
-for (let j = 0; j < 13; j++) {
-  const a = (j * Math.PI) / 12;
-  arch(15.24, 2.69 * Math.cos(a), 5.91 + 2.69 * Math.sin(a), 0.47, 0.45, trim);
+// Cusped stone moulding and stepped jambs around the twin timber leaves.
+for(const side of [-1,1]){
+  for(const [depth,width,color] of [[.38,.39,trim],[.47,.25,basalt],[.55,.12,trim]])
+    block(15+depth,side*2.86,.13,width,0,6.06,color);
+  block(15.45,side*2.91,.47,.62,0,.48,trim);
+  block(15.45,side*2.91,.42,.6,5.86,.23,trim);
+  for(let k=0;k<3;k++)
+    block(15.61,side*1.34,.055,.63,3.24+k*.075,.035,0xe6ca8d);
+  block(15.56,side*1.34,.04,.69,3.13,.43,0x344d94);
+}
+for(let k=0;k<108;k++){
+  const point=(i,r,x)=>{
+    const a=i*Math.PI/108;
+    const radius=r+.14*Math.sin((i%12)*Math.PI/12);
+    return [x,6.05+radius*Math.sin(a),radius*Math.cos(a)];
+  };
+  for(const [r,R,x,c] of [[2.57,2.72,15.57,shade],[2.72,2.89,15.6,trim],[2.89,3.07,15.47,basalt],[3.07,3.13,15.5,trim]])
+    quad(point(k,r,x),point(k+1,r,x),point(k+1,R,x),point(k,R,x),c);
 }
 for (let i = 0; i < 6; i++)
   for (let j = 0; j < 10; j++) {
@@ -516,14 +555,14 @@ for (let i = facadeStart + 2; i < vertices.length; i += 3) vertices[i] -= 46.4;
 // Outer edges of the paired carriageways share one deck across the Kanh.
 // Centre, heading vector, half length and half width in local metres.
 const crossings = [
-  [333,-190,54,-20,18,10.6], // MG Marg
+  [333,-190,54,-20,18,11], // MG Marg
   [443.5,-61,12,32,19,11.7], // River Side Road
   [622,182,60,3.6,22,9.5], // Jawahar Marg
   [662,297.5,24,3.7,18,3.1],
   [390.1,-603.9,-44.9,26.4,21,5.3],
   [393.2,-1118.3,72,-.8,20,4.4],
   [683.3,-1621.6,45.2,69.8,24,5.4],
-  [943.7,504.9,31.1,53.6,24,4.4],
+  [943.7,504.9,31.1,53.6,24,5.4],
   [1202.5,558.4,62.7,11.1,28,4.4],
   [1278.9,614.9,13,-26,22,3.4],
   [1042,304.3,-3.5,-57.3,23,3.4],
@@ -543,6 +582,8 @@ const crossings = [
       const end=Math.min(length,t+1.5);
       const [X,Z]=point((t+end)/2,edge);
       const intrudes=nearby.some(s=>{
+        // Parallel traffic shares the deck and needs a continuous outside wall.
+        if(Math.abs(s.a*dz-s.d*dx)/s.l<.22)return false;
         const a=X-s.x,b=Z-s.z;
         const f=T.MathUtils.clamp((a*s.a+b*s.d)/(s.l*s.l),0,1);
         return Math.hypot(a-f*s.a,b-f*s.d)<s.width/2+.5;
@@ -854,7 +895,7 @@ function stop() {
   v = 0;
   $("tour").textContent = "Start tour";
 }
-function spawn(X = 36.25, Z = -45.54, A = -1.535) {
+function spawn(X = 42.25, Z = -45.54, A = -1.535) {
   stop();
   look = tilt = 0;
   x = X;
@@ -864,8 +905,10 @@ function spawn(X = 36.25, Z = -45.54, A = -1.535) {
 spawn();
 const starts = {
   home: [],
-  shops: [90.6, -58.7, 1.57],
-  north: [61, -98, 0],
+  gopal: [-40,-8,1.57],
+  shops: [85, -71, 1.57],
+  north: [61, -92, 0],
+  bakshi: [124, -98, -1.07],
   garden: [36.2, -52, 1.57],
   bank: [59, -8, -2.68],
   ti: [2420, -427.5, -2.89],
@@ -1096,7 +1139,7 @@ function map() {
   stroke(path, 5, "#ffc358");
   ctx.font = "bold " + (big ? 24 : 25) + "px system-ui";
   ctx.textAlign = "center";
-  const zoomNames=big&&scale>4?[[63,-60,"Rajwada garden"],[96,-61,"Raj Jewellers"],[53,-6,"ICICI Bank"],[61,-104,"Hotel Malak"]]:[]
+  const zoomNames=big&&scale>4?[[-40,-8,"Gopal Mandir Road"],[63,-60,"Rajwada garden"],[96,-61,"Raj Jewellers"],[53,-6,"ICICI Bank"],[61,-104,"Hotel Malak"]]:[]
   const labels=[];
   const shops=big && scale>1.1 ? expansion.shops : [];
   for (const [i, pt] of [...places,...zoomNames,...shops].entries()) {
@@ -1251,6 +1294,7 @@ function frame(now) {
   $("locator").firstElementChild.style.transform = "rotate(" + yaw + "rad)";
   const road = nearest(x, z).road;
   $("street").textContent =
+    x > -69 && x < -13 && Math.abs(z+8)<4 ? "Gopal Mandir Road" :
     Math.hypot(x - 270.7, z + 102.2) < 28
       ? "Krishnapura Chhatris"
       : Math.hypot(x - 1681, z + 237) < 48
@@ -1274,6 +1318,8 @@ function frame(now) {
       ? "Street View \u2197"
       : "Google Maps \u2197";
   const views = [
+    [-40,-8,1.57,"yGfpVxowfgZk56aY_gqyPA"],
+    [124,-98,-1.07,"D_QdoSREg-BuyxcfoS6H4A"],
     [36, -52, 1.57, "sk-PwkSegsqD7jU0yVrKXg"],
     [90, -59, 1.57, "sLPu_btXgjn3XEMpovMiaw"],
     [90, -69, 1.57, "-RIFZfNd7xhvwHc4HAaoGQ"],
@@ -1317,8 +1363,8 @@ function frame(now) {
         0.145 *
           (1 - T.MathUtils.smoothstep(Math.hypot(x - 61, z + 98), 8, 25)) *
           Math.max(0, Math.cos(heading)) +
-        0.388 *
-          (1 - T.MathUtils.smoothstep(nearGate, 3, 18)) *
+        0.435 *
+          (1 - T.MathUtils.smoothstep(nearGate, 6, 22)) *
           Math.max(0, -Math.sin(heading)) +
         tilt;
   let back = chase ? 3.65 * Math.cos(angle) : 0;
@@ -1338,6 +1384,11 @@ function frame(now) {
   if (Math.hypot(x - lightX, z - lightZ) > 26) {
     lightX = x;
     lightZ = z;
+    // Fog already hides distant blocks. Cull their windows and shadow draws too.
+    for(const mesh of districts){
+      const {center,radius}=mesh.geometry.boundingSphere;
+      mesh.visible = Math.hypot(x-center.x,z-center.z) < 520+radius;
+    }
     sun.position.set(x + 84, 69, z + 72);
     sun.target.position.set(x, 0, z);
     gl.shadowMap.needsUpdate = true;
