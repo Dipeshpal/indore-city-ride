@@ -502,7 +502,7 @@ for (let i = facadeStart + 2; i < vertices.length; i += 3) vertices[i] -= 46.4;
 // Centre, heading vector, half length and half width in local metres.
 const crossings = [
   [333,-190,54,-20,18,10.6], // MG Marg
-  [443.5,-61,12,32,19,10.9], // River Side Road
+  [443.5,-61,12,32,19,11.7], // River Side Road
   [622,182,60,3.6,22,9.5], // Jawahar Marg
   [662,297.5,24,3.7,18,3.1],
 ].map(([x,z,a,d,length,width])=>{
