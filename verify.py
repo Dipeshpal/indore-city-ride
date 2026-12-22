@@ -1,8 +1,9 @@
+import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
- b=p.chromium.launch(channel='msedge' if sys.platform=='win32' else 'chromium',args=['--enable-unsafe-swiftshader'])
+ b=p.chromium.launch(channel=os.getenv('RIDE_BROWSER', 'msedge' if sys.platform=='win32' else 'chromium'),args=['--enable-unsafe-swiftshader'])
  t=b.new_page(viewport={'width':1200,'height':720})
  errors=[]
  t.on('pageerror',lambda e:errors.append(str(e)))

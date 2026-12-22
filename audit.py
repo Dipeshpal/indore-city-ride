@@ -1,8 +1,9 @@
+import os
 import sys
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 with sync_playwright() as p:
- b=p.chromium.launch(channel='msedge' if sys.platform=='win32' else 'chromium',args=['--enable-unsafe-swiftshader'])
+ b=p.chromium.launch(channel=os.getenv('RIDE_BROWSER', 'msedge' if sys.platform=='win32' else 'chromium'),args=['--enable-unsafe-swiftshader'])
  t=b.new_page()
  js=Path("ride.js").read_text(encoding="utf8")+"""
  window.audit=()=>{

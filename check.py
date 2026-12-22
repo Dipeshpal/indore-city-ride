@@ -1,7 +1,8 @@
+import os
 import sys
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
- b=p.chromium.launch(channel='msedge' if sys.platform=='win32' else 'chromium',args=['--enable-unsafe-swiftshader'])
+ b=p.chromium.launch(channel=os.getenv('RIDE_BROWSER', 'msedge' if sys.platform=='win32' else 'chromium'),args=['--enable-unsafe-swiftshader'])
  t=b.new_page(viewport={'width':1000,'height':620})
  t.on('pageerror',lambda e: print(e,e.stack))
  t.goto('http://127.0.0.1:5185')
