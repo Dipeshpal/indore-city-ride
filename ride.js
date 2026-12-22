@@ -1,8 +1,10 @@
+import {mapControls} from "./map.js";
 import { sound } from "./audio.js";
 import { indexWalls, wall, contact, velocity } from "./physics.js";
 import { HDRLoader } from "./node_modules/three/examples/jsm/loaders/HDRLoader.js";
 import { cycle, traffic } from "./street.js";
 import { decorate } from "./frontages.js";
+import { monuments } from "./monuments.js";
 import * as T from "./node_modules/three/build/three.module.js";
 const { b, r, water, east } = await (await fetch("city.json")).json();
 const scene = new T.Scene(),
@@ -220,6 +222,9 @@ for (const [p, name, width] of r)
       ];
       quad(pt(start, 1), pt(end, 1), pt(end, -1), pt(start, -1), c);
     }
+    if (name === "Mahatma Gandhi Marg" && width >= 9 && l > 8)
+      for(let j=1;j<l-1;j+=6)
+        stripe(0.2,0.045,(Math.floor(j/6)%2)?0xe0c755:0x61794c,j,Math.min(j+3.2,l-0.8));
     if (name === "Shastri Flyover") {
       for (const side of [-1, 1]) {
         const edge = (t, h) => [
@@ -234,6 +239,29 @@ for (const [p, name, width] of r)
           edge(0, 0.72),
           0x918f82,
         );
+        // Concrete parapet coping and closely spaced expansion joints.
+        const rail = (t, h, offset) => [
+          x + a * t + (d / l) * side * offset,
+          T.MathUtils.lerp(deck(x), deck(u), t) + h,
+          z + d * t - (a / l) * side * offset,
+        ];
+        quad(rail(0, 0.73, 4.46), rail(1, 0.73, 4.46), rail(1, 0.82, 4.46), rail(0, 0.82, 4.46), 0xd0c6ad);
+        if (l > 1.2) {
+          for (let q = 0.4; q < l; q += 3.2) {
+            const t = q / l;
+            const mid = T.MathUtils.lerp(deck(x), deck(u), t);
+            const X = x + a * t + (d / l) * side * 4.42;
+            const Z = z + d * t - (a / l) * side * 4.42;
+            const alongX = (a / l) * 0.11, alongZ = (d / l) * 0.11;
+            const acrossX = (d / l) * side * 0.16, acrossZ = -(a / l) * side * 0.16;
+            solid([
+              [X-alongX-acrossX,Z-alongZ-acrossZ],
+              [X+alongX-acrossX,Z+alongZ-acrossZ],
+              [X+alongX+acrossX,Z+alongZ+acrossZ],
+              [X-alongX+acrossX,Z-alongZ+acrossZ],
+            ], 1.24, 0x77766e, mid - 0.5);
+          }
+        }
       }
     }
     stripe(width / 2, 0.03, 0xa1a0a1, -0.8, l + 0.8);
@@ -671,6 +699,15 @@ const fronts = decorate({
   face,
   segments,
 });
+function sign(text,x,y,z,angle,w,h,color){
+  const canvas=document.createElement("canvas");canvas.width=512;canvas.height=96;
+  const ctx=canvas.getContext("2d");ctx.fillStyle="#"+color.toString(16).padStart(6,"0");ctx.fillRect(0,0,512,96);
+  ctx.fillStyle="#fff2c7";ctx.font="bold 38px Nirmala UI, Arial";ctx.textAlign="center";ctx.fillText(text,256,64,486);
+  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
+  const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture}));
+  panel.position.set(x,y,z);panel.rotation.y=-angle;scene.add(panel);
+}
+monuments({face,block,ring,sign});
 flush();
 scene.children.at(-1).castShadow = scene.children.at(-1).receiveShadow = true;
 const rider = cycle(scene),
@@ -710,12 +747,22 @@ const places = [
   [36, -46, "Rajwada"],
   [287, -101, "Chhatris"],
   [760, -219, "MG Road"],
-  [1350, -198, "Shastri Bridge"],
-  [1644, -216, "Regal"],
+  [1350, -198, "Shastri Bridge · Railway Overbridge"],
+  [1681, -237, "Regal Square"],
   [2105, -341, "High Court"],
   [2426, -396, "TI Mall"],
   [2810, -530, "Hukumchand"],
   [3257, -635, "Palasia"],
+  [123, -108, "Ganesh Cap Mart"],
+  [1905, -308, "Monica Galaxy"],
+  [511, 168, "Sanjay Setu"],
+  [806, -109, "Heera Lassi"],
+  [806, -109, "Ranipura Main Road"],
+  [704, -278, "Novelty Market"],
+  [773, -135, "Kothari Market"],
+  [1692, -275, "Bombay Boot House"],
+  [1058, -89, "Gujarati Girls School"],
+  [1521, -200, "Regal Police Office"],
 ];
 
 const square = r.find(([, n]) => n === "Rajwada Square")[0];
@@ -759,7 +806,7 @@ const starts = {
   market: [-299.8, 6, 1.53],
   ghat: [270.7, -102.2, 1.59],
   bridge: [1337.7, -196.9, 1.448],
-  regal: [1622, -232.3, 2.09],
+  regal: [1664, -244, 2.09],
   palasia: [3221.8, -647.8, 1.76],
 };
 $("jump").onchange = (e) => {
@@ -800,7 +847,7 @@ onkeydown = (e) => {
   const k = e.key.toLowerCase();
   keys[k] = true;
   if (k === "v" && !e.repeat) $("view").click();
-  if (k === "m" && !e.repeat) $("map").click();
+
   if (k === "r") spawn();
   if (k === "c") look = tilt = 0;
   if (k === " ") e.preventDefault();
@@ -833,6 +880,22 @@ function nearest(X, Z) {
 function rideable(X, Z) {
   const { best, road } = nearest(X, Z);
   if (road.name === "Shastri Flyover") return best < -0.34;
+  // River centerlines from the city map are rendered with 15 m banks; keep
+  // the rider and map-drop placement on the bank, not in the water surface.
+  for (const path of water) for (let i = 1; i < path.length; i++) {
+    const [ax, az] = path[i - 1], [bx, bz] = path[i];
+    const dx = bx - ax, dz = bz - az, len = dx * dx + dz * dz;
+    if (!len) continue;
+    const t = T.MathUtils.clamp(((X-ax)*dx+(Z-az)*dz)/len, 0, 1);
+    if (Math.hypot(X-ax-t*dx, Z-az-t*dz) < 16.2) {
+      const roadLen=Math.hypot(road.a,road.d), waterLen=Math.sqrt(len);
+      const crossing=Math.abs((road.a*dz-road.d*dx)/(roadLen*waterLen));
+      // A mapped road that crosses the channel at right angles is a bridge;
+      // permit its usable carriageway while keeping the riverbanks blocked.
+      if (crossing > 0.72 && best < 0.2) continue;
+      return false;
+    }
+  }
   if (X > 24 && X < 99 && Z > -105 && Z < 0) {
     // The paved plaza is continuous around the garden, except for walls and the island.
     if (X > 46.6 && X < 79.4 && Z > -84.4 && Z < -35.6) return false;
@@ -841,19 +904,48 @@ function rideable(X, Z) {
   return best < (road.width >= 7 ? 5.25 : 2.4);
 }
 const board = $("map");
-board.onclick = () => board.classList.toggle("large");
+let noteTimer
+function drop(X,Z){
+ X=T.MathUtils.clamp(X,-599,4169)
+ Z=T.MathUtils.clamp(Z,-1249,434)
+ const candidates=[]
+ for(const road of segments){
+  const t=T.MathUtils.clamp(((X-road.x)*road.a+(Z-road.z)*road.d)/(road.l*road.l),0,1)
+  const u=road.x+t*road.a,w=road.z+t*road.d
+  if(u< -599||u>4169||w< -1249||w>434)continue
+  candidates.push({u,w,road,dist:Math.hypot(X-u,Z-w)})
+ }
+ candidates.sort((a,b)=>a.dist-b.dist)
+ const {u,w}=candidates[0]
+ const bodies=crowd(u,w,clock,0)
+ const clear=(a,b)=>!wall(a,b,.56)&&!contact(a,b,bodies)&&rideable(a,b)
+ for(const {u,w,road,dist} of candidates){
+  const A=Math.atan2(road.a,-road.d)
+  for(const step of [0,2,-2,4,-4,7,-7]){
+   let U=u+step*road.a/road.l,W=w+step*road.d/road.l
+   if(!step&&dist<road.width/2-.5){U=X;W=Z}
+   if(!clear(U,W)||!clear(U+.66*Math.sin(A),W-.66*Math.cos(A)))continue
+   spawn(U,W,A);steering=0
+   clearTimeout(noteTimer)
+   $('dropnote').textContent=Math.hypot(U-X,W-Z)<1?'Bike placed here':'Moved to a nearby clear street'
+   noteTimer=setTimeout(()=>$('dropnote').textContent='',2200)
+   return
+  }
+ }
+}
+const atlas=mapControls(board,()=>[x,z],drop,map);
 function map() {
   const big = board.classList.contains("large"),
-    W = big ? 1700 : 480,
-    H = big ? 550 : 360;
+    W = big ? board.clientWidth*2 : 480,
+    H = big ? board.clientHeight*2 : 360;
   if (board.width !== W) {
     board.width = W;
     board.height = H;
   }
   ctx.clearRect(0, 0, W, H);
-  const scale = big ? 0.408 : 0.69,
-    cx = big ? 1440 : x,
-    cz = big ? -310 : z;
+  const scale = big ? atlas.scale : 0.69,
+    cx = big ? atlas.x : x,
+    cz = big ? atlas.z : z;
   const point = ([a, b]) => [
     W / 2 + (a - cx) * scale,
     H / 2 + (b - cz) * scale,
@@ -865,7 +957,15 @@ function map() {
     ctx.strokeStyle = color;
     ctx.stroke();
   }
-  for (const p of water) stroke(p, 13, "#286688");
+  if(big&&scale>.65){
+    ctx.fillStyle='#284540'
+    for(const [p] of b){
+      const [X,Z]=point(p[0])
+      if(X< -100*scale||Z< -100*scale||X>W+100*scale||Z>H+100*scale)continue
+      ctx.beginPath();for(const v of p)ctx.lineTo(...point(v));ctx.fill()
+    }
+  }
+  for(const p of water)stroke(p,30*scale,"#286688")
   for (const [p, , width] of r) {
     if (!big && Math.abs(p[0][0] - x) > 550 && Math.abs(p.at(-1)[0] - x) > 550)
       continue;
@@ -874,7 +974,8 @@ function map() {
   stroke(path, 5, "#ffc358");
   ctx.font = "bold " + (big ? 24 : 25) + "px system-ui";
   ctx.textAlign = "center";
-  for (const [i, pt] of places.entries()) {
+  const zoomNames=big&&scale>4?[[63,-60,"Rajwada garden"],[96,-61,"Raj Jewellers"],[53,-6,"ICICI Bank"],[61,-104,"Hotel Malak"]]:[]
+  for (const [i, pt] of [...places,...zoomNames].entries()) {
     const [a, b] = point(pt);
     if (a < 0 || a > W || b < 0 || b > H) continue;
     ctx.fillStyle = "#ffbd50";
@@ -916,6 +1017,14 @@ function map() {
   ctx.restore();
 }
 const audio = sound($("audio"));
+$("landscape").onclick = async () => {
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+    await screen.orientation?.lock?.("landscape");
+  } catch {
+    $("rotateTip").textContent = "Rotate your phone sideways for landscape riding · Touch controls are on screen";
+  }
+};
 let steering = 0,
   impact = false;
 let clock = 0,
@@ -924,6 +1033,9 @@ let last = performance.now();
 function frame(now) {
   const elapsed = Math.max(0,(now-last)/1000),dt = Math.min(0.06,elapsed);
   last = now;
+ if(atlas.open){if(now-previousMap>120){map();previousMap=now}requestAnimationFrame(frame);return}
+ for(const el of document.querySelectorAll("[data-k]"))el.classList.toggle("held",!!keys[el.dataset.k])
+
   const held = (a, b) => Number(keys[a] || keys[b] || false);
   if (
     tour &&

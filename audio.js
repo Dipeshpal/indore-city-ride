@@ -68,6 +68,7 @@ export function sound(button) {
       note(2210, 0.5, 0.09, t);
     }
   }
+  document.getElementById("bell").onclick=bell;
   button.onclick = () => {
     enabled = !enabled;
     button.textContent = enabled ? "Sound on" : "Muted";

@@ -457,12 +457,29 @@ export function landmarks({ block, ring, face, sign, place, rand }) {
         0xdb4034,
       );
   }
+  // North-south railway tracks below Lal Bahadur Shastri Railway Overbridge.
+  // Coordinates follow the mapped crossing near x=1399; the flyover deck stays above.
+  block(1399, -205, 13.6, 340, 0, 0.08, 0x5d574f);
+  for (const track of [-3.2, 3.2]) {
+    for (let z = -374; z <= -34; z += 2.55)
+      block(1399 + track, z, 2.75, 0.22, 0.08, 0.13, 0x564338);
+    for (const rail of [-0.72, 0.72])
+      block(1399 + track + rail, -204, 0.12, 340, 0.2, 0.16, 0x999b98);
+  }
+  for (const side of [-1, 1]) {
+    const x=1399+side*3.2+0.72;
+    for (let z=-374;z<-34;z+=5.5) {
+      const y=5.24-0.18*Math.sin(Math.PI*(z+374)/340);
+      face([x-0.02,y,z],[x+0.02,y,z],[x+0.02,y,z+5.5],0x484842);
+      face([x-0.02,y,z],[x+0.02,y,z+5.5],[x-0.02,y,z+5.5],0x484842);
+    }
+  }
   // Regal traffic island
   ring(
-    1644,
-    -216,
+    1681,
+    -237,
     0,
-    18,
+    4.2,
     [
       [0, 1],
       [0.36, 1],
@@ -473,17 +490,16 @@ export function landmarks({ block, ring, face, sign, place, rand }) {
   );
   for (let i = 0; i < 80; i++) {
     const a = (i * Math.PI) / 40,
-      x = 1644 + 18 * Math.cos(a),
-      z = -216 + 18 * Math.sin(a);
+      x = 1681 + 4.2 * Math.cos(a),
+      z = -237 + 4.2 * Math.sin(a);
     block(x, z, 0.32, 0.32, 0, 1.04, colors[i % 5]);
     place(x, z, a + Math.PI / 2, () => block(0, 0, 1.51, 0.2, 0.95, 0.15, red));
     if (i % 10 === 0) lamp(x, z);
-    if (i % 20 === 0) palm(1644 + 10 * Math.cos(a), -216 + 10 * Math.sin(a), 5);
   }
-  block(1644, -216, 4, 4, 0.36, 2.6, red);
+  block(1681, -237, 4, 4, 0.36, 2.6, red);
   ring(
-    1644,
-    -216,
+    1681,
+    -237,
     2.96,
     1.1,
     [

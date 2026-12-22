@@ -136,30 +136,46 @@ export function cycle(scene) {
 }
 function person(i) {
   const g = new T.Group(),
-    c = [0xc64d37, 0x34689f, 0xf0ae19, 0x158175, 0xf0e4cf, 0x995178][i % 6];
+    c = [0xc64d37, 0x34689f, 0xf0ae19, 0x158175, 0xf0e4cf, 0x995178][i % 6],
+    skins = [0x8b4d31,0xb87550,0xd39468,0x6d3b2a,0xa9613f,0xc5825b],
+    hairs = [0x161718,0x30231d,0x493124,0x171d25];
+  const complexion=skins[(i*5+2)%skins.length], hair=hairs[(i*3+1)%hairs.length];
   shadow(g, 0.21, 0.14);
-  oval(g, skin, 0, 1.58, 0, 0.126, 0.168, 0.134);
-  oval(g, black, 0, 1.68, 0.015, 0.136, 0.094, 0.145);
+  const head=new T.Group(); head.position.set(0,1.58,0); g.add(head);
+  oval(head, complexion, 0, 0, 0, 0.126, 0.168, 0.134);
+  oval(head, hair, 0, 0.1, 0.015, 0.136, 0.094, 0.145);
+  if(i%5===0) oval(head,[0x873c2c,0xe4b647,0x336e68][Math.floor(i/5)%3],0,0.035,0.009,0.137,0.122,0.141);
+  const eyes=[];
+  for(const side of [-1,1]){
+    oval(head,complexion,side*.127,-.015,0,.036,.05,.04);
+    const eye=oval(head,0xf4e5ce,side*.047,.013,.119,.027,.018,.012);
+    oval(head,0x211c18,side*.047,.013,.132,.012,.014,.007);
+    oval(head,hair,side*.047,.047,.116,.033,.009,.009);
+    eyes.push(eye);
+  }
+  oval(head,complexion,0,-.017,.132,.018,.035,.022);
+  oval(head,0x57352f,0,-.075,.126,.035,.008,.009);
   oval(g, c, 0, 1.14, 0, 0.225, 0.351, 0.145);
   const limbs = [];
-  for (const s of [-1, 1]) {
+  for (const side of [-1, 1]) {
     const leg = new T.Group();
-    leg.position.set(s * 0.106, 0.91, 0);
-    g.add(leg);
+    leg.position.set(side * 0.106, 0.91, 0); g.add(leg);
     box(leg, black, 0, -0.405, 0, 0.137, 0.81, 0.16);
     box(leg, 0x413433, 0, -0.81, -0.03, 0.15, 0.085, 0.25);
     const arm = new T.Group();
-    arm.position.set(0.219 * s, 1.36, 0);
-    g.add(arm);
-    oval(arm, skin, 0, -0.3, 0, 0.061, 0.35, 0.064);
+    arm.position.set(0.219 * side, 1.36, 0); g.add(arm);
+    oval(arm, complexion, 0, -0.3, 0, 0.061, 0.35, 0.064);
     oval(arm, c, 0, -0.12, 0, 0.073, 0.19, 0.085);
-    limbs.push([leg, arm, s]);
+    limbs.push([leg, arm, side]);
   }
   g.userData.walk = (t) => {
-    for (const [l, a, s] of limbs) {
-      l.rotation.x = s * 0.37 * Math.sin(t);
+    for (const [l, a, side] of limbs) {
+      l.rotation.x = side * 0.37 * Math.sin(t);
       a.rotation.x = -l.rotation.x;
     }
+    head.rotation.y=0.09*Math.sin(t*0.19+i);
+    const blink=((t+i*1.71)%8.4)<0.15;
+    for(const eye of eyes)eye.scale.y=blink?0.08:1;
   };
   return g;
 }
@@ -378,7 +394,7 @@ export function traffic(scene, tracks, ground, roads) {
     a.prev = null;
   }
   for (const a of actors) {
-    a.variant = (a.walk ? "p" : "v") + (a.id % (a.walk ? 6 : 60));
+    a.variant = (a.walk ? "p" : "v") + (a.walk ? a.id : a.id % 60);
     idle.set(a.variant, []);
   }
   return (x, z, time, dt) => {

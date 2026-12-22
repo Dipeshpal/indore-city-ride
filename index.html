@@ -291,7 +291,44 @@
         padding: 8px 5px;
       }
     }
-  </style>
+
+#touch{display:flex;left:18px;right:18px;bottom:40px;justify-content:space-between;pointer-events:none;gap:6px}
+#touch button{pointer-events:auto;min-width:53px;width:auto;padding:12px;font-size:14px;touch-action:none;box-shadow:0 2px 6px #0002}
+#touch button:nth-child(3){margin-left:0}
+#touch button:active,#touch button.held{background:#ffbf57;color:#132d2c}
+#touch #openMap{margin-right:auto}
+#touch button[data-k="w"],#touch button[data-k="shift"]{background:#ffc35d;color:#152d2a}
+#map:not(.large){bottom:100px;width:178px}
+#landscape{display:none}
+#rotateTip{display:none;position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 16px;border-radius:14px;background:#102625ed;color:#fff7df;text-align:center;max-width:80vw;box-shadow:0 4px 20px #0006;pointer-events:none}
+#dash{bottom:100px}
+#map.large{position:fixed;inset:0;width:100vw;height:100dvh;transform:none;cursor:crosshair;border:none;border-radius:0;z-index:10}
+#mapbar,#maphelp,#dropnote{display:none;position:fixed;z-index:11;background:#102625f5;border-radius:14px;padding:8px;left:50%;transform:translateX(-50%);white-space:nowrap}
+.mapping #mapbar{display:flex;gap:5px;bottom:18px}
+.mapping #maphelp{display:block;top:12px;padding:10px 14px}
+#mapbar button{padding:11px 14px}
+#mapbar button:last-child{background:#ffc35d;color:#112c27}
+#dropnote:not(:empty){display:block;top:28%;padding:10px 12px;pointer-events:none}
+@media(max-width:970px),(pointer:coarse){
+#landscape{display:inline-block}
+#map:not(.large){width:116px;top:8px;bottom:auto;left:auto;right:8px}
+#touch{left:6px;right:6px;gap:4px}
+#touch button{font-size:12px;min-width:36px;padding:12px 7px}
+#dash{bottom:93px}
+#maphelp,#mapbar button{font-size:12px}
+#mapbar button{padding:10px}
+}
+@media(max-width:970px) and (orientation:portrait) and (pointer:coarse){#rotateTip{display:block}}
+@media(max-width:970px) and (orientation:landscape) and (pointer:coarse){
+ nav{top:6px;left:8px;right:134px;flex-wrap:wrap;gap:4px}
+ nav button,nav select{font-size:11px;padding:6px 7px}
+ #touch{bottom:8px;left:8px;right:8px;gap:6px}
+ #touch button{min-width:48px;padding:10px 11px}
+ #dash{bottom:76px}
+ footer{display:none}
+}
+@media(max-width:389px){#touch button{padding:10px 4px;min-width:31px}#touch{gap:2px}}
+</style>
   <script type="importmap">
     { "imports": { "three": "./node_modules/three/build/three.module.js" } }
   </script>
@@ -320,10 +357,12 @@
     <select id="gear" aria-label="Speed limit">
       <option value="7">25 km/h</option>
       <option value="12.5">45 km/h</option>
+      <option value="16.666667" selected>60 km/h</option>
       <option value="20">72 km/h</option>
-      <option value="27.777778" selected>100 km/h</option>
+      <option value="27.777778">100 km/h</option>
     </select>
     <button id="audio" aria-pressed="true">Sound on</button>
+    <button id="landscape" aria-label="Enter landscape full screen">Landscape</button>
   </nav>
   <canvas id="map" width="360" height="360"></canvas>
   <svg id="bike" viewBox="0 0 750 128">
@@ -352,15 +391,20 @@
     <circle cx="375" cy="84" r="8" fill="#ffbb54" />
   </svg>
   <div id="dash"><b id="speed">0</b> km/h</div>
-  <div id="touch">
-    <button data-k="a">←</button><button data-k="d">→</button
-    ><button data-k="s">↓</button><button data-k="w">↑</button>
-  </div>
+<div id="touch">
+<button data-k="a" aria-label="Steer left">←</button><button data-k="d" aria-label="Steer right">→</button>
+<button id="bell">Bell</button><button id="openMap">Map</button>
+<button data-k="s" aria-label="Reverse">Reverse</button><button data-k=" " aria-label="Brake with space">Brake</button><button data-k="w" aria-label="Pedal">Ride ↑</button><button data-k="shift" aria-label="Boost with shift">Boost ⇧</button>
+</div>
+<div id="maphelp">Tap to ride here · Drag to pan · Pinch or scroll to zoom</div>
+<div id="mapbar"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="locate">Find me</button><button id="fit">Full route</button><button id="closeMap">Close</button></div>
+<div id="dropnote" role="status"></div>
+<div id="rotateTip" role="status">Rotate your phone sideways for landscape riding · Touch controls are on screen</div>
   <footer>
     <a href="https://www.openstreetmap.org/copyright"
       >© OpenStreetMap contributors · ODbL</a
     ><span
-      >WASD ride · Shift 100 · B bell · Space brake · Drag to look · V camera ·
+      >WASD ride · Shift boost to 100 · B bell · Space brake · Drag to look · V camera ·
       M map · R reset</span
     >
   </footer>

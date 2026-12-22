@@ -28,6 +28,8 @@ with sync_playwright() as p:
  assert(contact(back[0].x,back[0].z,back),'moving contact')
  assert(wall(47,-55)&&!rideable(48,-55),'fence')
  assert(rideable(42,-55)&&nearest(42,-55).best>0&&!wall(42,-55),'roadside tile')
+ assert(!rideable(...water[0][Math.floor(water[0].length/2)]),'river water boundary')
+ assert($('gear').value==='16.666667','60 km/h standard speed')
  let speed=0
  for(let i=0;i<600;i++)speed=velocity(speed,1,false,100/3.6,1/60)
  assert(speed*3.6===100,'top speed')

@@ -225,6 +225,43 @@ export function decorate({
         [0x43d581, 0x815424, 0x792622][j],
       );
   }
+  // Indore-style overhead service wires, rendered as non-colliding line geometry.
+  for (const side of [-1,1]) for (const offset of [4.8,5.18]) {
+    let points=[], travelled=0;
+    const flushWire=()=>{
+      if(points.length>1){
+        const geometry=new T.BufferGeometry().setFromPoints(points);
+        scene.add(new T.Line(geometry,new T.LineBasicMaterial({color:offset===4.8?0x343532:0x4b493e,transparent:true,opacity:0.82})));
+      }
+      points=[];
+    };
+    for(let i=1;i<east.length;i++){
+      const [x,z]=east[i-1],[u,v]=east[i],length=Math.hypot(u-x,v-z);
+      if(!length)continue;
+      const steps=Math.max(1,Math.ceil(length/12)),angle=Math.atan2(v-z,u-x);
+      for(let k=0;k<=steps;k++){
+        const t=k/steps,X=x+(u-x)*t,Z=z+(v-z)*t;
+        if(X<440||(X>1140&&X<1660)){flushWire();continue;}
+        const ox=Math.sin(angle)*side*offset,oz=-Math.cos(angle)*side*offset;
+        const sag=0.16*Math.sin(Math.PI*(travelled+t*length)/32);
+        points.push(new T.Vector3(X+ox,7.12+(offset-4.8)*0.36-sag,Z+oz));
+      }
+      travelled+=length;
+    }
+    flushWire();
+  }
+  for (const [text,x,z,angle,width,color] of [
+    ["GANESH CAP MART",130,-102,0,9,0x8a3827],
+    ["HEERA LASSI",806,-109,0,7,0x376649],
+    ["KOTHARI MARKET",776,-136,0,11,0x7d382b],
+    ["NOVELTY MARKET",704,-277,0,11,0x374c72],
+    ["MONICA GALAXY",1899,-312,0,10,0x713d70],
+    ["REGAL POLICE OFFICE",1495,-256,0,10,0x22534b],
+    ["GUJARATI GIRLS SCHOOL",1091,-77,0,11,0x3d6170],
+    ["BOMBAY BOOT HOUSE",1692,-275,0,9,0x8a4a2c],
+  ]) {
+    sign(text,x,4.4,z,angle,width,1.05,color);
+  }
   for (const [x, z, text] of [
     [1170, -194, "SHASTRI BRIDGE  ↑"],
     [1573, -233, "REGAL  •  रीगल  ↑"],
