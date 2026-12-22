@@ -1,4 +1,4 @@
-export function mapControls(canvas,position,drop,render){
+export function mapControls(canvas,position,drop,render,releaseControls){
  const $=id=>document.getElementById(id)
  const state={open:false,x:0,z:0,scale:1}
  const pts=new Map()
@@ -19,6 +19,7 @@ export function mapControls(canvas,position,drop,render){
  draw()
  }
  function toggle(open){
+ releaseControls()
  state.open=open
  document.body.classList.toggle('mapping',open)
  canvas.classList.toggle('large',open)

@@ -2,7 +2,7 @@
 <html lang="en">
   <meta charset="utf-8" /><meta
     name="viewport"
-    content="width=device-width,initial-scale=1"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
   /><title>Indore • City Ride</title>
   <style>
     body {
@@ -104,47 +104,6 @@
         width: 55vw;
       }
     }
-    @media (pointer: coarse), (max-width: 760px) {
-      header {
-        top: 8px;
-        left: 8px;
-        padding: 8px;
-      }
-      h1 {
-        font-size: 16px;
-      }
-      nav {
-        top: 80px;
-        left: 8px;
-      }
-      button {
-        padding: 9px;
-      }
-      #map {
-        width: 95px;
-        right: 8px;
-        top: 8px;
-        left: auto;
-      }
-      footer span,
-      #dash {
-        display: none;
-      }
-      #touch {
-        display: flex;
-        left: 10px;
-        right: 10px;
-        bottom: 35px;
-      }
-      #touch button {
-        font-size: 24px;
-        width: 55px;
-      }
-      #touch button:nth-child(3) {
-        margin-left: auto;
-      }
-    }
-
     #tour {
       background: #ffc35d;
       color: #152d2a;
@@ -154,28 +113,6 @@
       text-decoration: none;
       font-size: 12px;
     }
-    @media (max-width: 920px), (pointer: coarse) {
-      nav {
-        left: 8px;
-        right: auto;
-        top: 108px;
-        gap: 4px;
-        flex-wrap: wrap;
-      }
-      nav button {
-        padding: 8px;
-        font-size: 12px;
-      }
-      header {
-        top: 8px;
-        left: 8px;
-        padding: 8px;
-      }
-      h1 {
-        font-size: 15px;
-      }
-    }
-
     select {
       font: inherit;
       color: white;
@@ -208,41 +145,6 @@
     body > canvas:last-child:active {
       cursor: grabbing;
     }
-    @media (max-width: 970px), (pointer: coarse) {
-      nav {
-        top: 105px;
-        left: 8px;
-        right: 4px;
-        gap: 3px;
-      }
-      nav button,
-      select {
-        font-size: 12px;
-        padding: 8px 5px;
-      }
-      #map {
-        width: 124px;
-        top: 8px;
-        right: 8px;
-        left: auto;
-        bottom: auto;
-      }
-      #dash {
-        bottom: 104px;
-        right: 10px;
-        padding: 5px 9px;
-      }
-      #dash b {
-        font-size: 18px;
-      }
-      h1 {
-        max-width: 195px;
-      }
-      footer span {
-        display: none;
-      }
-    }
-
     #locator {
       display: none;
       position: absolute;
@@ -277,21 +179,6 @@
       background: #4effc5;
       clip-path: polygon(50% 10%, 85% 85%, 50% 69%, 15% 85%);
     }
-    @media (max-width: 970px) {
-      nav {
-        top: 108px;
-        left: 8px;
-        right: 5px;
-        flex-wrap: wrap;
-        gap: 4px;
-      }
-      nav button,
-      nav select {
-        font-size: 12px;
-        padding: 8px 5px;
-      }
-    }
-
 #touch{display:flex;left:18px;right:18px;bottom:40px;justify-content:space-between;pointer-events:none;gap:6px}
 #touch button{pointer-events:auto;min-width:53px;width:auto;padding:12px;font-size:14px;touch-action:none;box-shadow:0 2px 6px #0002}
 #touch button:nth-child(3){margin-left:0}
@@ -309,25 +196,90 @@
 #mapbar button{padding:11px 14px}
 #mapbar button:last-child{background:#ffc35d;color:#112c27}
 #dropnote:not(:empty){display:block;top:28%;padding:10px 12px;pointer-events:none}
-@media(max-width:970px),(pointer:coarse){
-#landscape{display:inline-block}
-#map:not(.large){width:116px;top:8px;bottom:auto;left:auto;right:8px}
-#touch{left:6px;right:6px;gap:4px}
-#touch button{font-size:12px;min-width:36px;padding:12px 7px}
-#dash{bottom:93px}
-#maphelp,#mapbar button{font-size:12px}
-#mapbar button{padding:10px}
+#menu,#shade,#dismiss,#menuTitle{display:none}
+@media(max-width:970px),(any-pointer:coarse){
+  body{
+    --left:max(12px,env(safe-area-inset-left));
+    --right:max(12px,env(safe-area-inset-right));
+    --top:max(9px,env(safe-area-inset-top));
+    --base:max(14px,env(safe-area-inset-bottom));
+    --glass:rgba(11,36,34,.84);
+    --mini:clamp(80px,25dvh,116px);
+    -webkit-tap-highlight-color:transparent;
+  }
+  header,#dash,#menu,#touch button,#map:not(.large){
+    background:var(--glass);
+    box-shadow:0 2px 8px #0003;
+    border:1px solid #ffffff47;
+    box-sizing:border-box;
+  }
+  #menu,header,#dash{position:fixed;top:var(--top);height:44px;border-radius:22px}
+  #menu{display:grid;place-items:center;left:var(--left);width:44px;padding:0}
+  #menu:before{content:"";width:18px;height:2px;background:white;box-shadow:0 -6px white,0 6px white}
+  header{left:calc(var(--left) + 50px);padding:0 13px;display:flex;max-width:calc(100vw - var(--left) - var(--right) - var(--mini) - 151px)}
+  header small,header a,footer span,#touch #openMap{display:none}
+  h1{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #dash{right:calc(var(--right) + var(--mini) + 7px);bottom:auto;padding:0 11px;gap:4px;font-size:10px;font-variant-numeric:tabular-nums}
+  #dash b{font-size:18px;color:#ffcc74}
+  #map:not(.large){width:var(--mini);top:var(--top);bottom:auto;right:var(--right);left:auto;border-radius:15px}
+  footer{position:fixed;top:calc(var(--top) + var(--mini)*.75 + 2px);bottom:auto;right:var(--right);left:auto;font-size:10px;background:#102322bd;border-radius:6px;padding:2px 4px;z-index:2}
+  footer a{font-size:0}
+  footer a:after{content:"? OpenStreetMap";font-size:10px}
+  #bike{width:min(45vw,80dvh)}
+  #touch{
+    position:fixed;bottom:var(--base);left:var(--left);right:var(--right);
+    display:grid;grid-template-columns:repeat(2,clamp(52px,9vw,74px)) 1fr repeat(2,clamp(58px,10vw,80px));
+    grid-template-rows:clamp(44px,13dvh,52px) clamp(54px,17dvh,72px);
+    align-items:stretch;gap:7px;
+  }
+  #touch button{padding:0;min-width:0;border-radius:19px;font-size:13px;font-weight:700;color:white;-webkit-touch-callout:none}
+  #touch [data-k="a"],#touch [data-k="d"]{grid-row:2;font-size:30px;border-radius:50px}
+  #touch [data-k="a"]{grid-column:1}
+  #touch [data-k="d"]{grid-column:2}
+  #touch [data-k="s"]{grid-area:1/4;font-size:12px}
+  #touch button[data-k="shift"]{grid-area:1/5;color:#ffcd78;background:var(--glass);border-color:#ffcd78}
+  #touch [data-k=" "]{grid-area:2/4}
+  #touch button[data-k="w"]{grid-area:2/5;background:#ffc461;color:#102925;font-size:16px}
+  #touch button[data-k].held,#touch button[data-k]:active{background:#fff1c2;color:#102925;transform:scale(.93);box-shadow:0 0 0 3px #ffbf5799}
+  nav{display:none}
+  .menuOpen #shade{display:block;position:fixed;inset:0;background:#04171780;z-index:12}
+  .menuOpen nav{
+    position:fixed;display:grid;grid-template-columns:1fr 1fr;gap:8px;
+    top:50%;left:50%;right:auto;transform:translate(-50%,-50%);z-index:13;
+    width:min(340px,88vw);max-height:calc(100dvh - var(--top) - var(--base));
+    box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+    padding:14px;background:#102c29;border-radius:22px;border:1px solid #ffffff36;
+  }
+  body.menuOpen{touch-action:pan-y}
+  nav button,nav select,nav a{display:grid;place-items:center;min-height:44px;padding:6px 10px;font-size:13px;width:100%;box-sizing:border-box;background:#ffffff0d;border-radius:12px}
+  #menuTitle{display:block;font-size:16px}
+  #dismiss{display:block;width:44px;justify-self:end;font-size:20px}
+  #landscape{display:block}
+  #location{display:grid}
+  #settings select{min-width:0}
+  #touch button[data-k="s"]{font-size:12px}
+  #touch button[data-k=" "]{background:#592c2ceb;color:#fff;border-color:#ffac99}
+  #maphelp,#mapbar button{font-size:12px}
+  .mapping #mapbar{bottom:var(--base);padding:5px;gap:3px}
+  .mapping #maphelp{top:var(--top);font-size:11px}
+  #mapbar button{min-height:44px;min-width:40px;padding:6px 9px}
+  .mapping footer{top:auto;bottom:2px;z-index:11}
+  .mapping #rotateTip,.menuOpen #rotateTip{display:none}
 }
-@media(max-width:970px) and (orientation:portrait) and (pointer:coarse){#rotateTip{display:block}}
-@media(max-width:970px) and (orientation:landscape) and (pointer:coarse){
- nav{top:6px;left:8px;right:134px;flex-wrap:wrap;gap:4px}
- nav button,nav select{font-size:11px;padding:6px 7px}
- #touch{bottom:8px;left:8px;right:8px;gap:6px}
- #touch button{min-width:48px;padding:10px 11px}
- #dash{bottom:76px}
- footer{display:none}
+@media(max-height:320px) and (orientation:landscape){
+  .menuOpen nav{grid-template-columns:repeat(4,1fr);width:min(510px,92vw);gap:6px;padding:10px}
+  #menuTitle{grid-column:span 3}
+  nav button,nav select,nav a{padding:4px;font-size:12px}
 }
-@media(max-width:389px){#touch button{padding:10px 4px;min-width:31px}#touch{gap:2px}}
+@media(max-width:480px){
+  body{--mini:78px;--left:max(7px,env(safe-area-inset-left));--right:max(7px,env(safe-area-inset-right))}
+  #dash{left:var(--left);top:calc(var(--top) + 50px);right:auto;height:32px}
+  header{max-width:calc(100vw - var(--left) - var(--right) - var(--mini) - 60px)}
+  #bike{width:36vw}
+}
+@media(orientation:portrait) and (any-pointer:coarse){
+  #rotateTip{display:block;top:calc(var(--top) + 111px);font-size:12px;padding:7px 12px;white-space:nowrap}
+}
 </style>
   <script type="importmap">
     { "imports": { "three": "./node_modules/three/build/three.module.js" } }
@@ -338,7 +290,11 @@
     <h1 id="street">Loading streets…</h1>
     <a id="location" target="_blank" rel="noopener">Google Maps ↗</a>
   </header>
-  <nav>
+  <button id="menu" aria-label="Ride menu" aria-expanded="false" aria-controls="settings"></button>
+  <div id="shade"></div>
+  <nav id="settings" aria-label="Ride settings">
+    <strong id="menuTitle">Ride settings</strong>
+    <button id="dismiss" aria-label="Close menu">?</button>
     <select id="jump" aria-label="Jump to location">
       <option value="">Go to…</option>
       <option value="home">Rajwada</option>
@@ -360,7 +316,7 @@
       <option value="16.666667" selected>60 km/h</option>
     </select>
     <button id="audio" aria-pressed="true">Sound on</button>
-    <button id="landscape" aria-label="Enter landscape full screen">Landscape</button>
+    <button id="landscape" >Full screen</button>
   </nav>
   <canvas id="map" width="360" height="360"></canvas>
   <svg id="bike" viewBox="0 0 750 128">

@@ -874,23 +874,67 @@ $("view").onclick = () => {
   $("view").textContent = ["Full bike", "Aerial view", "First person"][mode];
   $("bike").style.display = mode ? "none" : "";
 };
+const mobile = matchMedia("(max-width:970px), (any-pointer:coarse)");
+const controls = [...document.querySelectorAll("[data-k]")];
+const presses = new Map();
+function releaseControls() {
+  presses.clear();
+  for (const key of Object.keys(keys)) keys[key] = false;
+  for (const button of controls) button.classList.remove("held");
+}
+function setMenu(open) {
+  releaseControls();
+  document.body.classList.toggle("menuOpen", open);
+  $("menu").setAttribute("aria-expanded", String(open));
+  if (open) $("dismiss").focus();
+  else if (mobile.matches) $("menu").focus({preventScroll:true});
+}
+function layoutControls() {
+  setMenu(false);
+  if (mobile.matches) $("settings").append($("bell"), $("location"));
+  else {
+    document.querySelector("header").append($("location"));
+    $("touch").insertBefore($("bell"), $("openMap"));
+  }
+}
+layoutControls();
+mobile.addEventListener("change", layoutControls);
+$("menu").onclick = () => setMenu(true);
+$("shade").onclick = $("dismiss").onclick = () => setMenu(false);
+$("settings").addEventListener("click", e => {
+  if (mobile.matches && e.target.matches("#view,#tour,#bell,#landscape")) setMenu(false);
+});
+$("jump").addEventListener("change", () => { if (mobile.matches) setMenu(false); });
 onkeydown = (e) => {
   const k = e.key.toLowerCase();
+  if (document.body.classList.contains("menuOpen")) {
+    if (k === "escape" || k === "m") setMenu(false);
+    return;
+  }
+  if (atlas.open) return;
   keys[k] = true;
   if (k === "v" && !e.repeat) $("view").click();
-
   if (k === "r") spawn();
   if (k === "c") look = tilt = 0;
   if (k === " ") e.preventDefault();
 };
 onkeyup = (e) => (keys[e.key.toLowerCase()] = false);
-onblur = () => Object.keys(keys).forEach((k) => (keys[k] = false));
-for (const el of document.querySelectorAll("[data-k]")) {
-  el.onpointerdown = (e) => {
+onblur = releaseControls;
+document.addEventListener("visibilitychange", releaseControls);
+for (const el of controls) {
+  el.oncontextmenu = e => e.preventDefault();
+  el.onpointerdown = e => {
+    if (e.button !== 0) return;
     el.setPointerCapture(e.pointerId);
+    presses.set(e.pointerId, el.dataset.k);
     keys[el.dataset.k] = true;
+    el.classList.add("held");
   };
-  el.onlostpointercapture = () => (keys[el.dataset.k] = false);
+  el.onlostpointercapture = e => {
+    presses.delete(e.pointerId);
+    keys[el.dataset.k] = [...presses.values()].includes(el.dataset.k);
+    el.classList.toggle("held", keys[el.dataset.k]);
+  };
 }
 function nearest(X, Z) {
   let best = Infinity,
@@ -961,12 +1005,12 @@ function drop(X,Z){
   }
  }
 }
-const atlas=mapControls(board,()=>[x,z],drop,map);
+const atlas=mapControls(board,()=>[x,z],drop,map,releaseControls);
 function map() {
   const big = board.classList.contains("large"),
     W = big ? board.clientWidth*2 : 480,
     H = big ? board.clientHeight*2 : 360;
-  if (board.width !== W) {
+  if (board.width !== W || board.height !== H) {
     board.width = W;
     board.height = H;
   }
@@ -1047,12 +1091,20 @@ function map() {
 const audio = sound($("audio"));
 $("landscape").onclick = async () => {
   try {
-    if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+    if (document.fullscreenElement) return await document.exitFullscreen();
+    await document.documentElement.requestFullscreen();
     await screen.orientation?.lock?.("landscape");
   } catch {
-    $("rotateTip").textContent = "Rotate your phone sideways for landscape riding · Touch controls are on screen";
+    if (!document.fullscreenElement) {
+      $("dropnote").textContent = "Full screen unavailable in this browser";
+      clearTimeout(noteTimer);
+      noteTimer = setTimeout(() => $("dropnote").textContent = "", 2400);
+    }
   }
 };
+document.addEventListener("fullscreenchange", () => {
+  $("landscape").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
+});
 let steering = 0,
   impact = false;
 let clock = 0,
@@ -1062,12 +1114,17 @@ function frame(now) {
   const elapsed = Math.max(0,(now-last)/1000),dt = Math.min(0.06,elapsed);
   last = now;
  if(atlas.open){if(now-previousMap>120){map();previousMap=now}requestAnimationFrame(frame);return}
- for(const el of document.querySelectorAll("[data-k]"))el.classList.toggle("held",!!keys[el.dataset.k])
+  if (document.body.classList.contains("menuOpen")) {
+    gl.render(scene,cam);
+    requestAnimationFrame(frame);
+    return;
+  }
+  const touchBoost = keys.shift && [...presses.values()].includes("shift");
 
   const held = (a, b) => Number(keys[a] || keys[b] || false);
   if (
     tour &&
-    Object.values(keys).some(Boolean) &&
+    (touchBoost ||
     [
       "a",
       "s",
@@ -1077,7 +1134,7 @@ function frame(now) {
       "arrowright",
       "arrowup",
       "arrowdown",
-    ].some((k) => keys[k])
+    ].some((k) => keys[k]))
   )
     stop();
   clock += dt;
@@ -1086,7 +1143,7 @@ function frame(now) {
   if (tour && keys[" "]) stop();
   if (tour) guide(dt);
   else {
-    const pedal = held("w", "arrowup") - held("s", "arrowdown");
+    const pedal = (touchBoost ? 1 : held("w", "arrowup")) - held("s", "arrowdown");
     steering +=
       (held("d", "arrowright") - held("a", "arrowleft") - steering) *
       (1 - Math.exp(-14 * dt));
