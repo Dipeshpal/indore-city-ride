@@ -922,7 +922,7 @@ let clock = 0,
   previousMap = -1;
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.06, (now - last) / 1000);
+  const elapsed = Math.max(0,(now-last)/1000),dt = Math.min(0.06,elapsed);
   last = now;
   const held = (a, b) => Number(keys[a] || keys[b] || false);
   if (
@@ -1048,8 +1048,8 @@ function frame(now) {
   $("speed").textContent = Math.round(Math.abs(v) * 3.6);
 
   if (drag === null && now - released > 1100) {
-    look *= Math.exp(-dt * 5);
-    tilt *= Math.exp(-dt * 5);
+    look *= Math.exp(-elapsed * 5);
+    tilt *= Math.exp(-elapsed * 5);
   }
   const heading = yaw + look + (mode === 1 ? 0.29 : 0),
     height = ground(x, z),
