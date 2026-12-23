@@ -7,6 +7,7 @@ import { cycle, traffic, shading, pedestrian } from "./street.js";
 import { courtyard, insidePalace } from "./palace.js";
 import { life } from "./life.js";
 import { decorate } from "./frontages.js";
+import { verifiedStoreys } from "./storefronts.js";
 import { monuments } from "./monuments.js";
 import { quality, pipeline } from "./post.js";
 import { haze } from "./atmosphere.js";
@@ -281,7 +282,10 @@ for (const [points, levels] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
   )
     continue;
   if (p.length < 3) continue;
-  const h = 3.2 * (levels || Math.floor(1.5 + rand() * 3)),
+  // A storey count read from a photo replaces the guess; rand() is still
+  // drawn so the rest of the city keeps its colours.
+  const guess = 3.2 * (levels || Math.floor(1.5 + rand() * 3)),
+    h = 3.2 * verifiedStoreys(p) || guess,
     c = palette[Math.floor(rand() * palette.length)];
   // Hash the centre instead of drawing from rand() so later scenery stays put.
   const pick = Math.abs(Math.sin(cx * 12.9898 + cz * 78.233) * 43758.5453) % 1;
@@ -1068,11 +1072,11 @@ const places = [
   [123, -108, "Ganesh Cap Mart"],
   [1905, -308, "Monica Galaxy"],
   [511, 168, "Sanjay Setu"],
-  [806, -109, "Heera Lassi"],
+  [488, -210, "Heera Lassi"],
   [806, -109, "Ranipura Main Road"],
   [704, -278, "Novelty Market"],
-  [773, -135, "Kothari Market"],
-  [1058, -89, "Gujarati Girls School"],
+  [718, -219, "Kothari Market"],
+  [1168, 47, "Gujarati Girls School"],
   [1521, -200, "Regal Police Office"],
 ];
 
