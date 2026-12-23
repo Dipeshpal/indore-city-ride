@@ -1,4 +1,5 @@
 import * as T from "./node_modules/three/build/three.module.js";
+import { car, autoRickshaw, twoWheeler } from "./vehicles.js";
 const V = T.Vector3,
   paint = new Map(),
   cube = new T.BoxGeometry(),
@@ -204,98 +205,40 @@ function person(i) {
 // A visitor on foot, used when the rider parks the bike and walks.
 export const pedestrian = (i) => person(i);
 function scooter(i, parked = false) {
-  const g = new T.Group(),
-    c = [0x9e3026, 0xf0e9cc, 0x2b4960, 0x36313a][i % 4];
-  g.userData.w = 0.37;
-  g.userData.l = 0.93;
+  const g = twoWheeler(i, shading.live, parked ? null : (g) => {
+      oval(g, 0x477f83, 0, 1.08, 0.04, 0.24, 0.38, 0.17);
+      oval(g, black, 0, 1.56, 0, 0.167, 0.193, 0.18);
+      for (const side of [-1, 1]) {
+        rod(
+          g,
+          0x427e80,
+          0.071,
+          [side * 0.18, 1.33, 0.02],
+          [side * 0.31, 1.07, -0.45],
+        );
+        rod(
+          g,
+          black,
+          0.095,
+          [side * 0.16, 0.86, 0.06],
+          [side * 0.25, 0.68, -0.28],
+        );
+        rod(
+          g,
+          black,
+          0.071,
+          [side * 0.25, 0.68, -0.28],
+          [side * 0.23, 0.38, -0.19],
+        );
+      }
+  });
   shadow(g, 0.32, 0.94);
-  for (const z of [-0.63, 0.63]) {
-    const wheel = part(g, pipe, black, 0, 0.29, z, 0.243, 0.145, 0.243);
-    wheel.rotation.z = Math.PI / 2;
-    const rim = part(g, pipe, metal, 0, 0.29, z, 0.138, 0.15, 0.138);
-    rim.rotation.z = Math.PI / 2;
-  }
-  oval(g, c, 0, 0.545, 0.39, 0.247, 0.223, 0.54);
-  box(g, black, 0, 0.74, 0.3, 0.45, 0.115, 0.84);
-  box(g, c, 0, 0.32, -0.17, 0.42, 0.11, 0.7);
-  oval(g, c, 0, 0.71, -0.56, 0.244, 0.444, 0.15).rotation.x = 0.22;
-  box(g, black, 0, 1.06, -0.47, 0.73, 0.055, 0.06);
-  oval(g, 0xffedbd, 0, 1.06, -0.645, 0.135, 0.092, 0.069);
-  for (const side of [-1, 1]) {
-    rod(g, black, 0.014, [side * 0.22, 1.06, -0.5], [side * 0.31, 1.28, -0.47]);
-    oval(g, black, side * 0.31, 1.28, -0.47, 0.074, 0.056, 0.027);
-  }
-  if (!parked) {
-    oval(g, 0x477f83, 0, 1.08, 0.04, 0.24, 0.38, 0.17);
-    oval(g, black, 0, 1.56, 0, 0.167, 0.193, 0.18);
-    for (const side of [-1, 1]) {
-      rod(
-        g,
-        0x427e80,
-        0.071,
-        [side * 0.18, 1.33, 0.02],
-        [side * 0.31, 1.07, -0.45],
-      );
-      rod(
-        g,
-        black,
-        0.095,
-        [side * 0.16, 0.86, 0.06],
-        [side * 0.25, 0.68, -0.28],
-      );
-      rod(
-        g,
-        black,
-        0.071,
-        [side * 0.25, 0.68, -0.28],
-        [side * 0.23, 0.38, -0.19],
-      );
-    }
-  }
   return g;
 }
 function vehicle(i) {
   if (i % 5 === 2 || i % 5 === 4) return scooter(i);
-
-  const g = new T.Group(),
-    auto = i % 3 === 0,
-    c = auto ? 0x176739 : [0xf3ece0, 0xbb3d2a, 0x456687, 0x909499][i % 4],
-    w = auto ? 1.32 : 1.74,
-    d = auto ? 2.52 : 3.98;
-  g.userData.w = w / 2;
-  g.userData.l = d / 2;
-  shadow(g, w * 0.62, d * 0.54);
-  box(g, c, 0, 0.62, 0, w, 0.55, d);
-  box(g, 0x263c45, 0, 1.13, 0.09, w * 0.93, auto ? 0.89 : 0.61, d * 0.63);
-  box(g, auto ? 0xffb81d : c, 0, auto ? 1.65 : 1.47, 0.09, w, 0.17, d * 0.68);
-  for (const s of [-1, 1]) {
-    box(g, c, s * w * 0.465, 1.14, 0.06, 0.077, 0.61, 0.12);
-    for (const q of [-1, 1]) {
-      const wheel = part(
-        g,
-        pipe,
-        black,
-        s * w * 0.479,
-        0.342,
-        q * d * 0.305,
-        0.297,
-        0.16,
-        0.297,
-      );
-      wheel.rotation.z = Math.PI / 2;
-      box(
-        g,
-        q < 0 ? 0xfff2b5 : 0xd31e09,
-        s * w * 0.34,
-        0.692,
-        q * d * 0.501,
-        0.27,
-        0.159,
-        0.04,
-      );
-    }
-  }
-  box(g, 0xffc840, 0, 0.491, d * 0.507, 0.39, 0.14, 0.035);
+  const g = i % 3 === 0 ? autoRickshaw(i, shading.live) : car(i, shading.live);
+  shadow(g, g.userData.w * 1.24, g.userData.l * 1.08);
   return g;
 }
 export function traffic(scene, tracks, ground, roads) {

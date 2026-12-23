@@ -1,0 +1,188 @@
+import * as T from "./node_modules/three/build/three.module.js";
+
+// Street vehicles built from bevelled side profiles. Each model merges its
+// parts into one mesh per material, so a car costs about six draw calls.
+// Forward is -z, matching the traffic paths in street.js.
+const mats = new Map();
+function mat(key, make) {
+  if (!mats.has(key)) mats.set(key, make());
+  return mats.get(key);
+}
+const paint = (c) => mat("p" + c, () => new T.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.2, envMapIntensity: 1.1 }));
+const glass = () => mat("glass", () => new T.MeshStandardMaterial({ color: 0x1b252b, roughness: 0.04, metalness: 0.1, envMapIntensity: 1.6 }));
+const rubber = () => mat("rubber", () => new T.MeshStandardMaterial({ color: 0x161514, roughness: 0.92 }));
+const plastic = () => mat("plastic", () => new T.MeshStandardMaterial({ color: 0x232322, roughness: 0.7 }));
+const chrome = () => mat("chrome", () => new T.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 0.22, metalness: 1 }));
+const lamp = (c) => mat("l" + c, () => new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.6, roughness: 0.3 }));
+const plate = () => mat("plate", () => new T.MeshStandardMaterial({ color: 0xf4f1e6, roughness: 0.5 }));
+const canvas = (c) => mat("c" + c, () => new T.MeshStandardMaterial({ color: c, roughness: 0.85, side: T.DoubleSide }));
+
+class Kit {
+  constructor() {
+    this.parts = new Map();
+  }
+  add(geometry, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+    const m = new T.Matrix4().compose(
+      new T.Vector3(x, y, z),
+      new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)),
+      new T.Vector3(1, 1, 1),
+    );
+    const g = (geometry.index ? geometry.toNonIndexed() : geometry.clone()).applyMatrix4(m);
+    if (!this.parts.has(material)) this.parts.set(material, []);
+    this.parts.get(material).push(g);
+    return this;
+  }
+  box(material, x, y, z, w, h, d) {
+    return this.add(new T.BoxGeometry(w, h, d), material, x, y, z);
+  }
+  // Side profile [[z, y], ...] extruded across the width with rounded edges.
+  profile(material, points, width, x = 0, bevel = 0.05) {
+    const shape = new T.Shape(points.map(([z, y]) => new T.Vector2(z, y)));
+    const g = new T.ExtrudeGeometry(shape, {
+      depth: Math.max(0.01, width - 2 * bevel), bevelEnabled: bevel > 0,
+      bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 6,
+    });
+    g.translate(0, 0, -(width - 2 * bevel) / 2);
+    return this.add(g, material, x, 0, 0, 0, -Math.PI / 2, 0);
+  }
+  wheel(x, y, z, r, w, hub = chrome()) {
+    this.add(new T.CylinderGeometry(r, r, w, 20), rubber(), x, y, z, 0, 0, Math.PI / 2);
+    this.add(new T.CylinderGeometry(r * 0.58, r * 0.58, w + 0.02, 14), hub, x, y, z, 0, 0, Math.PI / 2);
+    return this;
+  }
+  build(live) {
+    const g = new T.Group();
+    for (const [material, list] of this.parts) {
+      let count = 0;
+      for (const p of list) count += p.attributes.position.count;
+      const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
+      let o = 0;
+      for (const p of list) {
+        pos.set(p.attributes.position.array, o * 3);
+        nor.set(p.attributes.normal.array, o * 3);
+        o += p.attributes.position.count;
+      }
+      const merged = new T.BufferGeometry();
+      merged.setAttribute("position", new T.BufferAttribute(pos, 3));
+      merged.setAttribute("normal", new T.BufferAttribute(nor, 3));
+      const mesh = new T.Mesh(merged, material);
+      mesh.castShadow = live;
+      g.add(mesh);
+    }
+    return g;
+  }
+}
+
+const bodies = [0xf2f0ea, 0xb7bcc0, 0x8f1f1b, 0x3c4146, 0x23497a, 0x16181a, 0xe8e4d8];
+
+// Hatchback, sedan or a Magic-style shared van.
+export function car(i, live) {
+  const kind = ["hatch", "sedan", "van", "hatch", "sedan"][i % 5],
+    c = bodies[(i * 3) % bodies.length],
+    w = kind === "van" ? 1.5 : 1.72,
+    L = kind === "sedan" ? 4.3 : kind === "van" ? 3.8 : 3.8,
+    h = L / 2,
+    k = new Kit();
+  const roof = kind === "van" ? 1.95 : 1.45;
+  const line = kind === "sedan"
+    ? [[-h, 0.32], [-h - 0.03, 0.62], [-h + 0.12, 0.8], [-h + 1.05, 0.88], [-0.5, roof - 0.04], [0.75, roof], [1.35, 0.98], [h - 0.05, 0.93], [h + 0.02, 0.55], [h - 0.05, 0.32]]
+    : kind === "van"
+      ? [[-h, 0.34], [-h - 0.02, 0.8], [-h + 0.25, 1.05], [-h + 0.85, roof - 0.05], [h - 0.05, roof], [h + 0.01, 0.4], [h - 0.05, 0.34]]
+      : [[-h, 0.32], [-h - 0.03, 0.64], [-h + 0.12, 0.82], [-h + 0.95, 0.9], [-0.35, roof - 0.03], [h - 0.45, roof], [h - 0.02, 1.0], [h + 0.01, 0.42], [h - 0.06, 0.32]];
+  k.profile(paint(c), line, w);
+  // Greenhouse glass inset just outside the body sides.
+  const top = roof - 0.08, sill = kind === "van" ? 1.12 : 0.95;
+  const front = kind === "sedan" ? -0.42 : kind === "van" ? -h + 0.9 : -0.28,
+    back = kind === "sedan" ? 0.68 : kind === "van" ? h - 0.25 : h - 0.52;
+  for (const s of [-1, 1])
+    k.profile(glass(), [[front + 0.12, sill], [front + 0.42, top], [back - 0.1, top], [back + 0.12, sill]], 0.01, s * (w / 2 + 0.004), 0);
+  // Windscreen and rear glass lie on the body's own pillar lines.
+  const strip = ([az, ay], [bz, by]) => {
+    const l = Math.hypot(bz - az, by - ay), nz = -(by - ay) / l * 0.02, ny = (bz - az) / l * 0.02;
+    const lerp = (t) => [az + (bz - az) * t, ay + (by - ay) * t];
+    const [a, b] = [lerp(0.06), lerp(0.94)];
+    k.profile(glass(), [a, b, [b[0] + nz, b[1] + ny], [a[0] + nz, a[1] + ny]], w - 0.16, 0, 0);
+  };
+  const pillars = { sedan: [[3, 4], [5, 6]], hatch: [[3, 4], [5, 6]], van: [[2, 3]] }[kind];
+  for (const [a, b] of pillars) strip(line[a], line[b]);
+  if (kind === "van") k.box(glass(), 0, 1.5, h + 0.015, w - 0.3, 0.5, 0.02);
+  for (const s of [-1, 1]) {
+    for (const q of [-1, 1]) k.wheel(s * (w / 2 - 0.12), 0.31, q * (h - 0.72), 0.31, 0.2, plastic());
+    k.box(lamp(0xfff1c8), s * (w / 2 - 0.25), 0.72, -h - 0.02, 0.32, 0.11, 0.05);
+    k.box(lamp(0xc4160c), s * (w / 2 - 0.2), 0.8, h + 0.01, 0.26, 0.12, 0.05);
+    k.box(plastic(), s * (w / 2 + 0.06), sill + 0.05, front + 0.2, 0.1, 0.09, 0.16);
+  }
+  k.box(plastic(), 0, 0.5, -h - 0.02, w - 0.2, 0.16, 0.06);
+  k.box(plastic(), 0, 0.45, h + 0.01, w - 0.15, 0.14, 0.05);
+  k.box(plate(), 0, 0.5, -h - 0.06, 0.5, 0.12, 0.02);
+  k.box(plate(), 0, 0.62, h + 0.04, 0.5, 0.12, 0.02);
+  const g = k.build(live);
+  Object.assign(g.userData, { w: w / 2, l: h });
+  return g;
+}
+
+// Green and yellow three-wheeler with a canvas canopy.
+export function autoRickshaw(i, live) {
+  const k = new Kit(), green = paint(0x1f6a3a), yellow = paint(0xf2bd1d);
+  // Rear tub, floor and the narrow front cowl over the single wheel.
+  k.profile(green, [[-0.3, 0.25], [-0.3, 0.75], [1.2, 0.8], [1.25, 0.32]], 1.3);
+  k.profile(green, [[-1.25, 0.3], [-1.32, 0.62], [-1.2, 1.05], [-0.95, 1.12], [-0.3, 0.75], [-0.3, 0.25]], 0.72);
+  // Canopy: arched roof over the cab and passenger bench.
+  const arc = new T.Shape();
+  arc.moveTo(-0.66, 0);
+  arc.lineTo(-0.66, 0.08);
+  arc.quadraticCurveTo(-0.62, 0.32, 0, 0.36);
+  arc.quadraticCurveTo(0.62, 0.32, 0.66, 0.08);
+  arc.lineTo(0.66, 0);
+  arc.lineTo(0.6, 0);
+  arc.lineTo(0.6, 0.06);
+  arc.quadraticCurveTo(0.56, 0.27, 0, 0.3);
+  arc.quadraticCurveTo(-0.56, 0.27, -0.6, 0.06);
+  arc.lineTo(-0.6, 0);
+  const roof = new T.ExtrudeGeometry(arc, { depth: 2.05, bevelEnabled: false, curveSegments: 10 });
+  k.add(roof, canvas(0x15140f), 0, 1.38, -0.92);
+  k.add(new T.BoxGeometry(1.34, 0.05, 2.07), yellow, 0, 1.4, 0.115);
+  for (const s of [-1, 1]) {
+    k.box(plastic(), s * 0.62, 1.05, -0.85, 0.04, 0.68, 0.04);
+    k.box(plastic(), s * 0.63, 1.05, 1.1, 0.04, 0.68, 0.04);
+    k.box(canvas(0x15140f), s * 0.645, 1.12, 0.75, 0.02, 0.52, 0.65);
+    k.box(yellow, s * 0.66, 0.84, 0.5, 0.02, 0.1, 1.4);
+    k.wheel(s * 0.56, 0.24, 0.85, 0.24, 0.14, paint(0xc8c8c4));
+  }
+  k.wheel(0, 0.24, -1.05, 0.24, 0.13, paint(0xc8c8c4));
+  k.box(glass(), 0, 1.25, -0.97, 1.0, 0.36, 0.03);
+  k.box(chrome(), 0, 0.98, -0.78, 0.7, 0.03, 0.03);
+  k.box(plastic(), 0, 0.92, 0.45, 1.1, 0.3, 0.45);
+  k.box(lamp(0xfff1c8), 0, 0.92, -1.3, 0.17, 0.17, 0.05);
+  k.box(lamp(0xc4160c), 0.5, 0.55, 1.26, 0.1, 0.08, 0.03);
+  k.box(lamp(0xc4160c), -0.5, 0.55, 1.26, 0.1, 0.08, 0.03);
+  k.box(plate(), 0, 0.42, 1.27, 0.34, 0.1, 0.02);
+  const g = k.build(live);
+  Object.assign(g.userData, { w: 0.66, l: 1.3 });
+  return g;
+}
+
+// Activa-style scooter or a commuter motorbike, optionally with a rider.
+export function twoWheeler(i, live, riderParts) {
+  const k = new Kit(), bike = i % 2 === 1,
+    c = paint([0x9e3026, 0xf0e9cc, 0x2b4960, 0x36313a, 0x1a1a1a][i % 5]);
+  if (bike) {
+    k.profile(c, [[-0.25, 0.78], [-0.1, 0.95], [0.25, 0.92], [0.3, 0.78]], 0.3, 0, 0.06);
+    k.profile(plastic(), [[0.25, 0.86], [0.85, 0.86], [0.85, 0.8], [0.25, 0.8]], 0.26, 0, 0.03);
+    k.box(chrome(), 0, 0.42, 0.05, 0.28, 0.28, 0.4);
+    k.add(new T.CylinderGeometry(0.04, 0.05, 0.9, 10), chrome(), 0.17, 0.32, 0.45, Math.PI / 2 + 0.1, 0, 0);
+    k.add(new T.CylinderGeometry(0.025, 0.025, 0.75, 8), chrome(), 0, 0.62, -0.55, 0.45, 0, 0);
+  } else {
+    k.profile(c, [[-0.72, 0.3], [-0.8, 0.95], [-0.62, 1.0], [-0.48, 0.42], [0.2, 0.36], [0.35, 0.75], [0.8, 0.82], [0.82, 0.42], [0.6, 0.28]], 0.36);
+    k.profile(plastic(), [[0.1, 0.82], [0.82, 0.86], [0.82, 0.78], [0.1, 0.76]], 0.32, 0, 0.04);
+  }
+  k.box(plastic(), 0, 1.04, -0.6, 0.66, 0.05, 0.05);
+  k.box(lamp(0xfff1c8), 0, 0.98, -0.72, 0.16, 0.1, 0.06);
+  k.box(lamp(0xc4160c), 0, 0.8, 0.85, 0.12, 0.06, 0.04);
+  k.wheel(0, 0.27, -0.62, 0.27, 0.1);
+  k.wheel(0, 0.27, 0.62, 0.27, 0.1);
+  const g = k.build(live);
+  if (riderParts) riderParts(g);
+  Object.assign(g.userData, { w: 0.37, l: 0.93 });
+  return g;
+}
