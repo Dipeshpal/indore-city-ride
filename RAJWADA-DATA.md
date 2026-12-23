@@ -8,6 +8,20 @@ The [extension](./expansion.json) uses [OpenStreetMap](https://www.openstreetmap
 
 Modelled from the December 2026 Street View panorama rL8bgzOXLlzwb8gsb1UdZQ at 22.72058, 75.86160 (4 Jail Rd), looking east. The market occupies the west frontage of the mapped footprint from z -286 to -273, facing the unnamed 7 m OSM way that is Jail Road. Verified from the photo: bilingual fascia "नॉवेल्टी मार्केट / Novelty Market", "Mobile Time & Electronics", blue parking sign, shuttered ground-floor shops and a painted shrine at the south end. Estimated: storey heights (about 3.3 m), six bay widths, upper-floor grilles. Other shop names visible only partially are left unnamed.
 
+## MG Marg storefronts and corrected pins
+
+Positions come from the Google Maps place records (the `!3d/!4d` place coordinates), checked on 23 December 2026. Facades come from dated public photos on each place page. Model coordinates use x = (lon − 75.855) × 102700, z = (22.718 − lat) × 111000. Storey counts replace the random height only for the footprint edge named in `storefronts.js`.
+
+| Place | Maps point | Model point | Photo | Modelled | Uncertain |
+|---|---|---|---|---|---|
+| Ganesh Cap Mart | 22.71897, 75.85619 | 123, -108 | Dec 2022 | Four storeys of grey ACP, glass ground floor, maroon awning, "गणेश कैप मार्ट" and red GCM boards on the long west face of footprint 1473 | Which face carries the main board; the photo is at night |
+| Hira Lassi | 22.71983, 75.85976 | 488, -203 | Mar 2024 | Brown fascia "हीरा लस्सी", red menu strip, open seating bays, white-railed first-floor terrace on the MG Marg face | Pin was at 806, -109 (about 320 m away) and is moved; the footprint is a large mapped block, set to two storeys |
+| Kothari Market | 22.71990, 75.86213 | 732, -212 | Mar 2022 | Two-storey shop row on MG Marg, awnings, terrace railing, boards for Jockey, VIP, American Tourister and Jain & Sons | Pin was at 773, -135 (about 80 m off MG Marg) and is moved; board order along the row is approximate; other boards were not legible |
+| Monica Galaxy | 22.72085, 75.87358 | 1906, -310 | Nov 2018 | Black fascia with yellow "MONICA GALAXY", white menu band, lit glass ground floor on both corner faces | Upper storeys and height |
+| Gujarati Girls School (Shri K. B. Patel) | 22.71758, 75.86638 | 1168, 47 | Sep 2019 | Sign and pin moved only | No mapped footprint at the point, so no building was added |
+
+Not changed: the Regal police office (no reliable place record found) and Bombay Boot House (the OSM node at 768, -170 and the Maps record of "New Bombay Boot House" at 769, -144 may be different shops). The rest of the 2 km circle still uses OSM footprints with estimated heights and generic frontages.
+
 ## Rebuilding
 
 1. Follow the [base map extraction instructions](./README.md#geography-and-reuse). Keep the three downloaded input files alongside the generated `city.json`.

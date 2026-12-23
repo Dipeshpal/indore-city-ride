@@ -2,6 +2,7 @@ import { rajwada } from "./rajwada.js";
 import { landmarks } from "./landmarks.js";
 import { plantingPlan } from "./vegetation.js";
 import * as T from "./node_modules/three/build/three.module.js";
+import { storefronts } from "./storefronts.js";
 export function decorate({
   scene,
   block,
@@ -17,23 +18,24 @@ export function decorate({
   const shades = [0x9c2734, 0x154451, 0x236852, 0x203c73, 0xd35928];
   const signs = new Map(),
     panels = [];
-  function sign(text, x, y, z, a, w, h, c) {
-    if (!signs.has(text)) {
+  function sign(text, x, y, z, a, w, h, c, ink = 0xfff2c7) {
+    const key = text + c + ink;
+    if (!signs.has(key)) {
       const canvas = document.createElement("canvas");
       canvas.width = 512;
       canvas.height = 96;
       const ctx = canvas.getContext("2d");
       ctx.fillStyle = "#" + c.toString(16).padStart(6, "0");
       ctx.fillRect(0, 0, 512, 96);
-      ctx.fillStyle = "#fff2c7";
+      ctx.fillStyle = "#" + ink.toString(16).padStart(6, "0");
       ctx.font = "bold 54px Nirmala UI, Arial";
       ctx.textAlign = "center";
       ctx.fillText(text, 256, 67, 485);
       const tex = new T.CanvasTexture(canvas);
       tex.colorSpace = T.SRGBColorSpace;
-      signs.set(text, new T.MeshStandardMaterial({ map: tex, roughness: 0.75 }));
+      signs.set(key, new T.MeshStandardMaterial({ map: tex, roughness: 0.75 }));
     }
-    const panel = new T.Mesh(new T.PlaneGeometry(w, h), signs.get(text));
+    const panel = new T.Mesh(new T.PlaneGeometry(w, h), signs.get(key));
     panel.position.set(x, y, z);
     panel.rotation.y = -a;
     scene.add(panel);
@@ -298,12 +300,11 @@ export function decorate({
     block(front - 0.9, south + 0.8, 1.4, 1.6, 2.4, 0.2, 0xb0412a);
   }
   for (const [text,x,z,angle,width,color] of [
-    ["GANESH CAP MART",130,-102,0,9,0x8a3827],
-    ["HEERA LASSI",806,-109,0,7,0x376649],
-    ["KOTHARI MARKET",776,-136,0,11,0x7d382b],
-    ["MONICA GALAXY",1899,-312,0,10,0x713d70],
+    // Ganesh Cap Mart, Hira Lassi, Kothari Market and Monica Galaxy are
+    // modelled storefronts now (storefronts.js).
     ["REGAL POLICE OFFICE",1495,-256,0,10,0x22534b],
-    ["GUJARATI GIRLS SCHOOL",1091,-77,0,11,0x3d6170],
+    // Google Maps place point; no mapped footprint there yet.
+    ["GUJARATI GIRLS SCHOOL",1168.6,46.9,0,11,0x3d6170],
     // North edge of the mapped Kothari Market footprint, facing MG Marg.
     ["BOMBAY BOOT HOUSE",769,-173.68,Math.PI-.049,6,0x8a4a2c],
   ]) {
@@ -404,6 +405,7 @@ export function decorate({
       );
     }
   }
+  storefronts({ block, sign, place });
   landmarks({ block, ring, face, sign, place, rand, planting });
   rajwada({block,ring,face,sign,place});
   planting.plant();
