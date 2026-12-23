@@ -5,6 +5,7 @@ import { indexWalls, wall, contact, velocity } from "./physics.js";
 import { HDRLoader } from "./node_modules/three/examples/jsm/loaders/HDRLoader.js";
 import { cycle, traffic, shading, pedestrian } from "./street.js";
 import { courtyard, insidePalace } from "./palace.js";
+import { life } from "./life.js";
 import { decorate } from "./frontages.js";
 import { monuments } from "./monuments.js";
 import { quality, pipeline } from "./post.js";
@@ -59,6 +60,7 @@ new HDRLoader().load("assets/sky.hdr", (tex) => {
 });
 // Poly Haven CC0 PBR sets: [file, metres per repeat, tint gain, grime].
 // Indices 0-2 match the ground, building and road surfaces.
+const wind = { value: 0 };
 const GROUND = 0, PLASTER = 1, ASPHALT = 2, BRICK = 3, STONE = 4, WORN = 5, WATER = 6;
 // Ripples for the river: tileable value noise turned into a normal map.
 function ripples() {
@@ -120,10 +122,16 @@ const layers = [
     color: new T.Color().setScalar(gain),
   });
   // Break up tiling with a slow second lookup and darken walls near the street.
+  // Leaf-green vertices sway with the wind, more towards the crown.
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uWind = wind;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying float vGrimeY;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGrimeY = (modelMatrix * vec4(transformed, 1.0)).y;");
+      .replace("#include <common>", "#include <common>\nvarying float vGrimeY;\nuniform float uWind;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        float leaf = smoothstep(0.015, 0.08, color.g - max(color.r, color.b)) * smoothstep(1.8, 9.0, transformed.y);
+        transformed.x += sin(uWind * 1.6 + transformed.x * 0.21 + transformed.y * 0.3) * 0.11 * leaf;
+        transformed.z += cos(uWind * 1.2 + transformed.z * 0.17 + transformed.y * 0.25) * 0.08 * leaf;
+        vGrimeY = (modelMatrix * vec4(transformed, 1.0)).y;`);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vGrimeY;")
       .replace("#include <map_fragment>", `#include <map_fragment>
@@ -328,7 +336,20 @@ for (const [points, levels] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
         }
       }
     }
+    if (detailed && l > 3) {
+      // Concrete chhajja sunshades over each window row, and a roof parapet.
+      const nx = (sign * (v - z)) / l, nz = (-sign * (u - x)) / l;
+      const strip = (out, depth, y, height, color) => solid([
+        [x + nx * out, z + nz * out], [u + nx * out, v + nz * out],
+        [u + nx * (out + depth), v + nz * (out + depth)], [x + nx * (out + depth), z + nz * (out + depth)],
+      ], height, color, y);
+      for (let y = 1.2; y < Math.min(h - 1, 32); y += 3.2) strip(0, 0.48, y + 1.62, 0.07, 0xd9cfc0);
+      strip(-0.16, 0.16, h, 0.85, pick < 0.16 ? 0xf2e2d4 : c);
+    }
   }
+  if (pick > 0.6 && h > 5 && (Math.hypot(cx, cz) < 510 || Math.abs(cz + Math.max(205, cx * 0.28 - 265)) < 100))
+    // Black plastic water tanks, a fixture of Indore rooftops.
+    ring(cx, cz, h, 0.62, [[0, 1], [1.05, 1], [1.18, 0.75], [1.25, 0]], 0x1c1c1c, 10);
 }
 glass.flush();
 flush();
@@ -980,6 +1001,8 @@ function sign(text,x,y,z,angle,w,h,color){
 monuments({face,block,ring,sign});
 flush();
 scene.children.at(-1).castShadow = scene.children.at(-1).receiveShadow = true;
+// Pigeons in front of the palace, in the courtyard and by the Chhatris.
+const ambient = life(scene, [[34, -28, 14], [36, -64, 12], [-17, -46.4, 10], [296, -100, 12]]);
 const rider = cycle(scene),
   crowd = traffic(scene, tracks, ground, r);
 
@@ -1694,6 +1717,8 @@ function frame(now) {
     previousMap = now;
   }
   layers[WATER].material.normalMap.offset.set(clock * 0.012, clock * 0.007);
+  wind.value = clock;
+  ambient(cam.position.x, cam.position.y, cam.position.z, x, z, Math.abs(v), clock, dt);
   post.render(dt);
   requestAnimationFrame(frame);
 }
