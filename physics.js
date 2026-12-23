@@ -1,7 +1,18 @@
 // Cross-section of vertical faces at axle height, indexed in 8 m cells.
 const grid = new Map();
 const key = (x, z) => Math.floor(x / 8) * 65536 + Math.floor(z / 8);
-export function indexWalls(p) {
+// Walls indexed under a tag (a streamed tile) can be dropped again.
+const tagged = new Map();
+export function forgetWalls(tag) {
+  for (const [id, edge] of tagged.get(tag) || []) {
+    const list = grid.get(id), i = list.indexOf(edge);
+    if (i >= 0) list.splice(i, 1);
+  }
+  tagged.delete(tag);
+}
+export function indexWalls(p, tag) {
+  const own = tag === undefined ? null : tagged.get(tag) || [];
+  if (own) tagged.set(tag, own);
   for (let i = 0; i < p.length; i += 9) {
     const y0 = p[i + 1],
       y1 = p[i + 4],
@@ -29,6 +40,7 @@ export function indexWalls(p) {
         const id = a * 65536 + b;
         if (!grid.has(id)) grid.set(id, []);
         grid.get(id).push(edge);
+        own?.push([id, edge]);
       }
   }
 }

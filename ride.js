@@ -1,7 +1,7 @@
 import { glazing } from "./cinema.js";
 import {mapControls} from "./map.js";
 import { sound } from "./audio.js";
-import { indexWalls, wall, contact, velocity } from "./physics.js";
+import { indexWalls, forgetWalls, wall, contact, velocity } from "./physics.js";
 import { HDRLoader } from "./node_modules/three/examples/jsm/loaders/HDRLoader.js";
 import { cycle, traffic, shading, pedestrian } from "./street.js";
 import { courtyard, insidePalace } from "./palace.js";
@@ -21,8 +21,10 @@ const {water,east}=city;
 const replaced=new Set(expansion.remove);
 const b=city.b.filter((_,i)=>!replaced.has(i)).concat(expansion.b);
 const r=city.r.concat(expansion.r);
+// The hand-built world, plus any streamed OSM tile currently loaded.
+const TILE = 400, streamed = new Map(), tileOf = (x, z) => Math.floor(x / TILE) + "_" + Math.floor(z / TILE);
 const inBounds=(x,z)=>(x>=-600 && x<=4170 && z>=-1250 && z<=435) ||
-  (x-15)**2+(z+46.4)**2<=2000**2;
+  (x-15)**2+(z+46.4)**2<=2000**2 || streamed.get(tileOf(x, z))?.ready;
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.08, 1400),
   gl = new T.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
@@ -143,7 +145,8 @@ const layers = [
   };
   return { material, scale };
 });
-let surface = 0,
+let streaming,
+  surface = 0,
   layer = GROUND,
   stoneAuto = false;
 const marks = [];
@@ -273,6 +276,11 @@ for (const [points, levels] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
     glass.flush();
     sector = key;
   }
+  house(points, levels, false);
+}
+// One mapped footprint with its windows, sunshades, parapet and tanks.
+// Streamed buildings pass `far` so every one gets the full detail.
+function house(points, levels, far) {
   const p = points.slice(0, -1);
   const cx = p.reduce((a, v) => a + v[0], 0) / p.length,
     cz = p.reduce((a, v) => a + v[1], 0) / p.length;
@@ -280,8 +288,8 @@ for (const [points, levels] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
     (cx > 95 && cx < 112 && cz < -34 && cz > -95) ||
     (cx > 37 && cx < 74 && cz < -103 && cz > -121)
   )
-    continue;
-  if (p.length < 3) continue;
+    return;
+  if (p.length < 3) return;
   // A storey count read from a photo replaces the guess; rand() is still
   // drawn so the rest of the city keeps its colours.
   const guess = 3.2 * (levels || Math.floor(1.5 + rand() * 3)),
@@ -297,7 +305,7 @@ for (const [points, levels] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
       [u, v] = p[(i + 1) % p.length],
       l = Math.hypot(x - u, z - v);
     if (l < 2) continue;
-    const detailed = Math.hypot(x,z)<510 || Math.abs(z+Math.max(205,x*.28-265))<100;
+    const detailed = far || Math.hypot(x,z)<510 || Math.abs(z+Math.max(205,x*.28-265))<100;
     const count = Math.min(20, Math.ceil(l / (detailed ? 3.3 : 5)));
     for (let j = 0; j < count; j++) {
       const X = x + ((u - x) * (j + 0.5)) / count,
@@ -353,7 +361,7 @@ for (const [points, levels] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
       strip(-0.16, 0.16, h, 0.85, pick < 0.16 ? 0xf2e2d4 : c);
     }
   }
-  if (pick > 0.6 && h > 5 && (Math.hypot(cx, cz) < 510 || Math.abs(cz + Math.max(205, cx * 0.28 - 265)) < 100))
+  if (pick > 0.6 && h > 5 && (far || Math.hypot(cx, cz) < 510 || Math.abs(cz + Math.max(205, cx * 0.28 - 265)) < 100))
     // Black plastic water tanks, a fixture of Indore rooftops.
     ring(cx, cz, h, 0.62, [[0, 1], [1.05, 1], [1.18, 0.75], [1.25, 0]], 0x1c1c1c, 10);
 }
@@ -943,7 +951,7 @@ for (let i = 0; i < 52; i++) {
     }
 }
 function batch(start, end) {
-  if (surface === 1) indexWalls(vertices);
+  if (surface === 1) indexWalls(vertices, streaming);
   // Sort triangles into one draw group per material layer.
   const tris = (end - start) / 9,
     owner = new Uint8Array(tris);
@@ -1368,6 +1376,113 @@ function rideable(X, Z) {
   }
   return best < (road.width >= 7 ? 5.25 : 2.4);
 }
+// Rest of Indore, streamed as the rider moves. Tiles are static files cut
+// from OpenStreetMap and Microsoft footprints by stream_tiles.py, served
+// from this site; nothing here calls a map API.
+const tileIndex = await fetch("tiles/index.json").then((res) => (res.ok ? res.json() : [])).catch(() => []);
+const available = new Set(tileIndex), building = [];
+function buildTile(id, data) {
+  const [i, j] = id.split("_").map(Number), before = scene.children.length,
+    saved = [surface, stoneAuto];
+  streaming = id;
+  stoneAuto = false;
+  // Ground under tiles beyond the base plane.
+  const x0 = i * TILE, z0 = j * TILE;
+  if (x0 < -2450 || x0 + TILE > 4550 || z0 < -2400 || z0 + TILE > 2200) {
+    surface = 0;
+    paint(PLASTER);
+    quad([x0, -0.02, z0 + TILE], [x0 + TILE, -0.02, z0 + TILE], [x0 + TILE, -0.02, z0], [x0, -0.02, z0], 0xddd2c5);
+    flush();
+  }
+  surface = 2;
+  paint(ASPHALT);
+  const roads = [];
+  for (const [p, name, width] of data.r)
+    for (let k = 1; k < p.length; k++) {
+      const [x, z] = p[k - 1], [u, v] = p[k], a = u - x, d = v - z, l = Math.hypot(a, d);
+      if (!l) continue;
+      roads.push({ x, z, a, d, l, width, name });
+      const strip = (w, y, c, start, end) => {
+        const X = (d * w) / l, Z = (-a * w) / l,
+          pt = (t, s) => [x + (a * t) / l + s * X, y, z + (d * t) / l + s * Z];
+        quad(pt(start, 1), pt(end, 1), pt(end, -1), pt(start, -1), c);
+      };
+      strip(width / 2, 0.03, 0xa1a0a1, -0.8, l + 0.8);
+      if (width >= 7) for (let q = 1; q < l - 1; q += 5) strip(0.07, 0.05, 0xffffff, q, q + 2);
+    }
+  flush();
+  surface = 1;
+  paint(PLASTER);
+  for (const [points, levels] of data.b) house(points, levels, true);
+  glass.flush();
+  flush();
+  for (const road of roads) {
+    const id = cell(road.x) * 65536 + cell(road.z);
+    if (!roadsByCell.has(id)) roadsByCell.set(id, []);
+    roadsByCell.get(id).push(road);
+  }
+  const meshes = scene.children.slice(before);
+  for (const mesh of meshes) {
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.geometry?.computeBoundingSphere();
+  }
+  // Real names from OSM on the facade nearest each shop.
+  for (const [x, z, name] of data.s || []) {
+    let best = Infinity, spot;
+    for (const [points] of data.b)
+      for (let k = 1; k < points.length; k++) {
+        const [a, b] = points[k - 1], [c, d] = points[k], dx = c - a, dz = d - b, len = dx * dx + dz * dz;
+        if (len < 9) continue;
+        const t = T.MathUtils.clamp(((x - a) * dx + (z - b) * dz) / len, 0.2, 0.8),
+          px = a + t * dx, pz = b + t * dz, dist = Math.hypot(x - px, z - pz);
+        if (dist < best) best = dist, spot = { px, pz, dx, dz, len: Math.sqrt(len), points };
+      }
+    if (!spot || best > 25) continue;
+    // Face the board away from the footprint, towards the street.
+    const cw = T.ShapeUtils.isClockWise(spot.points.map((v) => new T.Vector2(...v))) ? -1 : 1,
+      nx = (cw * spot.dz) / spot.len, nz = (-cw * spot.dx) / spot.len;
+    sign(name, spot.px + nx * 0.62, 3.6, spot.pz + nz * 0.62, Math.atan2(-nx, nz) + Math.PI, Math.min(6, spot.len * 0.8), 0.8, 0x7d382b);
+  }
+  streamed.set(id, { ready: true, meshes: scene.children.slice(before), roads });
+  [surface, stoneAuto] = saved;
+  streaming = undefined;
+}
+function dropTile(id) {
+  const tile = streamed.get(id);
+  if (!tile?.ready) return;
+  for (const mesh of tile.meshes) {
+    scene.remove(mesh);
+    mesh.geometry?.dispose();
+    mesh.material?.map?.dispose?.();
+  }
+  for (const road of tile.roads) {
+    const list = roadsByCell.get(cell(road.x) * 65536 + cell(road.z)), k = list?.indexOf(road);
+    if (k >= 0) list.splice(k, 1);
+  }
+  forgetWalls(id);
+  streamed.delete(id);
+}
+function stream(X, Z) {
+  const [ci, cj] = [Math.floor(X / TILE), Math.floor(Z / TILE)];
+  for (let i = ci - 2; i <= ci + 2; i++)
+    for (let j = cj - 2; j <= cj + 2; j++) {
+      const id = i + "_" + j;
+      if (!available.has(id) || streamed.has(id) || (i - X / TILE + 0.5) ** 2 + (j - Z / TILE + 0.5) ** 2 > 3.6) continue;
+      streamed.set(id, { ready: false });
+      fetch("tiles/" + id + ".json").then((res) => res.json()).then((data) => building.push([id, data]))
+        .catch(() => streamed.delete(id));
+    }
+  for (const id of streamed.keys()) {
+    const [i, j] = id.split("_").map(Number);
+    if ((i - X / TILE + 0.5) ** 2 + (j - Z / TILE + 0.5) ** 2 > 9) dropTile(id);
+  }
+  // Build one fetched tile per frame to keep the ride smooth.
+  const next = building.shift();
+  if (next && streamed.has(next[0])) {
+    buildTile(...next);
+    gl.shadowMap.needsUpdate = true;
+  }
+}
 const board = $("map");
 let noteTimer
 function drop(X,Z){
@@ -1753,6 +1868,7 @@ function frame(now) {
   }
 
   fronts(x, z);
+  stream(x, z);
   if (now - previousMap > 80) {
     map();
     previousMap = now;

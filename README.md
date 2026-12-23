@@ -32,6 +32,12 @@ The palace, garden, several shopfronts, Regal and Treasure Island were modelled 
 
 The tour uses a scripted path. Manual riding checks nearby walls, moving vehicles, people and parked scooters, and allows riding on paved areas. Traffic uses scripted lanes, with simplified stopping and no full intersection simulation. The game is for exploration, not navigation.
 
+## Streaming the rest of Indore
+
+Beyond the hand-built 2 km around Rajwada, the game streams the rest of Indore (about 17 x 17 km) as you ride. `python stream_tiles.py` cuts OpenStreetMap buildings, roads and named shops, plus Microsoft footprints for buildings OSM lacks, into 400 m tiles in `tiles/`. The site serves these static files itself, so there is no map API, key or running cost. Tiles within about 750 m load one per frame. Tiles beyond about 1.2 km are removed together with their collision.
+
+Streamed areas use real positions, outlines, roads and shop names. Facades come from the same generator as the base map, and heights use OSM storey counts where mapped, otherwise estimates. No open dataset records how Indore's walls actually look, and the Microsoft data has no heights for India. Adding heights from the GHSL built-up height grid (CC BY 4.0) is a planned next step.
+
 ## Build and tests
 
 Run `npm run build` for the static production files in `dist`. Vercel builds them on deployment.
