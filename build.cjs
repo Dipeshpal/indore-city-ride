@@ -28,3 +28,5 @@ for (const file of [
     "dist/vendor/" + file.split("/").pop(),
   );
 }
+
+fs.cpSync("credits", "dist/credits", {recursive:true});

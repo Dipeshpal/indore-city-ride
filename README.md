@@ -36,6 +36,8 @@ Run `npm run build` for the static production files in `dist`. Vercel builds the
 
 With the server running and Python Playwright and Edge installed, use `python check.py` for screenshots, `python verify.py` for the tour and control checks and `python audit.py` for road clearance on mapped roads at least four metres wide.
 
+See the [credits and contribution page](https://indore-city-ride.vercel.app/credits/) for the project, data sources and links to contribute.
+
 ## License
 
 Original code is MIT licensed. See [credits and data terms](CREDITS.md) for map data and asset licenses.

@@ -218,7 +218,7 @@ export function decorate({
               0.38,
               0,
               0.28,
-              j % 2 ? 0xe2ad38 : 0x353532,
+              j % 2 ? 0xffffff : 0x151515,
             );
       });
     }
@@ -373,7 +373,7 @@ export function decorate({
         1,
         0,
         0.8,
-        j % 2 ? 0x272628 : 0xf4bd42,
+        j % 2 ? 0x151515 : 0xffffff,
       );
     }
   }

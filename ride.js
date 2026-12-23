@@ -232,7 +232,7 @@ for (const [p, name, width] of r)
     }
     if (name === "Mahatma Gandhi Marg" && width >= 9 && l > 8)
       for(let j=1;j<l-1;j+=6)
-        stripe(0.2,0.045,(Math.floor(j/6)%2)?0xe0c755:0x61794c,j,Math.min(j+3.2,l-0.8));
+        stripe(0.2,0.045,(Math.floor(j/6)%2)?0xffffff:0x141414,j,Math.min(j+3.2,l-0.8));
     if (name === "Shastri Flyover") {
       for (const side of [-1, 1]) {
         const edge = (t, h) => [
@@ -274,7 +274,7 @@ for (const [p, name, width] of r)
     }
     stripe(width / 2, 0.03, 0xa1a0a1, -0.8, l + 0.8);
     if (width >= 7)
-      for (let j = 1; j < l - 1; j += 5) stripe(0.07, 0.05, 0xffedbb, j, j + 2);
+      for (let j = 1; j < l - 1; j += 5) stripe(0.07, 0.05, 0xffffff, j, j + 2);
   }
 
 flush();
@@ -592,7 +592,7 @@ const crossings = [
       slab(t,end,edge-.15,edge+.15,.024,.79,0xaaa598);
       slab(t,end,edge-.19,edge+.19,.814,.09,0xe2dac4);
       slab(t,end,edge-.17,edge+.17,.04,.24,
-        Math.round((t+length)/1.5)%2 ? 0x292825 : 0xf3b52d);
+        Math.round((t+length)/1.5)%2 ? 0x151515 : 0xffffff);
     }
   }
   return {x,z,dx,dz,length,width};
@@ -834,6 +834,15 @@ let x,
   drag = null,
   released = 0;
 const canvas = gl.domElement;
+let cursorTimer;
+function showCursor(){
+  canvas.classList.remove("cursorIdle");
+  clearTimeout(cursorTimer);
+  cursorTimer=setTimeout(()=>canvas.classList.add("cursorIdle"),1300);
+}
+for(const event of ["pointerenter","pointermove","pointerdown","pointerup"])
+  canvas.addEventListener(event,showCursor);
+showCursor();
 canvas.onpointerdown = (e) => {
   canvas.setPointerCapture(e.pointerId);
   drag = e.pointerId;
@@ -980,8 +989,9 @@ function setMenu(open) {
 }
 function layoutControls() {
   setMenu(false);
-  if (mobile.matches) $("settings").append($("bell"), $("location"));
+  if (mobile.matches) $("settings").append($("bell"), $("location"), $("credits"));
   else {
+    $("settings").after($("credits"));
     document.querySelector("header").append($("location"));
     $("touch").insertBefore($("bell"), $("openMap"));
   }

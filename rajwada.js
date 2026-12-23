@@ -69,7 +69,7 @@ export function rajwada({block, ring, face, sign, place}) {
     block(x,-13.89,.32,.08,3.91,.32,dark);
   }
   for(const z of [-11.3,-4.92]){
-    for(let i=0;i<54;i++)block(-67+i,z,1,.22,0,.13,i%2?0xd4a041:iron);
+    for(let i=0;i<54;i++)block(-67+i,z,1,.22,0,.13,i%2?0xffffff:0x151515);
     for(let x=-64;x<-15;x+=12){
       const base=z<-8?-12.1:-4.57;
       ring(x,base,.04,.086,[[0,1.8],[.31,1.8],[.46,1],[3.45,.62],[3.85,3.2],[3.94,3.2],[3.98,0]],wood,10);
