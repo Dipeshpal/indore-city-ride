@@ -2,7 +2,7 @@ const fs = require("node:fs");
 fs.mkdirSync("dist/vendor", { recursive: true });
 for (const name of [
   "index.html",
-  "ride.js","cinema.js","post.js","atmosphere.js","palace.js","rajwada.js","vegetation.js","map.js","monuments.js",
+  "ride.js","cinema.js","post.js","atmosphere.js","palace.js","vehicles.js","rajwada.js","vegetation.js","map.js","monuments.js",
   "physics.js",
   "audio.js",
   "frontages.js",
