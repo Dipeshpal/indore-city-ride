@@ -269,11 +269,38 @@ export function decorate({
     }
     flushWire();
   }
+  // Novelty Market, 4 Jail Road: west frontage of the mapped footprint, from
+  // the December 2026 Street View panorama rL8bgzOXLlzwb8gsb1UdZQ. Heights and
+  // bay widths are estimated from the photo; see RAJWADA-DATA.md.
+  {
+    const front = 687.2, south = -286, north = -273, mid = (south + north) / 2, span = north - south;
+    const grey = 0x8d8a83, dark = 0x2c2f33, shutter = 0x9a9c9a;
+    block(front + 0.4, mid, 0.8, span, 0, 10.6, grey);
+    block(front - 0.9, mid, 1.8, span, 3.3, 0.25, 0x7a776f);
+    block(front - 1.75, mid, 0.12, span, 3.55, 0.85, dark);
+    for (let i = 0; i < 6; i++) {
+      const z = south + (i + 0.5) * span / 6;
+      block(front - 0.05, z, 0.1, span / 6 - 0.35, 0.15, 2.9, shutter);
+      for (let k = 0; k < 14; k++) block(front - 0.11, z, 0.02, span / 6 - 0.4, 0.3 + k * 0.2, 0.03, 0x7d807f);
+      block(front - 1.7, z - span / 12 + 0.1, 0.22, 0.22, 0, 3.3, grey);
+      for (const y of [4.6, 7.8]) {
+        block(front - 0.02, z, 0.06, 1.5, y, 1.6, 0x24292b);
+        for (let k = 0; k < 6; k++) block(front - 0.08, z - 0.6 + k * 0.24, 0.03, 0.03, y, 1.6, 0x5a5f60);
+      }
+    }
+    sign("नॉवेल्टी मार्केट", front - 1.83, 3.98, mid + 1.6, Math.PI / 2, 5.2, 0.62, 0x262a2e);
+    sign("Novelty Market", front - 1.83, 3.7, mid + 1.6, Math.PI / 2, 2.6, 0.22, 0x262a2e);
+    sign("MOBILE TIME & ELECTRONICS", front - 1.83, 3.98, mid - 3.9, Math.PI / 2, 4.6, 0.55, 0x1e3f6a);
+    block(front - 2.6, north - 1.2, 0.08, 0.08, 0, 2.6, 0x5a6066);
+    sign("P", front - 2.65, 2.75, north - 1.2, Math.PI / 2, 0.55, 0.7, 0x1f5fb0);
+    // Painted roadside shrine at the south end of the frontage.
+    block(front - 0.9, south + 0.8, 1.2, 1.4, 0, 2.4, 0xd96a2b);
+    block(front - 0.9, south + 0.8, 1.4, 1.6, 2.4, 0.2, 0xb0412a);
+  }
   for (const [text,x,z,angle,width,color] of [
     ["GANESH CAP MART",130,-102,0,9,0x8a3827],
     ["HEERA LASSI",806,-109,0,7,0x376649],
     ["KOTHARI MARKET",776,-136,0,11,0x7d382b],
-    ["NOVELTY MARKET",704,-277,0,11,0x374c72],
     ["MONICA GALAXY",1899,-312,0,10,0x713d70],
     ["REGAL POLICE OFFICE",1495,-256,0,10,0x22534b],
     ["GUJARATI GIRLS SCHOOL",1091,-77,0,11,0x3d6170],

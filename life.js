@@ -14,7 +14,7 @@ export function life(scene, roosts) {
   const dustGeometry = new T.BufferGeometry();
   dustGeometry.setAttribute("position", new T.BufferAttribute(dust, 3));
   const sparkle = new T.Points(dustGeometry, new T.PointsMaterial({
-    color: 0xffe2b0, size: 0.035, transparent: true, opacity: 0.55,
+    color: 0xffe2b0, size: 0.018, transparent: true, opacity: 0.35,
     depthWrite: false, blending: T.AdditiveBlending,
   }));
   sparkle.frustumCulled = false;
