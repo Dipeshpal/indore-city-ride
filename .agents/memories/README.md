@@ -13,6 +13,11 @@ the affected module and how the issue was confirmed. Update obsolete facts in pl
 - In vegetation.js, test canopy radius against polygon interiors and edges.
   Preserve random draws even when rejecting a tree to keep later scenery stable.
 
+- N8AO at full resolution took a 1280x720 frame from 7 ms to 64 ms on an Intel Arc
+  130V; half-res with depth-aware upsampling returned it to 7 ms (23 Dec 2026).
+- postprocessing 6.39 declares three < 0.188 as its peer; .npmrc sets
+  legacy-peer-deps so npm ci works in CI and on Vercel. It runs fine on r188.
+
 ## Navigation
 
 - On compact screens open the ride menu before using the destination selector.
