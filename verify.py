@@ -7,6 +7,8 @@ with sync_playwright() as p:
  t=b.new_page(viewport={'width':1200,'height':720})
  errors=[]
  t.on('pageerror',lambda e:errors.append(str(e)))
+ # A missing texture or model renders silently wrong, so fail on any 4xx/5xx.
+ t.on('response',lambda r:r.status>=400 and errors.append(f'{r.status} {r.url}'))
  js=Path('ride.js').read_text(encoding='utf8')+"""
  window.stats=()=>[x,z,look,tilt,v,mode]
  window.testRide=()=>{

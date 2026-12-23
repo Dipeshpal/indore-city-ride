@@ -6,7 +6,7 @@ pal.json
 dist/
 .vercel/
 *.jpg
-!assets/*.jpg
+!assets/**/*.jpg
 .env*
 __pycache__/
 .claude/settings.local.json
