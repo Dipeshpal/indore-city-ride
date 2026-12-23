@@ -51,15 +51,56 @@ new HDRLoader().load("assets/sky.hdr", (tex) => {
   scene.environmentIntensity = 0.6;
   gl.shadowMap.needsUpdate = true;
 });
-const textures = ["pavement_03", "rough_plaster_03", "asphalt_02"].map(
-  (name) => {
-    const tex = new T.TextureLoader().load("assets/" + name + ".jpg");
+// Poly Haven CC0 PBR sets: [file, metres per repeat, tint gain, grime].
+// Indices 0-2 match the ground, building and road surfaces.
+const GROUND = 0, PLASTER = 1, ASPHALT = 2, BRICK = 3, STONE = 4, WORN = 5;
+const layers = [
+  ["red_sandstone_pavement", 3, 1.75, false],
+  ["grey_plaster_02", 3.2, 1.5, true],
+  ["asphalt_02", 6, 1.4, false],
+  ["brick_wall_02", 2.6, 1.3, true],
+  ["sandstone_blocks_08", 3.4, 1.3, true],
+  ["damaged_plaster", 3.2, 1.35, true],
+].map(([name, scale, gain, grime]) => {
+  const sheet = (kind, srgb) => {
+    const tex = new T.TextureLoader().load(`assets/pbr/${name}_${kind}.jpg`);
     tex.wrapS = tex.wrapT = T.RepeatWrapping;
-    tex.anisotropy = 4;
+    tex.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    if (srgb) tex.colorSpace = T.SRGBColorSpace;
     return tex;
-  },
-);
-let surface = 0;
+  };
+  const material = new T.MeshStandardMaterial({
+    map: sheet("diff", true),
+    normalMap: sheet("nor"),
+    roughnessMap: sheet("rough"),
+    normalScale: new T.Vector2(0.9, 0.9),
+    metalness: 0,
+    side: T.DoubleSide,
+    vertexColors: true,
+    color: new T.Color().setScalar(gain),
+  });
+  // Break up tiling with a slow second lookup and darken walls near the street.
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying float vGrimeY;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGrimeY = (modelMatrix * vec4(transformed, 1.0)).y;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vGrimeY;")
+      .replace("#include <map_fragment>", `#include <map_fragment>
+        diffuseColor.rgb *= mix(0.8, 1.14, texture2D(map, vMapUv * 0.071 + 0.31).g);
+        ${grime ? "diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(0.05, 1.7, vGrimeY));" : ""}`);
+  };
+  return { material, scale };
+});
+let surface = 0,
+  layer = GROUND,
+  stoneAuto = false;
+const marks = [];
+function paint(next) {
+  if (next === layer) return;
+  marks.push(vertices.length, next);
+  layer = next;
+}
 const sunOffset = new T.Vector3(98, 74, 84);
 haze(sunOffset, 0xffc58a);
 scene.fog = new T.FogExp2(0xd2c6b4, 0.005);
@@ -88,6 +129,10 @@ const vertices = [],
   colors = [],
   segments = [];
 function face(a, b, c, color) {
+  if (stoneAuto) {
+    const { s: sat, l } = new T.Color(color).getHSL({});
+    paint(l < 0.2 || (sat < 0.3 && l > 0.68) ? PLASTER : STONE);
+  }
   vertices.push(...a, ...b, ...c);
   const col = new T.Color(color);
   for (let i = 0; i < 3; i++) colors.push(col.r, col.g, col.b);
@@ -127,11 +172,14 @@ const palette = [
 ];
 function flush() {
   if (!vertices.length) return;
-  batch(0, vertices.length, false);
-  vertices.length = colors.length = 0;
+  batch(0, vertices.length);
+  vertices.length = colors.length = marks.length = 0;
+  opening = layer;
 }
+let opening = layer;
 flush();
 surface = 1;
+paint(PLASTER);
 const sectorStart = scene.children.length;
 const glass = glazing(scene);
 const sectorOf = p => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
@@ -154,7 +202,10 @@ for (const [points, levels] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
   if (p.length < 3) continue;
   const h = 3.2 * (levels || Math.floor(1.5 + rand() * 3)),
     c = palette[Math.floor(rand() * palette.length)];
-  solid(p, h, c);
+  // Hash the centre instead of drawing from rand() so later scenery stays put.
+  const pick = Math.abs(Math.sin(cx * 12.9898 + cz * 78.233) * 43758.5453) % 1;
+  paint(pick < 0.16 ? BRICK : pick < 0.38 ? WORN : PLASTER);
+  solid(p, h, pick < 0.16 ? 0xf2e2d4 : c);
   const sign = T.ShapeUtils.isClockWise(p.map((v) => new T.Vector2(...v))) ? -1 : 1;
   for (let i = 0; i < p.length; i++) {
     const [x, z] = p[i],
@@ -213,6 +264,7 @@ flush();
 const districts = scene.children.slice(sectorStart);
 for(const mesh of districts) mesh.geometry.computeBoundingSphere();
 surface = 2;
+paint(ASPHALT);
 function deck(X) {
   return Math.max(0, Math.min(8, (X - 1169.2) * 0.05, (1622 - X) * 0.05));
 }
@@ -295,6 +347,8 @@ for (const [p, name, width] of r)
 
 flush();
 surface = 1;
+paint(PLASTER);
+stoneAuto = true;
 // Lathed stone, timber and metal details
 function ring(x, z, y, radius, profile, color, n = 16) {
   const point = (i, [h, r]) => [
@@ -764,47 +818,43 @@ for (let i = 0; i < 52; i++) {
       );
     }
 }
-function batch(start, end, offset) {
-  const g = new T.BufferGeometry();
-  for (const [key, array] of [
-    ["position", vertices],
-    ["color", colors],
-  ])
-    g.setAttribute(
-      key,
-      new T.Float32BufferAttribute(array.slice(start, end), 3),
-    );
-  g.computeVertexNormals();
+function batch(start, end) {
   if (surface === 1) indexWalls(vertices);
-  const pos = g.attributes.position.array,
-    norm = g.attributes.normal.array;
-  const uv = new Float32Array((pos.length / 3) * 2);
+  // Sort triangles into one draw group per material layer.
+  const tris = (end - start) / 9,
+    owner = new Uint8Array(tris);
+  for (let t = 0, m = 0, current = opening; t < tris; t++) {
+    while (m < marks.length && marks[m] <= start + t * 9) current = marks[m + 1], m += 2;
+    owner[t] = current;
+  }
+  const order = [...owner.keys()].sort((a, b) => owner[a] - owner[b] || a - b),
+    pos = new Float32Array(end - start),
+    col = new Float32Array(end - start);
+  order.forEach((t, i) => {
+    pos.set(vertices.slice(start + t * 9, start + t * 9 + 9), i * 9);
+    col.set(colors.slice(start + t * 9, start + t * 9 + 9), i * 9);
+  });
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.BufferAttribute(pos, 3));
+  g.setAttribute("color", new T.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const norm = g.attributes.normal.array,
+    uv = new Float32Array((pos.length / 3) * 2);
   for (let i = 0, j = 0; i < pos.length; i += 3) {
-    const flat = Math.abs(norm[i + 1]) > 0.65;
-    uv[j++] =
-      (flat || Math.abs(norm[i + 2]) > 0.65 ? pos[i] : pos[i + 2]) /
-      (surface === 2 ? 6 : 3.6);
-    uv[j++] = (flat ? pos[i + 2] : pos[i + 1]) / (surface === 2 ? 6 : 3.6);
+    const flat = Math.abs(norm[i + 1]) > 0.65,
+      scale = layers[owner[order[Math.floor(i / 9)]]].scale;
+    uv[j++] = (flat || Math.abs(norm[i + 2]) > 0.65 ? pos[i] : pos[i + 2]) / scale;
+    uv[j++] = (flat ? pos[i + 2] : pos[i + 1]) / scale;
   }
   g.setAttribute("uv", new T.BufferAttribute(uv, 2));
-  scene.add(
-    new T.Mesh(
-      g,
-      new T.MeshStandardMaterial({
-        bumpMap: textures[surface],
-        bumpScale: [0.085, 0.045, 0.055][surface],
-        roughness: surface === 2 ? 0.82 : 0.92,
-        metalness: 0,
-        side: T.DoubleSide,
-        vertexColors: true,
-        map: textures[surface],
-        color: new T.Color().setScalar([1.45, 1.12, 1.5][surface]),
-        polygonOffset: offset,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 2,
-      }),
-    ),
-  );
+  let first = 0;
+  for (let i = 1; i <= tris; i++)
+    if (i === tris || owner[order[i]] !== owner[order[first]]) {
+      g.addGroup(first * 3, (i - first) * 3, owner[order[first]]);
+      first = i;
+    }
+  const mesh = new T.Mesh(g, layers.map((l) => l.material));
+  scene.add(mesh);
 }
 flush();
 scene.traverse((o) => {
