@@ -1586,6 +1586,7 @@ function frame(now) {
   $("street").textContent =
     insidePalace(x, z, -46.4) ? (x < -3 ? "Rajwada courtyard" : "Rajwada gateway") :
     x > -69 && x < -13 && Math.abs(z+8)<4 ? "Gopal Mandir Road" :
+    x > 664 && x < 690 && z > -330 && z < -246 ? "Jail Road" :
     Math.hypot(x - 270.7, z + 102.2) < 28
       ? "Krishnapura Chhatris"
       : Math.hypot(x - 1681, z + 237) < 48

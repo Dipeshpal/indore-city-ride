@@ -4,6 +4,10 @@
 
 The [extension](./expansion.json) uses [OpenStreetMap](https://www.openstreetmap.org/copyright) data retrieved on 23 December 2026 (India time). It samples nine adjoining rectangles between 75.834° and 75.876° E and 22.699° and 22.738° N. Distances use the game's local metre projection with a 2,000 m radius around the palace gate at (15, −46.4). Complete roads and building outlines crossing the perimeter can extend outside the circle.
 
+## Novelty Market, Jail Road
+
+Modelled from the December 2026 Street View panorama rL8bgzOXLlzwb8gsb1UdZQ at 22.72058, 75.86160 (4 Jail Rd), looking east. The market occupies the west frontage of the mapped footprint from z -286 to -273, facing the unnamed 7 m OSM way that is Jail Road. Verified from the photo: bilingual fascia "नॉवेल्टी मार्केट / Novelty Market", "Mobile Time & Electronics", blue parking sign, shuttered ground-floor shops and a painted shrine at the south end. Estimated: storey heights (about 3.3 m), six bay widths, upper-floor grilles. Other shop names visible only partially are left unnamed.
+
 ## Rebuilding
 
 1. Follow the [base map extraction instructions](./README.md#geography-and-reuse). Keep the three downloaded input files alongside the generated `city.json`.
