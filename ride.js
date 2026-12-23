@@ -1511,7 +1511,12 @@ function frame(now) {
   if (tour && keys[" "]) stop();
   if (tour) guide(dt);
   else if (walking) stroll(dt, actors);
-  else {
+  else if (Math.abs(z + 46.4) < 3.4 && x > 15.5 && x < 27 && Math.abs(v) < 6 && Math.sin(yaw) < -0.5) {
+    // Riding up to the gate parks the bike on the plaza; continue on foot.
+    v = 0;
+    toggleWalk();
+    note("Bike parked at the gate. Walk in with W, press F to ride again");
+  } else {
     const pedal = (touchBoost ? 1 : held("w", "arrowup")) - held("s", "arrowdown");
     steering +=
       (held("d", "arrowright") - held("a", "arrowleft") - steering) *
