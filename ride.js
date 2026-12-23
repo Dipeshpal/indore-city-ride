@@ -58,7 +58,32 @@ new HDRLoader().load("assets/sky.hdr", (tex) => {
 });
 // Poly Haven CC0 PBR sets: [file, metres per repeat, tint gain, grime].
 // Indices 0-2 match the ground, building and road surfaces.
-const GROUND = 0, PLASTER = 1, ASPHALT = 2, BRICK = 3, STONE = 4, WORN = 5;
+const GROUND = 0, PLASTER = 1, ASPHALT = 2, BRICK = 3, STONE = 4, WORN = 5, WATER = 6;
+// Ripples for the river: tileable value noise turned into a normal map.
+function ripples() {
+  const n = 256, c = document.createElement("canvas");
+  c.width = c.height = n;
+  const g = c.getContext("2d"), img = g.createImageData(n, n), h = new Float32Array(n * n);
+  for (let o = 0; o < 4; o++) {
+    const cells = 4 << o, grid = Array.from({ length: cells * cells }, () => Math.random());
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const fx = (x / n) * cells, fy = (y / n) * cells, ix = Math.floor(fx), iy = Math.floor(fy);
+        const s = (t) => t * t * (3 - 2 * t), u = s(fx - ix), v = s(fy - iy);
+        const at = (a, b) => grid[((b % cells) * cells) + (a % cells)];
+        h[y * n + x] += T.MathUtils.lerp(T.MathUtils.lerp(at(ix, iy), at(ix + 1, iy), u), T.MathUtils.lerp(at(ix, iy + 1), at(ix + 1, iy + 1), u), v) / (1 << o);
+      }
+  }
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const dx = h[y * n + ((x + 1) % n)] - h[y * n + ((x + n - 1) % n)], dy = h[((y + 1) % n) * n + x] - h[((y + n - 1) % n) * n + x], i = (y * n + x) * 4;
+      img.data[i] = 128 - dx * 300; img.data[i + 1] = 128 - dy * 300; img.data[i + 2] = 255; img.data[i + 3] = 255;
+    }
+  g.putImageData(img, 0, 0);
+  const tex = new T.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  return tex;
+}
 const layers = [
   ["red_sandstone_pavement", 3, 1.75, false],
   ["grey_plaster_02", 3.2, 1.5, true],
@@ -66,7 +91,16 @@ const layers = [
   ["brick_wall_02", 2.6, 1.3, true],
   ["sandstone_blocks_08", 3.4, 1.3, true],
   ["damaged_plaster", 3.2, 1.35, true],
+  ["water", 7, 1, false],
 ].map(([name, scale, gain, grime]) => {
+  if (name === "water")
+    return {
+      scale,
+      material: new T.MeshStandardMaterial({
+        color: 0x3e5847, roughness: 0.22, metalness: 0, vertexColors: false, side: T.DoubleSide,
+        normalMap: ripples(), normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.7,
+      }),
+    };
   const sheet = (kind, srgb) => {
     const tex = new T.TextureLoader().load(`assets/pbr/${name}_${kind}.jpg`);
     tex.wrapS = tex.wrapT = T.RepeatWrapping;
@@ -169,7 +203,38 @@ function solid(p, h, c, y = 0) {
     quad([x, y, z], [u, y, v], top[j], top[i], c);
   }
 }
-block(1050, -100, 7000, 4600, -1, 1, 0xddd2c5);
+// Ground with the Kanh channel cut out, so the river sits below the streets.
+const RIVER_HALF = 15,
+  RIVER_DEPTH = 2.2;
+const riverRuns = [];
+for (const path of water) {
+  let run = [];
+  for (const p of path) {
+    if (p[0] > -2400 && p[0] < 4500 && p[1] > -2350 && p[1] < 2150) run.push(p);
+    else if (run.length) riverRuns.push(run), (run = []);
+  }
+  if (run.length > 1) riverRuns.push(run);
+}
+const banks = riverRuns.map((run) => {
+  const left = [], right = [];
+  run.forEach(([x, z], i) => {
+    const [a, b] = run[Math.max(0, i - 1)], [c, d] = run[Math.min(run.length - 1, i + 1)];
+    const l = Math.hypot(c - a, d - b) || 1, nx = (d - b) / l, nz = -(c - a) / l;
+    left.push([x + nx * RIVER_HALF, z + nz * RIVER_HALF]);
+    right.push([x - nx * RIVER_HALF, z - nz * RIVER_HALF]);
+  });
+  return [left, right];
+});
+{
+  const outer = [[-2450, -2400], [4550, -2400], [4550, 2200], [-2450, 2200]];
+  const holes = banks.map(([left, right]) => left.concat(right.slice().reverse()));
+  const all = outer.concat(...holes);
+  for (const [i, j, k] of T.ShapeUtils.triangulateShape(
+    outer.map((v) => new T.Vector2(...v)),
+    holes.map((h) => h.map((v) => new T.Vector2(...v))),
+  ))
+    face([all[k][0], 0, all[k][1]], [all[j][0], 0, all[j][1]], [all[i][0], 0, all[i][1]], 0xddd2c5);
+}
 let seed = 987;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const palette = [
@@ -629,6 +694,8 @@ for (let i = -25; i <= 25; i++)
 for (let i = facadeStart + 2; i < vertices.length; i += 3) vertices[i] -= 46.4;
 // Outer edges of the paired carriageways share one deck across the Kanh.
 // Centre, heading vector, half length and half width in local metres.
+stoneAuto = false;
+paint(PLASTER);
 const crossings = [
   [333,-190,54,-20,18,11], // MG Marg
   [443.5,-61,12,32,19,11.7], // River Side Road
@@ -649,6 +716,11 @@ const crossings = [
     point(start,left),point(end,left),point(end,right),point(start,right)
   ],h,color,y);
   slab(-length,length,-width,width,0,.024,0x888889);
+  // Girder deck and piers standing in the river below.
+  paint(STONE);
+  slab(-length,length,-width,width,-.95,.95,0x9b9384);
+  for(let t=-length+5;t<length-4;t+=10)slab(t-.7,t+.7,-width+1.2,width-1.2,-RIVER_DEPTH-.4,RIVER_DEPTH-.55,0x8e8778);
+  paint(PLASTER);
   for(const side of [-1,1]){
     const edge=side*width;
     // Leave openings at junctions where the approach turns into the parapet.
@@ -673,6 +745,15 @@ const crossings = [
   return {x,z,dx,dz,length,width};
 });
 const channel=[];
+// Stone bank walls from street level down to the water.
+paint(STONE);
+for (const [left, right] of banks)
+  for (const side of [left, right])
+    for (let i = 1; i < side.length; i++) {
+      const [x, z] = side[i - 1], [u, v] = side[i];
+      quad([x, 0, z], [u, 0, v], [u, -RIVER_DEPTH - 0.4, v], [x, -RIVER_DEPTH - 0.4, z], 0xb9a58a);
+    }
+paint(WATER);
 // River centreline and stepped banks
 for (const path of water)
   for (let i = 1; i < path.length; i++) {
@@ -684,7 +765,7 @@ for (const path of water)
     channel.push({x,z,dx:u-x,dz:v-z,len2:len*len});
     const edge = (a, b, d) => [
       a + (d * (v - z)) / len,
-      0.014,
+      -RIVER_DEPTH,
       b - (d * (u - x)) / len,
     ];
     quad(
@@ -694,18 +775,28 @@ for (const path of water)
       edge(x, z, -15),
       0x488b95,
     );
-    ring(
-      x,
-      z,
-      0.012,
-      15,
-      [
-        [0, 1],
-        [0.001, 0],
-      ],
-      0x488b95,
-    );
   }
+// Any other road over the channel gets a girder so no ribbon floats on air.
+paint(STONE);
+for (const { x, z, a, d, l, width } of segments) {
+  if (width < 2) continue;
+  const over = (t) => {
+    const X = x + (a * t) / l, Z = z + (d * t) / l;
+    if (crossings.some((c) => Math.abs((X - c.x) * c.dx + (Z - c.z) * c.dz) <= c.length && Math.abs((Z - c.z) * c.dx - (X - c.x) * c.dz) < c.width)) return false;
+    return channel.some(({ x: cx, z: cz, dx, dz, len2 }) => {
+      const p = T.MathUtils.clamp(((X - cx) * dx + (Z - cz) * dz) / len2, 0, 1);
+      return (X - cx - p * dx) ** 2 + (Z - cz - p * dz) ** 2 < (RIVER_HALF + 1.5) ** 2;
+    });
+  };
+  for (let t = 0; t < l; t += 2) {
+    if (!over(t + 1)) continue;
+    const e = Math.min(l, t + 2), nx = -d / l, nz = a / l, w = width / 2 + 0.3;
+    const at = (s, k) => [x + (a * s) / l + nx * k, z + (d * s) / l + nz * k];
+    solid([at(t, -w), at(e, -w), at(e, w), at(t, w)], 0.95, 0x9b9384, -0.96);
+  }
+}
+paint(WATER);
+stoneAuto = true;
 for (const [x, z, h] of [
   [308, -138, 13],
   [311, -101, 20],
@@ -1528,6 +1619,7 @@ function frame(now) {
     map();
     previousMap = now;
   }
+  layers[WATER].material.normalMap.offset.set(clock * 0.012, clock * 0.007);
   post.render(dt);
   requestAnimationFrame(frame);
 }
