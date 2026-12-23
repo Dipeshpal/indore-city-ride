@@ -92,6 +92,8 @@ export function cycle(scene) {
     rod(g, orange, 0.028, a, b);
   box(g, black, 0, 0.97, 0.2, 0.23, 0.08, 0.26);
   box(g, black, 0, 1.06, -0.49, 0.66, 0.04, 0.04);
+  // Everything added from here is the cyclist, except the pedals.
+  const bodyStart = g.children.length;
   oval(g, 0x157c79, 0, 1.31, 0, 0.236, 0.37, 0.15).rotation.x = -0.57;
   oval(g, black, 0, 1.05, 0.17, 0.213, 0.145, 0.153);
   oval(g, skin, 0, 1.74, -0.26, 0.14, 0.177, 0.15);
@@ -109,9 +111,12 @@ export function cycle(scene) {
       pedal: rod(g, metal, 0.017, crank, seat),
     });
   }
+  const pedals = new Set(legs.map((l) => l.pedal)),
+    body = g.children.slice(bodyStart).filter((m) => !pedals.has(m));
   let spin = 0;
-  return (x, y, z, yaw, v, dt, show) => {
+  return (x, y, z, yaw, v, dt, show, seated = true) => {
     g.visible = show;
+    for (const m of body) m.visible = seated;
     g.position.set(x, y, z);
     g.rotation.y = -yaw;
     spin += (dt * v) / 0.34;
@@ -196,6 +201,8 @@ function person(i) {
   };
   return g;
 }
+// A visitor on foot, used when the rider parks the bike and walks.
+export const pedestrian = (i) => person(i);
 function scooter(i, parked = false) {
   const g = new T.Group(),
     c = [0x9e3026, 0xf0e9cc, 0x2b4960, 0x36313a][i % 4];
