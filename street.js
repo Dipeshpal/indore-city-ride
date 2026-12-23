@@ -5,7 +5,7 @@ const V = T.Vector3,
   ball = new T.SphereGeometry(1, 12, 8),
   pipe = new T.CylinderGeometry(1, 1, 1, 8);
 function part(group, shape, c, x, y, z, w, h, d) {
-  if (!paint.has(c)) paint.set(c, new T.MeshLambertMaterial({ color: c }));
+  if (!paint.has(c)) paint.set(c, new T.MeshStandardMaterial({ color: c, roughness: 0.78 }));
   const m = new T.Mesh(shape, paint.get(c));
   group.add(m);
   m.position.set(x, y, z);

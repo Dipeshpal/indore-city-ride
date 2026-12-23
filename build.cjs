@@ -2,7 +2,7 @@ const fs = require("node:fs");
 fs.mkdirSync("dist/vendor", { recursive: true });
 for (const name of [
   "index.html",
-  "ride.js","cinema.js","rajwada.js","vegetation.js","map.js","monuments.js",
+  "ride.js","cinema.js","post.js","atmosphere.js","rajwada.js","vegetation.js","map.js","monuments.js",
   "physics.js",
   "audio.js",
   "frontages.js",
@@ -12,7 +12,10 @@ for (const name of [
   const source = fs
     .readFileSync(name, "utf8")
     .replaceAll("./node_modules/three/build/", "./vendor/")
-    .replaceAll("./node_modules/three/examples/jsm/loaders/", "./vendor/");
+    .replaceAll("./node_modules/three/examples/jsm/loaders/", "./vendor/")
+    .replaceAll("./node_modules/three/examples/jsm/postprocessing/", "./vendor/")
+    .replaceAll("./node_modules/postprocessing/build/index.js", "./vendor/postprocessing.js")
+    .replaceAll("./node_modules/n8ao/dist/", "./vendor/");
   fs.writeFileSync("dist/" + name, source);
 }
 for (const name of ["city.json", "expansion.json", "assets", "LICENSE", "CREDITS.md"])
@@ -21,6 +24,7 @@ for (const file of [
   "build/three.module.js",
   "build/three.core.js",
   "examples/jsm/loaders/HDRLoader.js",
+  "examples/jsm/postprocessing/Pass.js",
   "LICENSE",
 ]) {
   fs.copyFileSync(
@@ -28,5 +32,11 @@ for (const file of [
     "dist/vendor/" + file.split("/").pop(),
   );
 }
+
+// Post-processing vendors and their licences.
+fs.copyFileSync("node_modules/postprocessing/build/index.js", "dist/vendor/postprocessing.js");
+fs.copyFileSync("node_modules/postprocessing/LICENSE.md", "dist/vendor/LICENSE-postprocessing.md");
+fs.copyFileSync("node_modules/n8ao/dist/N8AO.js", "dist/vendor/N8AO.js");
+fs.copyFileSync("node_modules/n8ao/LICENSE", "dist/vendor/LICENSE-n8ao");
 
 fs.cpSync("credits", "dist/credits", {recursive:true});

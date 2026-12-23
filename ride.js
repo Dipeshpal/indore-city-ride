@@ -6,6 +6,8 @@ import { HDRLoader } from "./node_modules/three/examples/jsm/loaders/HDRLoader.j
 import { cycle, traffic } from "./street.js";
 import { decorate } from "./frontages.js";
 import { monuments } from "./monuments.js";
+import { quality, pipeline } from "./post.js";
+import { haze } from "./atmosphere.js";
 import * as T from "./node_modules/three/build/three.module.js";
 const [city, expansion] = await Promise.all(["city.json","expansion.json"].map(async file => {
   const response = await fetch(file);
@@ -19,23 +21,35 @@ const r=city.r.concat(expansion.r);
 const inBounds=(x,z)=>(x>=-600 && x<=4170 && z>=-1250 && z<=435) ||
   (x-15)**2+(z+46.4)**2<=2000**2;
 const scene = new T.Scene(),
-  cam = new T.PerspectiveCamera(75, 1, 0.08, 1400),
-  gl = new T.WebGLRenderer({ antialias: true });
-gl.toneMapping = T.ACESFilmicToneMapping;
-gl.toneMappingExposure = 1.08;
+  cam = new T.PerspectiveCamera(62, 1, 0.08, 1400),
+  gl = new T.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+const tier = quality(gl);
+gl.toneMappingExposure = 1.0;
 document.body.append(gl.domElement);
+const post = pipeline(gl, scene, cam, tier);
 onresize = () => {
   cam.aspect = innerWidth / innerHeight;
   cam.updateProjectionMatrix();
   gl.setSize(innerWidth, innerHeight);
+  post.resize(innerWidth, innerHeight);
 };
 onresize();
-scene.background = new T.Color(0xffeed6);
+scene.background = new T.Color(0x9fb4c8);
 
+// Late-afternoon sky (Poly Haven kloppenheim_06_puresky, CC0). Its sun sits
+// south-east of the city like the directional light. Clamp the disc so bloom
+// stays a glow, then prefilter it once as the image-based light.
 new HDRLoader().load("assets/sky.hdr", (tex) => {
+  const data = tex.image.data, cap = T.DataUtils.toHalfFloat(48);
+  for (let i = 0; i < data.length; i++) if (data[i] > cap && data[i] < 0x8000) data[i] = cap;
   tex.mapping = T.EquirectangularReflectionMapping;
+  const pmrem = new T.PMREMGenerator(gl);
+  scene.environment = pmrem.fromEquirectangular(tex).texture;
+  pmrem.dispose();
   scene.background = tex;
-  scene.backgroundIntensity = 0.39;
+  scene.backgroundIntensity = 0.85;
+  scene.environmentIntensity = 0.6;
+  gl.shadowMap.needsUpdate = true;
 });
 const textures = ["pavement_03", "rough_plaster_03", "asphalt_02"].map(
   (name) => {
@@ -46,8 +60,10 @@ const textures = ["pavement_03", "rough_plaster_03", "asphalt_02"].map(
   },
 );
 let surface = 0;
-scene.fog = new T.FogExp2(0xf8dec3, 0.005);
-const sun = new T.DirectionalLight(0xffd39a, 3.15);
+const sunOffset = new T.Vector3(98, 74, 84);
+haze(sunOffset, 0xffc58a);
+scene.fog = new T.FogExp2(0xd2c6b4, 0.005);
+const sun = new T.DirectionalLight(0xffc68a, 5.4);
 gl.shadowMap.enabled = true;
 gl.shadowMap.type = T.PCFShadowMap;
 gl.shadowMap.autoUpdate = false;
@@ -67,7 +83,7 @@ sun.shadow.normalBias = 0.035;
 scene.add(sun.target);
 let lightX = Infinity,
   lightZ = Infinity;
-scene.add(sun, new T.HemisphereLight(0xd5e6ff, 0xffd3b6, 1.47));
+scene.add(sun, new T.HemisphereLight(0xcfe0ff, 0x8a6a4e, 0.22));
 const vertices = [],
   colors = [],
   segments = [];
@@ -774,15 +790,15 @@ function batch(start, end, offset) {
   scene.add(
     new T.Mesh(
       g,
-      new T.MeshPhongMaterial({
+      new T.MeshStandardMaterial({
         bumpMap: textures[surface],
         bumpScale: [0.085, 0.045, 0.055][surface],
-        shininess: surface === 2 ? 15 : 6,
-        specular: surface === 2 ? 0x252322 : 0x12100e,
+        roughness: surface === 2 ? 0.82 : 0.92,
+        metalness: 0,
         side: T.DoubleSide,
         vertexColors: true,
         map: textures[surface],
-        color: new T.Color().setScalar([1.8, 1.38, 1.9][surface]),
+        color: new T.Color().setScalar([1.45, 1.12, 1.5][surface]),
         polygonOffset: offset,
         polygonOffsetFactor: 1,
         polygonOffsetUnits: 2,
@@ -811,7 +827,7 @@ function sign(text,x,y,z,angle,w,h,color){
   const ctx=canvas.getContext("2d");ctx.fillStyle="#"+color.toString(16).padStart(6,"0");ctx.fillRect(0,0,512,96);
   ctx.fillStyle="#fff2c7";ctx.font="bold 38px Nirmala UI, Arial";ctx.textAlign="center";ctx.fillText(text,256,64,486);
   const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
-  const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture}));
+  const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:texture,roughness:.7}));
   panel.position.set(x,y,z);panel.rotation.y=-angle;scene.add(panel);
 }
 monuments({face,block,ring,sign});
@@ -1231,7 +1247,7 @@ function frame(now) {
   last = now;
  if(atlas.open){if(now-previousMap>120){map();previousMap=now}requestAnimationFrame(frame);return}
   if (document.body.classList.contains("menuOpen")) {
-    gl.render(scene,cam);
+    post.render(dt);
     requestAnimationFrame(frame);
     return;
   }
@@ -1399,6 +1415,11 @@ function frame(now) {
   );
   cam.rotation.set(angle, air ? 0 : -heading, 0, "YXZ");
   scene.fog.density = air ? 0.0016 : 0.0049;
+  const fov = air ? 62 : chase ? 58 : 70;
+  if (cam.fov !== fov) {
+    cam.fov = fov;
+    cam.updateProjectionMatrix();
+  }
   if (Math.hypot(x - lightX, z - lightZ) > 26) {
     lightX = x;
     lightZ = z;
@@ -1407,7 +1428,7 @@ function frame(now) {
       const {center,radius}=mesh.geometry.boundingSphere;
       mesh.visible = Math.hypot(x-center.x,z-center.z) < 520+radius;
     }
-    sun.position.set(x + 84, 69, z + 72);
+    sun.position.set(x + sunOffset.x, sunOffset.y, z + sunOffset.z);
     sun.target.position.set(x, 0, z);
     gl.shadowMap.needsUpdate = true;
   }
@@ -1419,7 +1440,7 @@ function frame(now) {
     map();
     previousMap = now;
   }
-  gl.render(scene, cam);
+  post.render(dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

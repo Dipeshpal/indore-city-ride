@@ -291,7 +291,11 @@ body>#credits{position:fixed;left:20px;top:128px;background:#102927de;border-rad
 body>canvas.cursorIdle:last-child{cursor:none}
 </style>
   <script type="importmap">
-    { "imports": { "three": "./node_modules/three/build/three.module.js" } }
+    { "imports": {
+      "three": "./node_modules/three/build/three.module.js",
+      "postprocessing": "./node_modules/postprocessing/build/index.js",
+      "three/examples/jsm/postprocessing/Pass.js": "./node_modules/three/examples/jsm/postprocessing/Pass.js"
+    } }
   </script>
   <div id="locator"><i></i></div>
   <header>
