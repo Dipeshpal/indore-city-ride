@@ -197,6 +197,15 @@
 .mapping #maphelp{display:block;top:12px;padding:10px 14px}
 #mapbar button{padding:11px 14px}
 #mapbar button:last-child{background:#ffc35d;color:#112c27}
+#keys{position:fixed;z-index:13;right:18px;bottom:54px;width:300px;background:#102625f2;color:#f4ead2;border-radius:16px;padding:14px 16px 12px;font-size:13px;box-shadow:0 8px 28px #0006}
+#keys h2{margin:0 0 8px;font-size:15px}
+#keys dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0}
+#keys dt{text-align:right;white-space:nowrap}
+#keys kbd{display:inline-block;min-width:20px;padding:1px 5px;border-radius:5px;background:#f4ead2;color:#102625;font:700 12px system-ui;text-align:center}
+#keys p{margin:10px 0 0;opacity:.75;font-size:12px}
+#keys[hidden]{display:none}
+#walk.offer{background:#e0a03a;color:#102625;font-weight:700}
+@media (max-width:970px),(any-pointer:coarse){#keys{display:none}}
 #dropnote:not(:empty){display:block;top:28%;padding:10px 12px;pointer-events:none}
 #menu,#shade,#dismiss,#menuTitle{display:none}
 @media(max-width:970px),(any-pointer:coarse){
@@ -369,6 +378,21 @@ body>canvas.cursorIdle:last-child{cursor:none}
 </div>
 <div id="maphelp">Tap to ride here · Drag to pan · Pinch or scroll to zoom</div>
 <div id="mapbar"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="locate">Find me</button><button id="fit">Full route</button><button id="closeMap">Close</button></div>
+<aside id="keys" role="dialog" aria-label="Keyboard controls" hidden>
+  <h2>Keyboard controls</h2>
+  <dl>
+    <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Ride or walk, steer</dd>
+    <dt><kbd>Shift</kbd></dt><dd>Boost to 100 km/h</dd>
+    <dt><kbd>Space</kbd></dt><dd>Brake</dd>
+    <dt><kbd>F</kbd></dt><dd>Park the bike and walk (Rajwada: walk inside)</dd>
+    <dt><kbd>B</kbd></dt><dd>Bell</dd>
+    <dt><kbd>V</kbd></dt><dd>Camera view</dd>
+    <dt><kbd>M</kbd></dt><dd>Map and Go to</dd>
+    <dt><kbd>R</kbd></dt><dd>Reset</dd>
+    <dt>Drag</dt><dd>Look around</dd>
+  </dl>
+  <p>Press any key to start · <kbd>H</kbd> shows this again</p>
+</aside>
 <div id="dropnote" role="status"></div>
 <div id="rotateTip" role="status">Rotate your phone sideways for landscape riding · Touch controls are on screen</div>
   <footer>
@@ -376,7 +400,7 @@ body>canvas.cursorIdle:last-child{cursor:none}
       >© OpenStreetMap contributors · ODbL</a
     ><span
       >WASD ride · Shift boost to 100 · B bell · Space brake · F walk · Drag to look · V camera ·
-      M map · R reset</span
+      M map · R reset · H keys</span
     >
   </footer>
   <script type="module" src="ride.js"></script>
