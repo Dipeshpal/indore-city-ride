@@ -3,9 +3,11 @@ import {mapControls} from "./map.js";
 import { sound } from "./audio.js";
 import { indexWalls, wall, contact, velocity } from "./physics.js";
 import { HDRLoader } from "./node_modules/three/examples/jsm/loaders/HDRLoader.js";
-import { cycle, traffic } from "./street.js";
+import { cycle, traffic, shading } from "./street.js";
 import { decorate } from "./frontages.js";
 import { monuments } from "./monuments.js";
+import { quality, pipeline } from "./post.js";
+import { haze } from "./atmosphere.js";
 import * as T from "./node_modules/three/build/three.module.js";
 const [city, expansion] = await Promise.all(["city.json","expansion.json"].map(async file => {
   const response = await fetch(file);
@@ -19,45 +21,105 @@ const r=city.r.concat(expansion.r);
 const inBounds=(x,z)=>(x>=-600 && x<=4170 && z>=-1250 && z<=435) ||
   (x-15)**2+(z+46.4)**2<=2000**2;
 const scene = new T.Scene(),
-  cam = new T.PerspectiveCamera(75, 1, 0.08, 1400),
-  gl = new T.WebGLRenderer({ antialias: true });
-gl.toneMapping = T.ACESFilmicToneMapping;
-gl.toneMappingExposure = 1.08;
+  cam = new T.PerspectiveCamera(62, 1, 0.08, 1400),
+  gl = new T.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+const tier = quality(gl);
+// Medium and high redraw the sun shadow every frame in a tighter box around
+// the rider so people and vehicles cast real shadows. Low keeps a static map.
+const liveShadows = tier !== "low",
+  shadowHalf = liveShadows ? 46 : 68;
+shading.live = liveShadows;
+gl.toneMappingExposure = 1.0;
 document.body.append(gl.domElement);
+const post = pipeline(gl, scene, cam, tier);
 onresize = () => {
   cam.aspect = innerWidth / innerHeight;
   cam.updateProjectionMatrix();
   gl.setSize(innerWidth, innerHeight);
+  post.resize(innerWidth, innerHeight);
 };
 onresize();
-scene.background = new T.Color(0xffeed6);
+scene.background = new T.Color(0x9fb4c8);
 
+// Late-afternoon sky (Poly Haven kloppenheim_06_puresky, CC0). Its sun sits
+// south-east of the city like the directional light. Clamp the disc so bloom
+// stays a glow, then prefilter it once as the image-based light.
 new HDRLoader().load("assets/sky.hdr", (tex) => {
+  const data = tex.image.data, cap = T.DataUtils.toHalfFloat(48);
+  for (let i = 0; i < data.length; i++) if (data[i] > cap && data[i] < 0x8000) data[i] = cap;
   tex.mapping = T.EquirectangularReflectionMapping;
+  const pmrem = new T.PMREMGenerator(gl);
+  scene.environment = pmrem.fromEquirectangular(tex).texture;
+  pmrem.dispose();
   scene.background = tex;
-  scene.backgroundIntensity = 0.39;
+  scene.backgroundIntensity = 0.85;
+  scene.environmentIntensity = 0.6;
+  gl.shadowMap.needsUpdate = true;
 });
-const textures = ["pavement_03", "rough_plaster_03", "asphalt_02"].map(
-  (name) => {
-    const tex = new T.TextureLoader().load("assets/" + name + ".jpg");
+// Poly Haven CC0 PBR sets: [file, metres per repeat, tint gain, grime].
+// Indices 0-2 match the ground, building and road surfaces.
+const GROUND = 0, PLASTER = 1, ASPHALT = 2, BRICK = 3, STONE = 4, WORN = 5;
+const layers = [
+  ["red_sandstone_pavement", 3, 1.75, false],
+  ["grey_plaster_02", 3.2, 1.5, true],
+  ["asphalt_02", 6, 1.4, false],
+  ["brick_wall_02", 2.6, 1.3, true],
+  ["sandstone_blocks_08", 3.4, 1.3, true],
+  ["damaged_plaster", 3.2, 1.35, true],
+].map(([name, scale, gain, grime]) => {
+  const sheet = (kind, srgb) => {
+    const tex = new T.TextureLoader().load(`assets/pbr/${name}_${kind}.jpg`);
     tex.wrapS = tex.wrapT = T.RepeatWrapping;
-    tex.anisotropy = 4;
+    tex.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    if (srgb) tex.colorSpace = T.SRGBColorSpace;
     return tex;
-  },
-);
-let surface = 0;
-scene.fog = new T.FogExp2(0xf8dec3, 0.005);
-const sun = new T.DirectionalLight(0xffd39a, 3.15);
+  };
+  const material = new T.MeshStandardMaterial({
+    map: sheet("diff", true),
+    normalMap: sheet("nor"),
+    roughnessMap: sheet("rough"),
+    normalScale: new T.Vector2(0.9, 0.9),
+    metalness: 0,
+    side: T.DoubleSide,
+    vertexColors: true,
+    color: new T.Color().setScalar(gain),
+  });
+  // Break up tiling with a slow second lookup and darken walls near the street.
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying float vGrimeY;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGrimeY = (modelMatrix * vec4(transformed, 1.0)).y;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vGrimeY;")
+      .replace("#include <map_fragment>", `#include <map_fragment>
+        diffuseColor.rgb *= mix(0.8, 1.14, texture2D(map, vMapUv * 0.071 + 0.31).g);
+        ${grime ? "diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(0.05, 1.7, vGrimeY));" : ""}`);
+  };
+  return { material, scale };
+});
+let surface = 0,
+  layer = GROUND,
+  stoneAuto = false;
+const marks = [];
+function paint(next) {
+  if (next === layer) return;
+  marks.push(vertices.length, next);
+  layer = next;
+}
+const sunOffset = new T.Vector3(98, 74, 84);
+haze(sunOffset, 0xffc58a);
+scene.fog = new T.FogExp2(0xd2c6b4, 0.005);
+const sun = new T.DirectionalLight(0xffc68a, 5.4);
 gl.shadowMap.enabled = true;
 gl.shadowMap.type = T.PCFShadowMap;
-gl.shadowMap.autoUpdate = false;
+gl.shadowMap.autoUpdate = liveShadows;
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, {
-  left: -68,
-  right: 68,
-  bottom: -68,
-  top: 68,
+  left: -shadowHalf,
+  right: shadowHalf,
+  bottom: -shadowHalf,
+  top: shadowHalf,
   near: 1,
   far: 280,
 });
@@ -67,11 +129,15 @@ sun.shadow.normalBias = 0.035;
 scene.add(sun.target);
 let lightX = Infinity,
   lightZ = Infinity;
-scene.add(sun, new T.HemisphereLight(0xd5e6ff, 0xffd3b6, 1.47));
+scene.add(sun, new T.HemisphereLight(0xcfe0ff, 0x8a6a4e, 0.22));
 const vertices = [],
   colors = [],
   segments = [];
 function face(a, b, c, color) {
+  if (stoneAuto) {
+    const { s: sat, l } = new T.Color(color).getHSL({});
+    paint(l < 0.2 || (sat < 0.3 && l > 0.68) ? PLASTER : STONE);
+  }
   vertices.push(...a, ...b, ...c);
   const col = new T.Color(color);
   for (let i = 0; i < 3; i++) colors.push(col.r, col.g, col.b);
@@ -111,11 +177,14 @@ const palette = [
 ];
 function flush() {
   if (!vertices.length) return;
-  batch(0, vertices.length, false);
-  vertices.length = colors.length = 0;
+  batch(0, vertices.length);
+  vertices.length = colors.length = marks.length = 0;
+  opening = layer;
 }
+let opening = layer;
 flush();
 surface = 1;
+paint(PLASTER);
 const sectorStart = scene.children.length;
 const glass = glazing(scene);
 const sectorOf = p => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
@@ -138,7 +207,10 @@ for (const [points, levels] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
   if (p.length < 3) continue;
   const h = 3.2 * (levels || Math.floor(1.5 + rand() * 3)),
     c = palette[Math.floor(rand() * palette.length)];
-  solid(p, h, c);
+  // Hash the centre instead of drawing from rand() so later scenery stays put.
+  const pick = Math.abs(Math.sin(cx * 12.9898 + cz * 78.233) * 43758.5453) % 1;
+  paint(pick < 0.16 ? BRICK : pick < 0.38 ? WORN : PLASTER);
+  solid(p, h, pick < 0.16 ? 0xf2e2d4 : c);
   const sign = T.ShapeUtils.isClockWise(p.map((v) => new T.Vector2(...v))) ? -1 : 1;
   for (let i = 0; i < p.length; i++) {
     const [x, z] = p[i],
@@ -197,6 +269,7 @@ flush();
 const districts = scene.children.slice(sectorStart);
 for(const mesh of districts) mesh.geometry.computeBoundingSphere();
 surface = 2;
+paint(ASPHALT);
 function deck(X) {
   return Math.max(0, Math.min(8, (X - 1169.2) * 0.05, (1622 - X) * 0.05));
 }
@@ -279,6 +352,8 @@ for (const [p, name, width] of r)
 
 flush();
 surface = 1;
+paint(PLASTER);
+stoneAuto = true;
 // Lathed stone, timber and metal details
 function ring(x, z, y, radius, profile, color, n = 16) {
   const point = (i, [h, r]) => [
@@ -748,47 +823,43 @@ for (let i = 0; i < 52; i++) {
       );
     }
 }
-function batch(start, end, offset) {
-  const g = new T.BufferGeometry();
-  for (const [key, array] of [
-    ["position", vertices],
-    ["color", colors],
-  ])
-    g.setAttribute(
-      key,
-      new T.Float32BufferAttribute(array.slice(start, end), 3),
-    );
-  g.computeVertexNormals();
+function batch(start, end) {
   if (surface === 1) indexWalls(vertices);
-  const pos = g.attributes.position.array,
-    norm = g.attributes.normal.array;
-  const uv = new Float32Array((pos.length / 3) * 2);
+  // Sort triangles into one draw group per material layer.
+  const tris = (end - start) / 9,
+    owner = new Uint8Array(tris);
+  for (let t = 0, m = 0, current = opening; t < tris; t++) {
+    while (m < marks.length && marks[m] <= start + t * 9) current = marks[m + 1], m += 2;
+    owner[t] = current;
+  }
+  const order = [...owner.keys()].sort((a, b) => owner[a] - owner[b] || a - b),
+    pos = new Float32Array(end - start),
+    col = new Float32Array(end - start);
+  order.forEach((t, i) => {
+    pos.set(vertices.slice(start + t * 9, start + t * 9 + 9), i * 9);
+    col.set(colors.slice(start + t * 9, start + t * 9 + 9), i * 9);
+  });
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.BufferAttribute(pos, 3));
+  g.setAttribute("color", new T.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const norm = g.attributes.normal.array,
+    uv = new Float32Array((pos.length / 3) * 2);
   for (let i = 0, j = 0; i < pos.length; i += 3) {
-    const flat = Math.abs(norm[i + 1]) > 0.65;
-    uv[j++] =
-      (flat || Math.abs(norm[i + 2]) > 0.65 ? pos[i] : pos[i + 2]) /
-      (surface === 2 ? 6 : 3.6);
-    uv[j++] = (flat ? pos[i + 2] : pos[i + 1]) / (surface === 2 ? 6 : 3.6);
+    const flat = Math.abs(norm[i + 1]) > 0.65,
+      scale = layers[owner[order[Math.floor(i / 9)]]].scale;
+    uv[j++] = (flat || Math.abs(norm[i + 2]) > 0.65 ? pos[i] : pos[i + 2]) / scale;
+    uv[j++] = (flat ? pos[i + 2] : pos[i + 1]) / scale;
   }
   g.setAttribute("uv", new T.BufferAttribute(uv, 2));
-  scene.add(
-    new T.Mesh(
-      g,
-      new T.MeshPhongMaterial({
-        bumpMap: textures[surface],
-        bumpScale: [0.085, 0.045, 0.055][surface],
-        shininess: surface === 2 ? 15 : 6,
-        specular: surface === 2 ? 0x252322 : 0x12100e,
-        side: T.DoubleSide,
-        vertexColors: true,
-        map: textures[surface],
-        color: new T.Color().setScalar([1.8, 1.38, 1.9][surface]),
-        polygonOffset: offset,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 2,
-      }),
-    ),
-  );
+  let first = 0;
+  for (let i = 1; i <= tris; i++)
+    if (i === tris || owner[order[i]] !== owner[order[first]]) {
+      g.addGroup(first * 3, (i - first) * 3, owner[order[first]]);
+      first = i;
+    }
+  const mesh = new T.Mesh(g, layers.map((l) => l.material));
+  scene.add(mesh);
 }
 flush();
 scene.traverse((o) => {
@@ -811,7 +882,7 @@ function sign(text,x,y,z,angle,w,h,color){
   const ctx=canvas.getContext("2d");ctx.fillStyle="#"+color.toString(16).padStart(6,"0");ctx.fillRect(0,0,512,96);
   ctx.fillStyle="#fff2c7";ctx.font="bold 38px Nirmala UI, Arial";ctx.textAlign="center";ctx.fillText(text,256,64,486);
   const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
-  const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture}));
+  const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:texture,roughness:.7}));
   panel.position.set(x,y,z);panel.rotation.y=-angle;scene.add(panel);
 }
 monuments({face,block,ring,sign});
@@ -1004,6 +1075,10 @@ $("settings").addEventListener("click", e => {
   if (mobile.matches && e.target.matches("#view,#tour,#bell,#landscape")) setMenu(false);
 });
 $("jump").addEventListener("change", () => { if (mobile.matches) setMenu(false); });
+$("goto").onclick = () => {
+  if (mobile.matches) setMenu(false);
+  atlas.choose();
+};
 onkeydown = (e) => {
   const k = e.key.toLowerCase();
   if (document.body.classList.contains("menuOpen")) {
@@ -1160,9 +1235,11 @@ function map() {
   const zoomNames=big&&scale>4?[[-40,-8,"Gopal Mandir Road"],[63,-60,"Rajwada garden"],[96,-61,"Raj Jewellers"],[53,-6,"ICICI Bank"],[61,-104,"Hotel Malak"]]:[]
   const labels=[];
   const shops=big && scale>1.1 ? expansion.shops : [];
+  atlas.pins = [];
   for (const [i, pt] of [...places,...zoomNames,...shops].entries()) {
     const [a, b] = point(pt);
     if (a < 0 || a > W || b < 0 || b > H) continue;
+    atlas.pins.push([a - W / 2, b - H / 2, pt[0], pt[1]]);
     ctx.fillStyle = "#ffbd50";
     ctx.beginPath();
     ctx.arc(a, b, 6, 0, 7);
@@ -1231,7 +1308,7 @@ function frame(now) {
   last = now;
  if(atlas.open){if(now-previousMap>120){map();previousMap=now}requestAnimationFrame(frame);return}
   if (document.body.classList.contains("menuOpen")) {
-    gl.render(scene,cam);
+    post.render(dt);
     requestAnimationFrame(frame);
     return;
   }
@@ -1275,20 +1352,34 @@ function frame(now) {
         dz = -Math.cos(yaw);
       const X = x + (dx * v * dt) / steps,
         Z = z + (dz * v * dt) / steps;
-      const ahead = Math.sign(v) * 0.56,
-        fx = X + dx * ahead,
-        fz = Z + dz * ahead;
+      const ahead = Math.sign(v) * 0.56;
       if (!v) continue;
-      if (
-        wall(fx, fz) ||
-        wall(X, Z) ||
-        contact(fx, fz, actors) ||
-        contact(X, Z, actors) ||
-        !rideable(X, Z) ||
-        !safeCrossing(fx, fz)
-      ) {
+      const blocked = (px, pz) => {
+        const fx = px + dx * ahead,
+          fz = pz + dz * ahead;
+        return (
+          wall(fx, fz) ||
+          wall(px, pz) ||
+          contact(fx, fz, actors) ||
+          contact(px, pz, actors) ||
+          !rideable(px, pz) ||
+          !safeCrossing(fx, fz)
+        );
+      };
+      if (blocked(X, Z)) {
+        // Glance along the obstacle on whichever axis is still clear and
+        // scrub speed; a head-on hit rebounds a little instead of freezing.
+        const slide = [[X, z, Math.abs(dx)], [x, Z, Math.abs(dz)]]
+          .filter(([px, pz, share]) => share > 0.3 && !blocked(px, pz))
+          .sort((a, b) => b[2] - a[2])[0];
+        if (slide) {
+          x = slide[0];
+          z = slide[1];
+          v *= Math.max(0, 1 - (5 * dt) / steps);
+          continue;
+        }
         impact = Math.abs(v) > 1.5;
-        v = 0;
+        v = -Math.sign(v) * Math.min(1.2, Math.abs(v) * 0.18);
         break;
       }
       x = X;
@@ -1397,8 +1488,16 @@ function frame(now) {
     height + (air ? 66 : chase ? 1.32 - 3.65 * Math.sin(angle) : 1.7),
     z + Math.cos(heading) * back,
   );
-  cam.rotation.set(angle, air ? 0 : -heading, 0, "YXZ");
+  // Lean the view into turns, more at speed.
+  const roll = air ? 0 : -steering * Math.min(1, Math.abs(v) / 12) * (chase ? 0.035 : 0.06);
+  cam.rotation.set(angle, air ? 0 : -heading, roll, "YXZ");
   scene.fog.density = air ? 0.0016 : 0.0049;
+  // Widen the lens with speed so boosts read as motion.
+  const fov = (air ? 62 : chase ? 58 : 70) + (air ? 0 : Math.min(9, Math.abs(v) * 0.32));
+  if (Math.abs(cam.fov - fov) > 0.05) {
+    cam.fov += (fov - cam.fov) * Math.min(1, dt * 4);
+    cam.updateProjectionMatrix();
+  }
   if (Math.hypot(x - lightX, z - lightZ) > 26) {
     lightX = x;
     lightZ = z;
@@ -1407,9 +1506,19 @@ function frame(now) {
       const {center,radius}=mesh.geometry.boundingSphere;
       mesh.visible = Math.hypot(x-center.x,z-center.z) < 520+radius;
     }
-    sun.position.set(x + 84, 69, z + 72);
-    sun.target.position.set(x, 0, z);
-    gl.shadowMap.needsUpdate = true;
+    if (!liveShadows) {
+      sun.position.set(x + sunOffset.x, sunOffset.y, z + sunOffset.z);
+      sun.target.position.set(x, 0, z);
+      gl.shadowMap.needsUpdate = true;
+    }
+  }
+  if (liveShadows) {
+    // Move in whole shadow texels so static edges do not crawl while riding.
+    const step = (2 * shadowHalf) / sun.shadow.mapSize.x,
+      sx = Math.round(x / step) * step,
+      sz = Math.round(z / step) * step;
+    sun.position.set(sx + sunOffset.x, sunOffset.y, sz + sunOffset.z);
+    sun.target.position.set(sx, 0, sz);
   }
 
   rider(x, height, z, yaw, v, dt, chase);
@@ -1419,7 +1528,7 @@ function frame(now) {
     map();
     previousMap = now;
   }
-  gl.render(scene, cam);
+  post.render(dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

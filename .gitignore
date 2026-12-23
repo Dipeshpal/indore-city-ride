@@ -9,3 +9,4 @@ dist/
 !assets/*.jpg
 .env*
 __pycache__/
+.claude/settings.local.json

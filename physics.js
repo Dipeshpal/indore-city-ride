@@ -54,8 +54,10 @@ export function contact(X, Z, actors) {
   return false;
 }
 export function velocity(v, pedal, brake, cap, dt) {
-  const slow = brake ? 14 : pedal === 0 ? 0.48 + 0.012 * v * v : 0;
+  const slow = brake ? 10 : pedal === 0 ? 0.48 + 0.012 * v * v : 0;
   if (slow) return Math.sign(v) * Math.max(0, Math.abs(v) - slow * dt);
+  // Above the cap (boost released or a lower gear chosen) coast down to it.
+  if (v > cap) return Math.max(cap, v - 3.5 * dt);
   const a = pedal > 0 ? (v < 0 ? 9 : 6.5 - 0.005 * v * v) : v > 0 ? -10 : -3;
   return Math.max(-3, Math.min(cap, v + dt * a));
 }

@@ -31,7 +31,7 @@ export function decorate({
       ctx.fillText(text, 256, 67, 485);
       const tex = new T.CanvasTexture(canvas);
       tex.colorSpace = T.SRGBColorSpace;
-      signs.set(text, new T.MeshBasicMaterial({ map: tex }));
+      signs.set(text, new T.MeshStandardMaterial({ map: tex, roughness: 0.75 }));
     }
     const panel = new T.Mesh(new T.PlaneGeometry(w, h), signs.get(text));
     panel.position.set(x, y, z);

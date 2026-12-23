@@ -16,5 +16,6 @@ flows with `bc learn`. Keep personal browser memory outside the repository.
 
 - [indore-map](.agents/skills/indore-map/SKILL.md) for map extraction, buildings, shop signs and clearance.
 - [indore-ride-review](.agents/skills/indore-ride-review/SKILL.md) for gameplay, visual and mobile review.
+- [indore-graphics](.agents/skills/indore-graphics/SKILL.md) for lighting, materials, post-processing, actors and frame budgets.
 
 See [shared memory](.agents/memories/README.md) for durable project decisions.

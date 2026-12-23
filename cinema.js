@@ -50,7 +50,7 @@ export function glazing(scene) {
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;
   map.anisotropy=4;
-  const material=new T.MeshPhongMaterial({map,side:T.DoubleSide,shininess:38,specular:0x655446});
+  const material=new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.18,metalness:0,envMapIntensity:1.35});
   const points=[],uv=[];
   return {
     pane(x,y,z,dx,dz){
