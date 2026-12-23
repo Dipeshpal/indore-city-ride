@@ -32,7 +32,19 @@ building-by-building accuracy throughout the surrounding 2 km radius.
 
 ## Gateway and courtyard
 
-On foot the rider can pass through the open gate into the inner chowk (palace.js). The passage, two-storey ranges with cusped-arch verandahs, timber jharokhas, merlons, the Ganesh niche on the far side and the central basin follow the general layout of public photographs of the courtyard. Dimensions (28 x 28 m courtyard, 18 m passage, about 10 m ranges) are estimates and have not yet been checked against interior Street View panoramas; treat bay counts and window positions as placeholders.
+On foot the rider can pass through the open gate into the inner chowk (palace.js). The bike is left in a marked two-wheeler bay on the plaza south of the gate.
+
+Checked against the courtyard Street View panorama SGNTg_9ZRToAAAQfDS0PhQ (Google Street View, captured May 2015, 22.718543, 75.854826), viewed at headings 21, 111, 201 and 291:
+
+| Side | Seen in panorama | Modelled |
+|---|---|---|
+| East (gate) | Grey dressed stone, cusped arches in three tiers, timber eaves, railings on upper tiers | Three cusped arcades with lighter arch trim, railings above ground |
+| South | Cream lime plaster, two storeys of round-headed openings, string course, flat parapet, small stone platform with a potted plant in front | Same, with pilasters; platform and pot |
+| West | Darbar hall on a stepped plinth: semicircular arches with alternating red and grey voussoirs on columns, balustraded first-floor gallery with two white jharokhas, benches and potted plants | Same |
+| North | Lower white plastered range with small punched windows; partly under repair in 2015 | Plain white range with framed windows |
+| Floor | Red sandstone flags | Red sandstone paving grid |
+
+Not verified: bay counts, storey heights, the courtyard's 28 x 28 m size and the 18 m passage length (estimates from the map footprint); the position of the Ganesh shrine, so the earlier invented niche was removed. Imagery is from 2015 and the palace has since been restored.
 
 ## In-game views
 

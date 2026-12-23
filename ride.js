@@ -697,7 +697,7 @@ for (const s of [-1, 1])
       block(x, s * 2.65, 0.092, 0.078, y + 0.314, 0.092, 0xd9a451);
     }
 stoneAuto = false;
-courtyard({ block, arch, face, ring, vertices, paint, layers: { STONE, PLASTER }, windowBay, ledge });
+courtyard({ block, face, ring, vertices, paint, layers: { STONE, PLASTER }, ledge });
 stoneAuto = true;
 block(20, 0, 10, 62, 0, 0.12, 0xb69e80);
 for (let i = -25; i <= 25; i++)
