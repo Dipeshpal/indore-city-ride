@@ -4,9 +4,13 @@ const V = T.Vector3,
   cube = new T.BoxGeometry(),
   ball = new T.SphereGeometry(1, 12, 8),
   pipe = new T.CylinderGeometry(1, 1, 1, 8);
+// ride.js turns this on when the sun shadow map refreshes every frame; actors
+// then cast real shadows and the painted blobs stay hidden.
+export const shading = { live: false };
 function part(group, shape, c, x, y, z, w, h, d) {
   if (!paint.has(c)) paint.set(c, new T.MeshStandardMaterial({ color: c, roughness: 0.78 }));
   const m = new T.Mesh(shape, paint.get(c));
+  m.castShadow = shading.live;
   group.add(m);
   m.position.set(x, y, z);
   m.scale.set(w, h, d);
@@ -38,6 +42,7 @@ function shadow(g, w, d) {
     }),
   );
   g.add(m);
+  m.visible = !shading.live;
   m.position.y = 0.065;
   m.scale.set(w, 0.012, d);
 }

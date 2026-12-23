@@ -3,7 +3,7 @@ import {mapControls} from "./map.js";
 import { sound } from "./audio.js";
 import { indexWalls, wall, contact, velocity } from "./physics.js";
 import { HDRLoader } from "./node_modules/three/examples/jsm/loaders/HDRLoader.js";
-import { cycle, traffic } from "./street.js";
+import { cycle, traffic, shading } from "./street.js";
 import { decorate } from "./frontages.js";
 import { monuments } from "./monuments.js";
 import { quality, pipeline } from "./post.js";
@@ -24,6 +24,11 @@ const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.08, 1400),
   gl = new T.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
 const tier = quality(gl);
+// Medium and high redraw the sun shadow every frame in a tighter box around
+// the rider so people and vehicles cast real shadows. Low keeps a static map.
+const liveShadows = tier !== "low",
+  shadowHalf = liveShadows ? 46 : 68;
+shading.live = liveShadows;
 gl.toneMappingExposure = 1.0;
 document.body.append(gl.domElement);
 const post = pipeline(gl, scene, cam, tier);
@@ -107,14 +112,14 @@ scene.fog = new T.FogExp2(0xd2c6b4, 0.005);
 const sun = new T.DirectionalLight(0xffc68a, 5.4);
 gl.shadowMap.enabled = true;
 gl.shadowMap.type = T.PCFShadowMap;
-gl.shadowMap.autoUpdate = false;
+gl.shadowMap.autoUpdate = liveShadows;
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, {
-  left: -68,
-  right: 68,
-  bottom: -68,
-  top: 68,
+  left: -shadowHalf,
+  right: shadowHalf,
+  bottom: -shadowHalf,
+  top: shadowHalf,
   near: 1,
   far: 280,
 });
@@ -1478,9 +1483,19 @@ function frame(now) {
       const {center,radius}=mesh.geometry.boundingSphere;
       mesh.visible = Math.hypot(x-center.x,z-center.z) < 520+radius;
     }
-    sun.position.set(x + sunOffset.x, sunOffset.y, z + sunOffset.z);
-    sun.target.position.set(x, 0, z);
-    gl.shadowMap.needsUpdate = true;
+    if (!liveShadows) {
+      sun.position.set(x + sunOffset.x, sunOffset.y, z + sunOffset.z);
+      sun.target.position.set(x, 0, z);
+      gl.shadowMap.needsUpdate = true;
+    }
+  }
+  if (liveShadows) {
+    // Move in whole shadow texels so static edges do not crawl while riding.
+    const step = (2 * shadowHalf) / sun.shadow.mapSize.x,
+      sx = Math.round(x / step) * step,
+      sz = Math.round(z / step) * step;
+    sun.position.set(sx + sunOffset.x, sunOffset.y, sz + sunOffset.z);
+    sun.target.position.set(sx, 0, sz);
   }
 
   rider(x, height, z, yaw, v, dt, chase);
