@@ -1346,20 +1346,34 @@ function frame(now) {
         dz = -Math.cos(yaw);
       const X = x + (dx * v * dt) / steps,
         Z = z + (dz * v * dt) / steps;
-      const ahead = Math.sign(v) * 0.56,
-        fx = X + dx * ahead,
-        fz = Z + dz * ahead;
+      const ahead = Math.sign(v) * 0.56;
       if (!v) continue;
-      if (
-        wall(fx, fz) ||
-        wall(X, Z) ||
-        contact(fx, fz, actors) ||
-        contact(X, Z, actors) ||
-        !rideable(X, Z) ||
-        !safeCrossing(fx, fz)
-      ) {
+      const blocked = (px, pz) => {
+        const fx = px + dx * ahead,
+          fz = pz + dz * ahead;
+        return (
+          wall(fx, fz) ||
+          wall(px, pz) ||
+          contact(fx, fz, actors) ||
+          contact(px, pz, actors) ||
+          !rideable(px, pz) ||
+          !safeCrossing(fx, fz)
+        );
+      };
+      if (blocked(X, Z)) {
+        // Glance along the obstacle on whichever axis is still clear and
+        // scrub speed; a head-on hit rebounds a little instead of freezing.
+        const slide = [[X, z, Math.abs(dx)], [x, Z, Math.abs(dz)]]
+          .filter(([px, pz, share]) => share > 0.3 && !blocked(px, pz))
+          .sort((a, b) => b[2] - a[2])[0];
+        if (slide) {
+          x = slide[0];
+          z = slide[1];
+          v *= Math.max(0, 1 - (5 * dt) / steps);
+          continue;
+        }
         impact = Math.abs(v) > 1.5;
-        v = 0;
+        v = -Math.sign(v) * Math.min(1.2, Math.abs(v) * 0.18);
         break;
       }
       x = X;
@@ -1468,11 +1482,14 @@ function frame(now) {
     height + (air ? 66 : chase ? 1.32 - 3.65 * Math.sin(angle) : 1.7),
     z + Math.cos(heading) * back,
   );
-  cam.rotation.set(angle, air ? 0 : -heading, 0, "YXZ");
+  // Lean the view into turns, more at speed.
+  const roll = air ? 0 : -steering * Math.min(1, Math.abs(v) / 12) * (chase ? 0.035 : 0.06);
+  cam.rotation.set(angle, air ? 0 : -heading, roll, "YXZ");
   scene.fog.density = air ? 0.0016 : 0.0049;
-  const fov = air ? 62 : chase ? 58 : 70;
-  if (cam.fov !== fov) {
-    cam.fov = fov;
+  // Widen the lens with speed so boosts read as motion.
+  const fov = (air ? 62 : chase ? 58 : 70) + (air ? 0 : Math.min(9, Math.abs(v) * 0.32));
+  if (Math.abs(cam.fov - fov) > 0.05) {
+    cam.fov += (fov - cam.fov) * Math.min(1, dt * 4);
     cam.updateProjectionMatrix();
   }
   if (Math.hypot(x - lightX, z - lightZ) > 26) {
