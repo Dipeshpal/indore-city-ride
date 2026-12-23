@@ -20,7 +20,45 @@ const [city, expansion] = await Promise.all(["city.json","expansion.json"].map(a
 const {water,east}=city;
 const replaced=new Set(expansion.remove);
 const b=city.b.filter((_,i)=>!replaced.has(i)).concat(expansion.b);
-const r=city.r.concat(expansion.r);
+// MG Marg is wider on the ground than the generic primary-road estimate.
+// Landmarks built hard against the old kerb keep the narrower carriageway.
+const tight=[[3198,-649],[95,-94],[217,-146],[2378,-411],[2401,-417],[2436,-427],[312,-194]];
+const r=city.r.concat(expansion.r).flatMap(([p,name,width])=>{
+  if(name!=="Mahatma Gandhi Marg")return [[p,name,width]];
+  return p.slice(1).map((q,k)=>{
+    const [ax,az]=p[k],[bx,bz]=q,dx=bx-ax,dz=bz-az,len=dx*dx+dz*dz||1;
+    const close=tight.some(([x,z])=>{const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/len));return Math.hypot(x-ax-t*dx,z-az-t*dz)<8});
+    return [[p[k],q],name,close?9:10];
+  });
+});
+// Set walls back from the widened MG Marg so its full width stays clear.
+{
+  const mg = r.filter(([, name]) => name === "Mahatma Gandhi Marg").flatMap(([p]) => p.slice(1).map((q, k) => [p[k], q]));
+  const near = ([x, z]) => mg.some(([[ax, az], [bx, bz]]) => Math.min(Math.hypot(x - ax, z - az), Math.hypot(x - bx, z - bz)) < 400);
+  for (const building of b) {
+    // Split long walls first so their middles can be set back too.
+    const points = building[0];
+    if (!near(points[0])) continue;
+    const dense = [points[0]];
+    for (let k = 1; k < points.length; k++) {
+      const [x, z] = points[k - 1], [u, w] = points[k], n = Math.ceil(Math.hypot(u - x, w - z) / 1.5);
+      for (let j = 1; j < n; j++) dense.push([x + ((u - x) * j) / n, z + ((w - z) * j) / n]);
+      dense.push(points[k]);
+    }
+    building[0] = dense;
+    for (const pt of dense)
+      for (const [[ax, az], [bx, bz]] of mg) {
+        const dx = bx - ax, dz = bz - az, len = dx * dx + dz * dz;
+        if (!len) continue;
+        const t = Math.max(0, Math.min(1, ((pt[0] - ax) * dx + (pt[1] - az) * dz) / len)),
+          px = ax + t * dx, pz = az + t * dz, d = Math.hypot(pt[0] - px, pt[1] - pz), need = 5.4;
+        if (d < need && d > 0.01 && t > 0 && t < 1) {
+          pt[0] = px + ((pt[0] - px) * need) / d;
+          pt[1] = pz + ((pt[1] - pz) * need) / d;
+        }
+      }
+  }
+}
 // The hand-built world, plus any streamed OSM tile currently loaded.
 const TILE = 400, streamed = new Map(), tileOf = (x, z) => Math.floor(x / TILE) + "_" + Math.floor(z / TILE);
 const inBounds=(x,z)=>(x>=-600 && x<=4170 && z>=-1250 && z<=435) ||
@@ -1057,8 +1095,8 @@ canvas.onpointerdown = (e) => {
 };
 canvas.onpointermove = (e) => {
   if (e.pointerId === drag) {
-    look -= e.movementX * 0.005;
-    tilt = T.MathUtils.clamp(tilt + e.movementY * 0.004, -1, 0.85);
+    look += e.movementX * 0.005;
+    tilt = T.MathUtils.clamp(tilt - e.movementY * 0.004, -1, 0.85);
   }
 };
 canvas.onlostpointercapture = () => {
@@ -1733,8 +1771,9 @@ function frame(now) {
     impact,
     keys[" "] || keys.s,
   );
+  // The aerial camera turns with the bike, so the marker points up the screen.
   $("locator").style.display = air ? "block" : "none";
-  $("locator").firstElementChild.style.transform = "rotate(" + yaw + "rad)";
+  $("locator").firstElementChild.style.transform = "rotate(" + -look + "rad)";
   const road = nearest(x, z).road;
   $("street").textContent =
     insidePalace(x, z, -46.4) ? (x < -3 ? "Rajwada courtyard" : "Rajwada gateway") :
@@ -1794,8 +1833,9 @@ function frame(now) {
   const heading = yaw + look + (mode === 1 ? 0.29 : 0),
     height = ground(x, z),
     chase = mode === 1;
+  // Aerial view follows from high behind the bike, looking down its heading.
   const angle = air
-    ? -Math.PI / 2
+    ? -0.95
     : chase
       ? T.MathUtils.clamp(-0.275 + tilt, -1, 0.08)
       : 0.035 +
@@ -1813,8 +1853,8 @@ function frame(now) {
           Math.max(0, -Math.sin(heading)) +
         tilt;
   const reach = walking ? 2.7 : 3.65;
-  let back = chase ? reach * Math.cos(angle) : 0;
-  for (let d = 0.35; d < back; d += 0.15) {
+  let back = air ? 42 : chase ? reach * Math.cos(angle) : 0;
+  for (let d = 0.35; !air && d < back; d += 0.15) {
     if (wall(x - Math.sin(heading) * d, z + Math.cos(heading) * d, 0.19)) {
       back = Math.max(0.3, d - 0.26);
       break;
@@ -1822,12 +1862,12 @@ function frame(now) {
   }
   cam.position.set(
     x - Math.sin(heading) * back,
-    height + (air ? 66 : chase ? (walking ? 1.55 : 1.32) - reach * Math.sin(angle) : walking ? 1.62 : 1.7),
+    height + (air ? 58 : chase ? (walking ? 1.55 : 1.32) - reach * Math.sin(angle) : walking ? 1.62 : 1.7),
     z + Math.cos(heading) * back,
   );
   // Lean the view into turns, more at speed.
   const roll = air ? 0 : -steering * Math.min(1, Math.abs(v) / 12) * (chase ? 0.035 : 0.06);
-  cam.rotation.set(angle, air ? 0 : -heading, roll, "YXZ");
+  cam.rotation.set(angle, -heading, roll, "YXZ");
   scene.fog.density = air ? 0.0016 : 0.0049;
   // Widen the lens with speed so boosts read as motion.
   const fov = (air ? 62 : chase ? 58 : 70) + (air ? 0 : Math.min(9, Math.abs(v) * 0.32));
@@ -1867,7 +1907,7 @@ function frame(now) {
     visitor.userData.walk(Math.abs(v) > 0.1 ? stride : 0, clock);
   } else {
     visitor.visible = false;
-    rider(x, height, z, yaw, v, dt, chase);
+    rider(x, height, z, yaw, v, dt, chase || air);
   }
 
   fronts(x, z);
