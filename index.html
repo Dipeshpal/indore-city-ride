@@ -286,6 +286,9 @@
   #touch{display:none}
   #map:not(.large),#dash{bottom:42px}
 }
+#credits{color:#ffda93;font-size:13px;text-decoration:none}
+body>#credits{position:fixed;left:20px;top:128px;background:#102927de;border-radius:18px;padding:6px 14px}
+body>canvas.cursorIdle:last-child{cursor:none}
 </style>
   <script type="importmap">
     { "imports": { "three": "./node_modules/three/build/three.module.js" } }
@@ -326,6 +329,7 @@
     <button id="audio" aria-pressed="true">Sound on</button>
     <button id="landscape" >Full screen</button>
   </nav>
+  <a id="credits" href="/credits/">Credits</a>
   <canvas id="map" width="360" height="360"></canvas>
   <svg id="bike" viewBox="0 0 750 128">
     <g fill="none" stroke="#202425" stroke-width="4">
