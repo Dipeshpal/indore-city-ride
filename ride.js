@@ -1075,6 +1075,10 @@ $("settings").addEventListener("click", e => {
   if (mobile.matches && e.target.matches("#view,#tour,#bell,#landscape")) setMenu(false);
 });
 $("jump").addEventListener("change", () => { if (mobile.matches) setMenu(false); });
+$("goto").onclick = () => {
+  if (mobile.matches) setMenu(false);
+  atlas.choose();
+};
 onkeydown = (e) => {
   const k = e.key.toLowerCase();
   if (document.body.classList.contains("menuOpen")) {
@@ -1231,9 +1235,11 @@ function map() {
   const zoomNames=big&&scale>4?[[-40,-8,"Gopal Mandir Road"],[63,-60,"Rajwada garden"],[96,-61,"Raj Jewellers"],[53,-6,"ICICI Bank"],[61,-104,"Hotel Malak"]]:[]
   const labels=[];
   const shops=big && scale>1.1 ? expansion.shops : [];
+  atlas.pins = [];
   for (const [i, pt] of [...places,...zoomNames,...shops].entries()) {
     const [a, b] = point(pt);
     if (a < 0 || a > W || b < 0 || b > H) continue;
+    atlas.pins.push([a - W / 2, b - H / 2, pt[0], pt[1]]);
     ctx.fillStyle = "#ffbd50";
     ctx.beginPath();
     ctx.arc(a, b, 6, 0, 7);

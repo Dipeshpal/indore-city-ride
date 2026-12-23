@@ -18,9 +18,10 @@ export function mapControls(canvas,position,drop,render,releaseControls){
  state.scale=Math.min(canvas.clientWidth*2/6600,canvas.clientHeight*2/4400)
  draw()
  }
- function toggle(open){
+ function toggle(open,choosing=false){
  releaseControls()
  state.open=open
+ $('maphelp').textContent=choosing?'Tap a place to go there · Drag to pan · Pinch or scroll to zoom':'Tap to ride here · Drag to pan · Pinch or scroll to zoom'
  document.body.classList.toggle('mapping',open)
  canvas.classList.toggle('large',open)
  pts.clear()
@@ -69,7 +70,9 @@ export function mapControls(canvas,position,drop,render,releaseControls){
  if(moved)return
  if(!state.open)return toggle(true)
  const [X,Z]=point(e)
- drop(state.x+X/state.scale,state.z+Z/state.scale)
+ // Snap to a labelled place when the tap lands near its dot.
+ const pin=(state.pins||[]).map(p=>[Math.hypot(p[0]-X,p[1]-Z),p]).filter(([d])=>d<44).sort((a,b)=>a[0]-b[0])[0]
+ if(pin)drop(pin[1][2],pin[1][3]);else drop(state.x+X/state.scale,state.z+Z/state.scale)
  toggle(false)
  }
  canvas.onpointercancel=()=>{pts.clear();moved=true}
@@ -91,5 +94,6 @@ export function mapControls(canvas,position,drop,render,releaseControls){
  if(e.key==='+'||e.key==='=')zoom(1.55)
  if(e.key==='-')zoom(1/1.55)
  })
+ state.choose=()=>toggle(true,true)
  return state
 }

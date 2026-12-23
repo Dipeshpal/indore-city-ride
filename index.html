@@ -114,7 +114,7 @@
       text-decoration: none;
       font-size: 12px;
     }
-    #jump {width: 150px; max-width:100%}
+    #jump {position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
     select {
       font: inherit;
       color: white;
@@ -308,6 +308,7 @@ body>canvas.cursorIdle:last-child{cursor:none}
   <nav id="settings" aria-label="Ride settings">
     <strong id="menuTitle">Ride settings</strong>
     <button id="dismiss" aria-label="Close menu">&times;</button>
+    <button id="goto" aria-label="Choose a place on the map">Go to…</button>
     <select id="jump" aria-label="Jump to location">
       <option value="">Go to…</option>
       <option value="home">Rajwada</option>
