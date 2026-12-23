@@ -3,7 +3,8 @@ import {mapControls} from "./map.js";
 import { sound } from "./audio.js";
 import { indexWalls, wall, contact, velocity } from "./physics.js";
 import { HDRLoader } from "./node_modules/three/examples/jsm/loaders/HDRLoader.js";
-import { cycle, traffic, shading } from "./street.js";
+import { cycle, traffic, shading, pedestrian } from "./street.js";
+import { courtyard, insidePalace } from "./palace.js";
 import { decorate } from "./frontages.js";
 import { monuments } from "./monuments.js";
 import { quality, pipeline } from "./post.js";
@@ -543,7 +544,9 @@ for (let f = 0; f < 6; f++) {
     upper = f >= 3,
     c = upper ? plaster : basalt,
     edge = upper ? wood : trim;
-  block(6, 0, 18, 30, y, h, c);
+  // The ground storey leaves the gate passage open through to the chowk.
+  if (f) block(6, 0, 18, 30, y, h, c);
+  else for (const s of [-1, 1]) block(6, s * 9.05, 18, 12.1, y, h, c);
   if (f) ledge(15.1, 0, 31, y + h - 0.18, edge);
   else
     for (const side of [-1, 1])
@@ -637,10 +640,10 @@ for (const z of [-14, -9, -5, 0, 5, 9, 14]) {
 }
 block(15, 0, 0.09, 0.09, 30.5, 1.9, dark);
 face([15, 32.4, 0], [15, 31.6, 0], [15, 31.9, 1.5], 0xff6611);
-// Panelled timber door with scalloped trim.
-arch(15.1, 0, 0, 6.1, 9.24, trim);
-arch(15.2, 0, 0, 5.55, 8.98, shade);
-arch(15.3, 0, 0, 5.17, 8.72, 0x925037);
+// Scalloped tympanum above the open gateway; the passage runs beneath it.
+arch(15.1, 0, 5.9, 6.1, 3.34, trim);
+arch(15.2, 0, 5.9, 5.55, 3.08, shade);
+arch(15.3, 0, 5.9, 5.17, 2.82, 0x925037);
 // Cusped stone moulding and stepped jambs around the twin timber leaves.
 for(const side of [-1,1]){
   for(const [depth,width,color] of [[.38,.39,trim],[.47,.25,basalt],[.55,.12,trim]])
@@ -660,21 +663,19 @@ for(let k=0;k<108;k++){
   for(const [r,R,x,c] of [[2.57,2.72,15.57,shade],[2.72,2.89,15.6,trim],[2.89,3.07,15.47,basalt],[3.07,3.13,15.5,trim]])
     quad(point(k,r,x),point(k+1,r,x),point(k+1,R,x),point(k,R,x),c);
 }
-for (let i = 0; i < 6; i++)
-  for (let j = 0; j < 10; j++) {
-    const z = (i - 2.5) * 0.82,
-      y = 0.12 + j * 0.81;
-    if (y + 0.74 > 6.08 + Math.sqrt(6.6 - z * z)) continue;
-    block(15.36, z, 0.09, 0.73, y, 0.72, 0x693720);
-    block(15.43, z, 0.1, 0.6, y + 0.065, 0.6, 0xb06a42);
-    for (const s of [-1,1]){
-      block(15.487,z+s*.259,.027,.035,y+.099,.53,wood);
-      block(15.49,z,.03,.55,y+.36+s*.25,.035,wood);
+// The studded timber leaves stand open against the passage walls.
+for (const s of [-1, 1])
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 7; j++) {
+      const x = 14.7 - i * 0.82,
+        y = 0.12 + j * 0.81;
+      block(x, s * 2.78, 0.73, 0.09, y, 0.72, 0x693720);
+      block(x, s * 2.71, 0.6, 0.1, y + 0.065, 0.6, 0xb06a42);
+      block(x, s * 2.65, 0.092, 0.078, y + 0.314, 0.092, 0xd9a451);
     }
-    block(15.51,z,.078,.092,y+.314,.092,0xd9a451);
-    block(15.52, z + 0.32, 0.12, 0.09, y + 0.65, 0.1, dark);
-  }
-block(15.55, 0, 0.14, 0.11, 0, 8.63, wood);
+stoneAuto = false;
+courtyard({ block, arch, face, ring, vertices, paint, layers: { STONE, PLASTER }, windowBay, ledge });
+stoneAuto = true;
 block(20, 0, 10, 62, 0, 0.12, 0xb69e80);
 for (let i = -25; i <= 25; i++)
   if (Math.abs(i) > 2)
@@ -1065,8 +1066,15 @@ function stop() {
   v = 0;
   $("tour").textContent = "Start tour";
 }
+let walking = false,
+  stride = 0;
 function spawn(X = 42.25, Z = -45.54, A = -1.535) {
   stop();
+  if (walking) {
+    walking = false;
+    $("walk").textContent = "Park & walk";
+    $("bike").style.display = mode ? "none" : "";
+  }
   look = tilt = 0;
   x = X;
   z = Z;
@@ -1127,12 +1135,64 @@ function guide(dt) {
   yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.min(1, dt * 5);
   if (distance === length) stop();
 }
+// Park the bike and explore on foot; the palace interior is walk-only.
+const parked = { x: 0, z: 0, yaw: 0 },
+  visitor = pedestrian(4);
+visitor.visible = false;
+scene.add(visitor);
+function note(text) {
+  $("dropnote").textContent = text;
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => ($("dropnote").textContent = ""), 2200);
+}
+function walkable(X, Z) {
+  if (!inBounds(X, Z) || !safeCrossing(X, Z) || wall(X, Z, 0.26)) return false;
+  return insidePalace(X, Z, -46.4) || rideable(X, Z) || !wall(X, Z, 0.9);
+}
+function toggleWalk() {
+  if (tour) return;
+  if (!walking) {
+    if (Math.abs(v) > 1.5) return note("Slow down to park the bike");
+    Object.assign(parked, { x, z, yaw });
+    const sx = x + Math.cos(yaw) * 0.9, sz = z + Math.sin(yaw) * 0.9;
+    if (walkable(sx, sz)) (x = sx), (z = sz);
+    walking = true;
+    v = 0;
+  } else {
+    if (Math.hypot(x - parked.x, z - parked.z) > 3) return note("Walk back to your bike to ride");
+    x = parked.x;
+    z = parked.z;
+    yaw = parked.yaw;
+    walking = false;
+    v = 0;
+  }
+  $("walk").textContent = walking ? "Ride bike" : "Park & walk";
+  $("bike").style.display = mode || walking ? "none" : "";
+}
+function stroll(dt, actors) {
+  const held = (a, b) => Number(keys[a] || keys[b] || false),
+    pedal = held("w", "arrowup") - held("s", "arrowdown"),
+    target = pedal * (keys.shift ? 3.6 : 1.6) * (pedal < 0 ? 0.6 : 1);
+  v += (target - v) * Math.min(1, dt * 6);
+  yaw += (held("d", "arrowright") - held("a", "arrowleft")) * 2.4 * dt;
+  const X = x + Math.sin(yaw) * v * dt,
+    Z = z - Math.cos(yaw) * v * dt;
+  const clear = (px, pz) => walkable(px, pz) && !contact(px, pz, actors);
+  if (clear(X, Z)) (x = X), (z = Z);
+  else if (clear(X, z)) x = X;
+  else if (clear(x, Z)) z = Z;
+  else v = 0;
+}
+$("walk").onclick = () => {
+  if (mobile.matches) setMenu(false);
+  toggleWalk();
+};
 $("view").onclick = () => {
   mode = (mode + 1) % 3;
   air = mode === 2;
   look = tilt = 0;
   $("view").textContent = ["Full bike", "Aerial view", "First person"][mode];
-  $("bike").style.display = mode ? "none" : "";
+  $("bike").style.display = mode || walking ? "none" : "";
 };
 const mobile = matchMedia("(max-width:970px), (any-pointer:coarse)");
 const controls = [...document.querySelectorAll("[data-k]")];
@@ -1163,7 +1223,7 @@ mobile.addEventListener("change", layoutControls);
 $("menu").onclick = () => setMenu(true);
 $("shade").onclick = $("dismiss").onclick = () => setMenu(false);
 $("settings").addEventListener("click", e => {
-  if (mobile.matches && e.target.matches("#view,#tour,#bell,#landscape")) setMenu(false);
+  if (mobile.matches && e.target.matches("#view,#walk,#tour,#bell,#landscape")) setMenu(false);
 });
 $("jump").addEventListener("change", () => { if (mobile.matches) setMenu(false); });
 $("goto").onclick = () => {
@@ -1180,6 +1240,7 @@ onkeydown = (e) => {
   keys[k] = true;
   if (k === "v" && !e.repeat) $("view").click();
   if (k === "r") spawn();
+  if (k === "f" && !e.repeat) toggleWalk();
   if (k === "c") look = tilt = 0;
   if (k === " ") e.preventDefault();
 };
@@ -1426,6 +1487,7 @@ function frame(now) {
   impact = false;
   if (tour && keys[" "]) stop();
   if (tour) guide(dt);
+  else if (walking) stroll(dt, actors);
   else {
     const pedal = (touchBoost ? 1 : held("w", "arrowup")) - held("s", "arrowdown");
     steering +=
@@ -1478,7 +1540,7 @@ function frame(now) {
     }
   }
   audio(
-    v,
+    walking ? 0 : v,
     dt,
     actors.reduce(
       (a, o) =>
@@ -1494,6 +1556,7 @@ function frame(now) {
   $("locator").firstElementChild.style.transform = "rotate(" + yaw + "rad)";
   const road = nearest(x, z).road;
   $("street").textContent =
+    insidePalace(x, z, -46.4) ? (x < -3 ? "Rajwada courtyard" : "Rajwada gateway") :
     x > -69 && x < -13 && Math.abs(z+8)<4 ? "Gopal Mandir Road" :
     Math.hypot(x - 270.7, z + 102.2) < 28
       ? "Krishnapura Chhatris"
@@ -1567,7 +1630,8 @@ function frame(now) {
           (1 - T.MathUtils.smoothstep(nearGate, 6, 22)) *
           Math.max(0, -Math.sin(heading)) +
         tilt;
-  let back = chase ? 3.65 * Math.cos(angle) : 0;
+  const reach = walking ? 2.7 : 3.65;
+  let back = chase ? reach * Math.cos(angle) : 0;
   for (let d = 0.35; d < back; d += 0.15) {
     if (wall(x - Math.sin(heading) * d, z + Math.cos(heading) * d, 0.19)) {
       back = Math.max(0.3, d - 0.26);
@@ -1576,7 +1640,7 @@ function frame(now) {
   }
   cam.position.set(
     x - Math.sin(heading) * back,
-    height + (air ? 66 : chase ? 1.32 - 3.65 * Math.sin(angle) : 1.7),
+    height + (air ? 66 : chase ? (walking ? 1.55 : 1.32) - reach * Math.sin(angle) : walking ? 1.62 : 1.7),
     z + Math.cos(heading) * back,
   );
   // Lean the view into turns, more at speed.
@@ -1612,7 +1676,17 @@ function frame(now) {
     sun.target.position.set(sx, 0, sz);
   }
 
-  rider(x, height, z, yaw, v, dt, chase);
+  if (walking) {
+    rider(parked.x, ground(parked.x, parked.z), parked.z, parked.yaw, 0, dt, true, false);
+    visitor.visible = chase || air;
+    visitor.position.set(x, height, z);
+    visitor.rotation.y = -yaw;
+    stride += v * dt * 3.2;
+    visitor.userData.walk(Math.abs(v) > 0.1 ? stride : 0, clock);
+  } else {
+    visitor.visible = false;
+    rider(x, height, z, yaw, v, dt, chase);
+  }
 
   fronts(x, z);
   if (now - previousMap > 80) {

@@ -30,6 +30,10 @@ Gopal Mandir Road is part of the simplified Sarafa Street route in the base map.
 This reference pass covers the listed elevations. It does not establish
 building-by-building accuracy throughout the surrounding 2 km radius.
 
+## Gateway and courtyard
+
+On foot the rider can pass through the open gate into the inner chowk (palace.js). The passage, two-storey ranges with cusped-arch verandahs, timber jharokhas, merlons, the Ganesh niche on the far side and the central basin follow the general layout of public photographs of the courtyard. Dimensions (28 x 28 m courtyard, 18 m passage, about 10 m ranges) are estimates and have not yet been checked against interior Street View panoramas; treat bay counts and window positions as placeholders.
+
 ## In-game views
 
 [Palace](docs/views/homereview.jpg) / [East market](docs/views/shopsreview.jpg) / [Gopal Mandir Road](docs/views/gopalreview.jpg) / [Mobile landscape](docs/views/landscape.jpg)
