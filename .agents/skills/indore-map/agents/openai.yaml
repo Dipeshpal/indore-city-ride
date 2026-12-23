@@ -1,0 +1,3 @@
+interface:
+  display_name: "Indore Map"
+  short_description: "Update Indore streets and verify map evidence"
