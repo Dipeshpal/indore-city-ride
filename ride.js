@@ -1429,10 +1429,20 @@ function buildTile(id, data) {
   stoneAuto = false;
   // Ground under tiles beyond the base plane.
   const x0 = i * TILE, z0 = j * TILE;
-  if (x0 < -2450 || x0 + TILE > 4550 || z0 < -2400 || z0 + TILE > 2200) {
+  // Only the part outside the base plane, so the two never overlap and flicker.
+  const x1 = x0 + TILE, z1 = z0 + TILE, pieces = [];
+  const cx0 = Math.max(x0, -2450), cx1 = Math.min(x1, 4550);
+  if (z0 < -2400) pieces.push([x0, z0, x1, Math.min(z1, -2400)]);
+  if (z1 > 2200) pieces.push([x0, Math.max(z0, 2200), x1, z1]);
+  const mz0 = Math.max(z0, -2400), mz1 = Math.min(z1, 2200);
+  if (mz0 < mz1) {
+    if (x0 < -2450) pieces.push([x0, mz0, Math.min(x1, -2450), mz1]);
+    if (x1 > 4550) pieces.push([Math.max(x0, 4550), mz0, x1, mz1]);
+  }
+  if (cx0 > cx1 || pieces.length) {
     surface = 0;
     paint(PLASTER);
-    quad([x0, -0.02, z0 + TILE], [x0 + TILE, -0.02, z0 + TILE], [x0 + TILE, -0.02, z0], [x0, -0.02, z0], 0xddd2c5);
+    for (const [a, c, e, f] of pieces) quad([a, 0, f], [e, 0, f], [e, 0, c], [a, 0, c], 0xddd2c5);
     flush();
   }
   surface = 2;
@@ -1871,8 +1881,12 @@ function frame(now) {
   scene.fog.density = air ? 0.0016 : 0.0049;
   // Widen the lens with speed so boosts read as motion.
   const fov = (air ? 62 : chase ? 58 : 70) + (air ? 0 : Math.min(9, Math.abs(v) * 0.32));
-  if (Math.abs(cam.fov - fov) > 0.05) {
+  // A near plane matched to the view keeps depth precision for road paint
+  // a few centimetres above the ground; too small a value makes it flicker.
+  const near = air ? 4 : chase ? 0.2 : 0.08;
+  if (Math.abs(cam.fov - fov) > 0.05 || cam.near !== near) {
     cam.fov += (fov - cam.fov) * Math.min(1, dt * 4);
+    cam.near = near;
     cam.updateProjectionMatrix();
   }
   if (Math.hypot(x - lightX, z - lightZ) > 26) {

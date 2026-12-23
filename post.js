@@ -2,7 +2,7 @@ import * as T from "./node_modules/three/build/three.module.js";
 import {
   EffectComposer, RenderPass, EffectPass, Effect, BlendFunction,
   BloomEffect, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode,
-  VignetteEffect, NoiseEffect,
+  VignetteEffect,
 } from "./node_modules/postprocessing/build/index.js";
 import { N8AOPostPass } from "./node_modules/n8ao/dist/N8AO.js";
 
@@ -56,14 +56,12 @@ export function pipeline(gl, scene, cam, tier) {
   });
   ao.setQualityMode(tier === "high" ? "Medium" : "Low");
   composer.addPass(ao);
-  const grain = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: true });
-  grain.blendMode.opacity.value = 0.12;
   composer.addPass(new EffectPass(cam,
     new BloomEffect({ intensity: 0.55, luminanceThreshold: 0.92, luminanceSmoothing: 0.25, mipmapBlur: true }),
     new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }),
     new Grade(),
+    // No animated film grain: it changed every frame and read as flicker.
     new VignetteEffect({ offset: 0.32, darkness: 0.52 }),
-    grain,
   ));
   composer.addPass(new EffectPass(cam, new SMAAEffect({ preset: SMAAPreset.HIGH })));
   return {
