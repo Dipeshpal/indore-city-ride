@@ -12,7 +12,8 @@ Start tour takes you from Sarafa to Palasia via Rajwada, Krishnapura Chhatris, M
 - Drag to look around. Release for automatic centering or press C. V cycles through full bike, aerial and first person. R returns to Rajwada.
 - Click the map or press M for the full route. North is up. Gold indicates the tour and mint marks your heading.
 - Press B for the bicycle bell. Sound starts on interaction and can be muted.
-- Press F (or Park & walk) to park the bike and continue on foot; Shift jogs. The Rajwada gateway and courtyard are open to walkers only. Walk back to the bike and press F again to ride.
+- Press F (or Park & walk) to park the bike and continue on foot; Shift jogs. Near the Rajwada gate the button becomes Park at Rajwada: the bike goes into the marked two-wheeler bay and you start at the gate, free to walk through the passage into the courtyard. Walk back to the bike and press F again to ride.
+- On desktop a keyboard controls panel opens on load; any key closes it and H shows it again.
 - Use the Street View link near selected landmarks for a visual comparison. Elsewhere Google Maps opens the approximate rider location.
 
 ## Cinematic rendering

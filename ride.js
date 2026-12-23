@@ -61,6 +61,8 @@ new HDRLoader().load("assets/sky.hdr", (tex) => {
 // Poly Haven CC0 PBR sets: [file, metres per repeat, tint gain, grime].
 // Indices 0-2 match the ground, building and road surfaces.
 const wind = { value: 0 };
+// Two-wheeler bay on the Rajwada plaza, south of the gate.
+const PARK_BAY = { x: 23, z: -52.5 };
 const GROUND = 0, PLASTER = 1, ASPHALT = 2, BRICK = 3, STONE = 4, WORN = 5, WATER = 6;
 // Ripples for the river: tileable value noise turned into a normal map.
 function ripples() {
@@ -999,6 +1001,14 @@ function sign(text,x,y,z,angle,w,h,color){
   panel.position.set(x,y,z);panel.rotation.y=-angle;scene.add(panel);
 }
 monuments({face,block,ring,sign});
+// Marked two-wheeler bay on the plaza, south of the gate, where the bike is
+// left while visiting the palace on foot.
+paint(ASPHALT);
+for (const dz of [-1.6, 1.6]) block(PARK_BAY.x, PARK_BAY.z + dz, 3.4, 0.12, 0.02, 0.012, 0xf2eee0);
+block(PARK_BAY.x + 1.7, PARK_BAY.z, 0.12, 3.3, 0.02, 0.012, 0xf2eee0);
+paint(STONE);
+block(PARK_BAY.x + 2.2, PARK_BAY.z - 1.9, 0.08, 0.08, 0, 2.1, 0x3c4044);
+sign("P  Two-wheeler parking", PARK_BAY.x + 2.2, 2.35, PARK_BAY.z - 1.9, -Math.PI / 2, 1.5, 0.32, 0x1f4f9a);
 flush();
 scene.children.at(-1).castShadow = scene.children.at(-1).receiveShadow = true;
 // Pigeons in front of the palace, in the courtyard and by the Chhatris.
@@ -1089,7 +1099,8 @@ function stop() {
   v = 0;
   $("tour").textContent = "Start tour";
 }
-let walking = false,
+let offer = false,
+  walking = false,
   stride = 0;
 function spawn(X = 42.25, Z = -45.54, A = -1.535) {
   stop();
@@ -1160,6 +1171,7 @@ function guide(dt) {
 }
 // Park the bike and explore on foot; the palace interior is walk-only.
 const parked = { x: 0, z: 0, yaw: 0 },
+  atRajwada = () => x > 15.5 && x < 40 && Math.abs(z + 46.4) < 11,
   visitor = pedestrian(4);
 visitor.visible = false;
 scene.add(visitor);
@@ -1176,9 +1188,18 @@ function toggleWalk() {
   if (tour) return;
   if (!walking) {
     if (Math.abs(v) > 1.5) return note("Slow down to park the bike");
-    Object.assign(parked, { x, z, yaw });
-    const sx = x + Math.cos(yaw) * 0.9, sz = z + Math.sin(yaw) * 0.9;
-    if (walkable(sx, sz)) (x = sx), (z = sz);
+    if (atRajwada()) {
+      // Leave the bike in the marked bay and start at the gate steps.
+      Object.assign(parked, { x: PARK_BAY.x, z: PARK_BAY.z, yaw: -Math.PI / 2 });
+      x = 17.2;
+      z = -46.4;
+      yaw = -Math.PI / 2;
+      note("Bike parked at Rajwada. Walk in with W, press F by the bike to ride");
+    } else {
+      Object.assign(parked, { x, z, yaw });
+      const sx = x + Math.cos(yaw) * 0.9, sz = z + Math.sin(yaw) * 0.9;
+      if (walkable(sx, sz)) (x = sx), (z = sz);
+    }
     walking = true;
     v = 0;
   } else {
@@ -1189,6 +1210,8 @@ function toggleWalk() {
     walking = false;
     v = 0;
   }
+  offer = false;
+  $("walk").classList.remove("offer");
   $("walk").textContent = walking ? "Ride bike" : "Park & walk";
   $("bike").style.display = mode || walking ? "none" : "";
 }
@@ -1218,6 +1241,9 @@ $("view").onclick = () => {
   $("bike").style.display = mode || walking ? "none" : "";
 };
 const mobile = matchMedia("(max-width:970px), (any-pointer:coarse)");
+// Show the keyboard controls on desktop until the first key or click.
+if (!mobile.matches) $("keys").hidden = false;
+addEventListener("pointerdown", (e) => e.target.closest("#keys") || ($("keys").hidden = true));
 const controls = [...document.querySelectorAll("[data-k]")];
 const presses = new Map();
 function releaseControls() {
@@ -1260,6 +1286,8 @@ onkeydown = (e) => {
     return;
   }
   if (atlas.open) return;
+  if (k === "h" && !e.repeat) return ($("keys").hidden = !$("keys").hidden);
+  $("keys").hidden = true;
   keys[k] = true;
   if (k === "v" && !e.repeat) $("view").click();
   if (k === "r") spawn();
@@ -1511,12 +1539,15 @@ function frame(now) {
   if (tour && keys[" "]) stop();
   if (tour) guide(dt);
   else if (walking) stroll(dt, actors);
-  else if (Math.abs(z + 46.4) < 3.4 && x > 15.5 && x < 27 && Math.abs(v) < 6 && Math.sin(yaw) < -0.5) {
-    // Riding up to the gate parks the bike on the plaza; continue on foot.
-    v = 0;
-    toggleWalk();
-    note("Bike parked at the gate. Walk in with W, press F to ride again");
-  } else {
+  else {
+    // Near the gate, offer to park in the bay and visit the palace on foot.
+    const near = atRajwada() && Math.abs(v) < 6;
+    if (near !== offer) {
+      offer = near;
+      $("walk").classList.toggle("offer", near);
+      $("walk").textContent = near ? "Park at Rajwada" : "Park & walk";
+      if (near) note("Rajwada: press F or tap Park at Rajwada to walk inside");
+    }
     const pedal = (touchBoost ? 1 : held("w", "arrowup")) - held("s", "arrowdown");
     steering +=
       (held("d", "arrowright") - held("a", "arrowleft") - steering) *
