@@ -65,7 +65,7 @@ new HDRLoader().load("assets/sky.hdr", (tex) => {
 // Indices 0-2 match the ground, building and road surfaces.
 const wind = { value: 0 };
 // Two-wheeler bay on the Rajwada plaza, south of the gate.
-const PARK_BAY = { x: 23, z: -52.5 };
+const PARK_BAY = { x: 27, z: -52.5 };
 const GROUND = 0, PLASTER = 1, ASPHALT = 2, BRICK = 3, STONE = 4, WORN = 5, WATER = 6;
 // Ripples for the river: tileable value noise turned into a normal map.
 function ripples() {
@@ -1017,10 +1017,10 @@ monuments({face,block,ring,sign});
 // left while visiting the palace on foot.
 paint(ASPHALT);
 for (const dz of [-1.6, 1.6]) block(PARK_BAY.x, PARK_BAY.z + dz, 3.4, 0.12, 0.02, 0.012, 0xf2eee0);
-block(PARK_BAY.x + 1.7, PARK_BAY.z, 0.12, 3.3, 0.02, 0.012, 0xf2eee0);
+block(PARK_BAY.x - 1.7, PARK_BAY.z, 0.12, 3.3, 0.02, 0.012, 0xf2eee0);
 paint(STONE);
-block(PARK_BAY.x + 2.2, PARK_BAY.z - 1.9, 0.08, 0.08, 0, 2.1, 0x3c4044);
-sign("P  Two-wheeler parking", PARK_BAY.x + 2.2, 2.35, PARK_BAY.z - 1.9, -Math.PI / 2, 1.5, 0.32, 0x1f4f9a);
+block(PARK_BAY.x - 2.2, PARK_BAY.z - 1.9, 0.08, 0.08, 0, 2.1, 0x3c4044);
+sign("P  Two-wheeler parking", PARK_BAY.x - 2.2, 2.35, PARK_BAY.z - 1.9, -Math.PI / 2, 1.5, 0.32, 0x1f4f9a);
 flush();
 scene.children.at(-1).castShadow = scene.children.at(-1).receiveShadow = true;
 // Pigeons in front of the palace, in the courtyard and by the Chhatris.
@@ -1183,7 +1183,7 @@ function guide(dt) {
 }
 // Park the bike and explore on foot; the palace interior is walk-only.
 const parked = { x: 0, z: 0, yaw: 0 },
-  atRajwada = () => x > 15.5 && x < 40 && Math.abs(z + 46.4) < 11,
+  atRajwada = () => x > 12 && x < 50 && Math.abs(z + 46.4) < 18,
   visitor = pedestrian(4);
 visitor.visible = false;
 scene.add(visitor);
@@ -1201,8 +1201,9 @@ function toggleWalk() {
   if (!walking) {
     if (Math.abs(v) > 1.5) return note("Slow down to park the bike");
     if (atRajwada()) {
-      // Leave the bike in the marked bay and start at the gate steps.
-      Object.assign(parked, { x: PARK_BAY.x, z: PARK_BAY.z, yaw: -Math.PI / 2 });
+      // Leave the bike in the marked bay on the paved plaza, facing out so
+      // it can ride straight off, and start at the gate steps.
+      Object.assign(parked, { x: PARK_BAY.x, z: PARK_BAY.z, yaw: Math.PI / 2 });
       x = 17.2;
       z = -46.4;
       yaw = -Math.PI / 2;
@@ -1215,7 +1216,9 @@ function toggleWalk() {
     walking = true;
     v = 0;
   } else {
-    if (Math.hypot(x - parked.x, z - parked.z) > 3) return note("Walk back to your bike to ride");
+    // Anywhere on the Rajwada plaza counts as next to the bay.
+    const reach = Math.hypot(PARK_BAY.x - parked.x, PARK_BAY.z - parked.z) < 1 && atRajwada() ? 30 : 6;
+    if (Math.hypot(x - parked.x, z - parked.z) > reach) return note("Walk back to your bike to ride");
     x = parked.x;
     z = parked.z;
     yaw = parked.yaw;
@@ -1230,9 +1233,9 @@ function toggleWalk() {
 function stroll(dt, actors) {
   const held = (a, b) => Number(keys[a] || keys[b] || false),
     pedal = held("w", "arrowup") - held("s", "arrowdown"),
-    target = pedal * (keys.shift ? 3.6 : 1.6) * (pedal < 0 ? 0.6 : 1);
+    target = pedal * (keys.shift ? 6 : 2.8) * (pedal < 0 ? 0.6 : 1);
   v += (target - v) * Math.min(1, dt * 6);
-  yaw += (held("d", "arrowright") - held("a", "arrowleft")) * 2.4 * dt;
+  yaw += (held("d", "arrowright") - held("a", "arrowleft")) * 2.8 * dt;
   const X = x + Math.sin(yaw) * v * dt,
     Z = z - Math.cos(yaw) * v * dt;
   const clear = (px, pz) => walkable(px, pz) && !contact(px, pz, actors);
