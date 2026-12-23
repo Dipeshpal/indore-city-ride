@@ -8,15 +8,23 @@ Run `npm ci` and `npm start` with Node and Python 3 installed. Open http://127.0
 
 Start tour takes you from Sarafa to Palasia via Rajwada, Krishnapura Chhatris, Mahatma Gandhi Marg, Shastri Flyover and Regal. The speed selector sets the tour pace and manual top speed. Use Go to for individual stops.
 
-- WASD or arrows to ride. Space brakes, The default limit is 100 km/h. Hold W or the up arrow to accelerate. Shift temporarily restores the maximum if a lower speed is selected. Steering or pedalling takes over from the tour.
+- WASD or arrows to ride. Space brakes, The default limit is 60 km/h. Hold W or the up arrow to accelerate. Shift boosts to 100 km/h. Steering or pedalling takes over from the tour.
 - Drag to look around. Release for automatic centering or press C. V cycles through full bike, aerial and first person. R returns to Rajwada.
 - Click the map or press M for the full route. North is up. Gold indicates the tour and mint marks your heading.
 - Press B for the bicycle bell. Sound starts on interaction and can be muted.
 - Use the Street View link near selected landmarks for a visual comparison. Elsewhere Google Maps opens the approximate rider location.
 
+## Cinematic rendering
+
+The renderer uses ACES filmic tone mapping, warm directional sunlight, sky fill and textured relief. A generated window atlas batches the glazing by city sector. Tree placement checks the full crown against mapped buildings and custom frontage bounds before drawing. On mobile, open the ride menu to change destinations or go full screen.
+
 ## Geography and reuse
 
 Street and building data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). city.json is distributed under ODbL. Download the three extracts as [raw.json](https://api.openstreetmap.org/api/0.6/map.json?bbox=75.849,22.714,75.862,22.723), [east.json](https://api.openstreetmap.org/api/0.6/map.json?bbox=75.861,22.716,75.879,22.726) and [pal.json](https://api.openstreetmap.org/api/0.6/map.json?bbox=75.878,22.718,75.897,22.730), then run `node extract.cjs` followed by `python clear_roads.py` with Shapely 2 installed. Coordinates are approximate metres east and south from 22.718 N, 75.855 E. Route anchors use the current map snapshot and may require updating after OSM edits.
+
+See [Rajwada map coverage](RAJWADA-DATA.md) for the 2 km expansion, shop pins and regeneration steps. Zoom in on the full map for shop labels.
+
+Use **Go to** for Gopal Mandir Road, Bakshi Gali, East market or North market. See [street references](RAJWADA.md) for the individual viewpoints and modelling limits.
 
 The palace, garden, several shopfronts, Regal and Treasure Island were modelled using local references. Frontage widths, signs and tenant positions are approximate. Commercial names reflect visible historical signage, not a current business directory. Buildings outside these areas are procedural.
 

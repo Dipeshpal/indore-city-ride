@@ -13,7 +13,7 @@ with sync_playwright() as p:
  let edge=Infinity,hit=null,n=0
  for(let k=0;k<=l;k+=.35){
  const u=x+k*a/l,w=z+k*d/l
- if(u < -600 || u>4170 || w < -1250 || w>435)continue
+ if(!inBounds(u,w))continue
  for(let j=-width/2+.2;j<=width/2;j+=.35){
  const X=u+j*d/l,Z=w-j*a/l
  if(wall(X,Z,.23)){

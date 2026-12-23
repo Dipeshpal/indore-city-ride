@@ -5,8 +5,8 @@ export function mapControls(canvas,position,drop,render,releaseControls){
  let moved=false,prev,origin
  const clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
  function draw(){
- state.x=clamp(state.x,-600,4170)
- state.z=clamp(state.z,-1250,435)
+ state.x=clamp(state.x,-1985,4170)
+ state.z=clamp(state.z,-2047,1954)
  render()
  }
  function center(){
@@ -14,8 +14,8 @@ export function mapControls(canvas,position,drop,render,releaseControls){
  state.x=x;state.z=z;state.scale=2.5;draw()
  }
  function fit(){
- state.x=1760;state.z=-400
- state.scale=Math.min(canvas.clientWidth*2/5000,canvas.clientHeight*2/2050)
+ state.x=1092;state.z=-46
+ state.scale=Math.min(canvas.clientWidth*2/6600,canvas.clientHeight*2/4400)
  draw()
  }
  function toggle(open){

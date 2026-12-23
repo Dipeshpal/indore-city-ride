@@ -1,5 +1,5 @@
 // Coordinates in metres east and south. Each named frontage is individually placed.
-export function landmarks({ block, ring, face, sign, place, rand }) {
+export function landmarks({ block, ring, face, sign, place, rand, planting }) {
   const red = 0x9c4431,
     sand = 0xeacda0,
     iron = 0x323235,
@@ -7,6 +7,10 @@ export function landmarks({ block, ring, face, sign, place, rand }) {
     glass = 0x354855;
   const colors = [0x346c93, 0xb63d56, 0xe8ae3b, 0x438548, 0x865c97];
   function palm(x, z, h) {
+    const rises = Array.from({length:16}, () => rand() * 2);
+    planting.queue(x, z, 4.2, () => drawPalm(x, z, h, rises));
+  }
+  function drawPalm(x, z, h, rises) {
     ring(
       x,
       z,
@@ -37,7 +41,7 @@ export function landmarks({ block, ring, face, sign, place, rand }) {
       const a = j * 2.4,
         dx = Math.cos(a),
         dz = Math.sin(a),
-        rise = rand() * 2;
+        rise = rises[j];
       const point = (t, w) => [
         x + dx * t * 3.5 + w * dz,
         h + rise * t + 5 * t * (1 - t) - t * t - Math.abs(w) * 0.68,
@@ -245,7 +249,7 @@ export function landmarks({ block, ring, face, sign, place, rand }) {
     [-86.5, 6, 3, 0xb7a48a, "", red, 3],
     [-80.5, 6, 3, 0xe4b893, "", red, 2],
     [-74.6, 5.8, 3, 0xaaa8a0, "पवित्र पूजन सामग्री", 0x412b26, 2],
-    [-69.5, 4.4, 4, 0xe1c5b7, "AASRA", 0x62504a, 1],
+    [-69.5, 4.4, 4, 0xe1c5b7, "", 0x62504a, 1],
     [-65.1, 4.4, 4, 0xc88e6c, "", 0x7f3633, 1],
     [-60.65, 4.5, 4, 0xe1d2bd, "राज ज्वेलर्स", 0x35558a, 1],
     [-56, 4.8, 4, 0xc9917d, "", 0x904826, 2],
@@ -341,7 +345,6 @@ export function landmarks({ block, ring, face, sign, place, rand }) {
   });
   sign("USHA", 36.65, 2.54, -7.18, Math.PI - 0.32, 6.4, 0.82, 0xb12e21);
   sign("orient", 36.65, 3.74, -7.18, Math.PI - 0.32, 6.4, 1, 0xcf552c);
-  sign("Indo Thai", 67.3, 8.2, -103.1, 0, 6.1, 1.24, 0x2a5884);
   // Treasure Island facade facing MG Road
   const angle = Math.PI - 0.26;
   place(2412, -397, angle, () => {

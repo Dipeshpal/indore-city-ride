@@ -4,6 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1,viewport-fit=cover"
   /><title>Indore • City Ride</title>
+  <link rel="icon" href="data:," />
   <style>
     body {
       margin: 0;
@@ -113,6 +114,7 @@
       text-decoration: none;
       font-size: 12px;
     }
+    #jump {width: 150px; max-width:100%}
     select {
       font: inherit;
       color: white;
@@ -224,7 +226,7 @@
   #map:not(.large){width:var(--mini);top:var(--top);bottom:auto;right:var(--right);left:auto;border-radius:15px}
   footer{position:fixed;top:calc(var(--top) + var(--mini)*.75 + 2px);bottom:auto;right:var(--right);left:auto;font-size:10px;background:#102322bd;border-radius:6px;padding:2px 4px;z-index:2}
   footer a{font-size:0}
-  footer a:after{content:"? OpenStreetMap";font-size:10px}
+  footer a:after{content:"\00a9  OpenStreetMap";font-size:10px}
   #bike{width:min(45vw,80dvh)}
   #touch{
     position:fixed;bottom:var(--base);left:var(--left);right:var(--right);
@@ -280,6 +282,10 @@
 @media(orientation:portrait) and (any-pointer:coarse){
   #rotateTip{display:block;top:calc(var(--top) + 111px);font-size:12px;padding:7px 12px;white-space:nowrap}
 }
+@media(min-width:971px) and (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)){
+  #touch{display:none}
+  #map:not(.large),#dash{bottom:42px}
+}
 </style>
   <script type="importmap">
     { "imports": { "three": "./node_modules/three/build/three.module.js" } }
@@ -294,12 +300,14 @@
   <div id="shade"></div>
   <nav id="settings" aria-label="Ride settings">
     <strong id="menuTitle">Ride settings</strong>
-    <button id="dismiss" aria-label="Close menu">?</button>
+    <button id="dismiss" aria-label="Close menu">&times;</button>
     <select id="jump" aria-label="Jump to location">
       <option value="">Go to…</option>
       <option value="home">Rajwada</option>
       <option value="garden">Rajwada garden</option>
+      <option value="gopal">Gopal Mandir Road</option>
       <option value="shops">East market</option>
+      <option value="bakshi">Bakshi Gali</option>
       <option value="north">North market</option>
       <option value="bank">ICICI Bank</option>
       <option value="ti">TI Mall</option>

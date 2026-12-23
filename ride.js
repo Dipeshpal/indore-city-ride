@@ -1,3 +1,4 @@
+import { glazing } from "./cinema.js";
 import {mapControls} from "./map.js";
 import { sound } from "./audio.js";
 import { indexWalls, wall, contact, velocity } from "./physics.js";
@@ -6,10 +7,22 @@ import { cycle, traffic } from "./street.js";
 import { decorate } from "./frontages.js";
 import { monuments } from "./monuments.js";
 import * as T from "./node_modules/three/build/three.module.js";
-const { b, r, water, east } = await (await fetch("city.json")).json();
+const [city, expansion] = await Promise.all(["city.json","expansion.json"].map(async file => {
+  const response = await fetch(file);
+  if (!response.ok) throw new Error("Cannot load " + file);
+  return response.json();
+}));
+const {water,east}=city;
+const replaced=new Set(expansion.remove);
+const b=city.b.filter((_,i)=>!replaced.has(i)).concat(expansion.b);
+const r=city.r.concat(expansion.r);
+const inBounds=(x,z)=>(x>=-600 && x<=4170 && z>=-1250 && z<=435) ||
+  (x-15)**2+(z+46.4)**2<=2000**2;
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(75, 1, 0.08, 1400),
   gl = new T.WebGLRenderer({ antialias: true });
+gl.toneMapping = T.ACESFilmicToneMapping;
+gl.toneMappingExposure = 1.08;
 document.body.append(gl.domElement);
 onresize = () => {
   cam.aspect = innerWidth / innerHeight;
@@ -22,7 +35,7 @@ scene.background = new T.Color(0xffeed6);
 new HDRLoader().load("assets/sky.hdr", (tex) => {
   tex.mapping = T.EquirectangularReflectionMapping;
   scene.background = tex;
-  scene.backgroundIntensity = 0.54;
+  scene.backgroundIntensity = 0.39;
 });
 const textures = ["pavement_03", "rough_plaster_03", "asphalt_02"].map(
   (name) => {
@@ -33,8 +46,8 @@ const textures = ["pavement_03", "rough_plaster_03", "asphalt_02"].map(
   },
 );
 let surface = 0;
-scene.fog = new T.FogExp2(0xffeed6, 0.007);
-const sun = new T.DirectionalLight(0xffedcc, 2.24);
+scene.fog = new T.FogExp2(0xf8dec3, 0.005);
+const sun = new T.DirectionalLight(0xffd39a, 3.15);
 gl.shadowMap.enabled = true;
 gl.shadowMap.type = T.PCFShadowMap;
 gl.shadowMap.autoUpdate = false;
@@ -54,7 +67,7 @@ sun.shadow.normalBias = 0.035;
 scene.add(sun.target);
 let lightX = Infinity,
   lightZ = Infinity;
-scene.add(sun, new T.HemisphereLight(0xfffaff, 0xffd6be, 1.32));
+scene.add(sun, new T.HemisphereLight(0xd5e6ff, 0xffd3b6, 1.47));
 const vertices = [],
   colors = [],
   segments = [];
@@ -90,7 +103,7 @@ function solid(p, h, c, y = 0) {
     quad([x, y, z], [u, y, v], top[j], top[i], c);
   }
 }
-block(1500, -200, 6500, 4000, -1, 1, 0xddd2c5);
+block(1050, -100, 7000, 4600, -1, 1, 0xddd2c5);
 let seed = 987;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const palette = [
@@ -103,11 +116,15 @@ function flush() {
 }
 flush();
 surface = 1;
+const sectorStart = scene.children.length;
+const glass = glazing(scene);
+const sectorOf = p => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
 let sector;
-for (const [points, levels] of b.sort((a, b) => a[0][0][0] - b[0][0][0])) {
-  const key = Math.floor(points[0][0] / 160);
+for (const [points, levels] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
+  const key = sectorOf(points);
   if (key !== sector) {
     flush();
+    glass.flush();
     sector = key;
   }
   const p = points.slice(0, -1);
@@ -122,26 +139,20 @@ for (const [points, levels] of b.sort((a, b) => a[0][0][0] - b[0][0][0])) {
   const h = 3.2 * (levels || Math.floor(1.5 + rand() * 3)),
     c = palette[Math.floor(rand() * palette.length)];
   solid(p, h, c);
+  const sign = T.ShapeUtils.isClockWise(p.map((v) => new T.Vector2(...v))) ? -1 : 1;
   for (let i = 0; i < p.length; i++) {
     const [x, z] = p[i],
       [u, v] = p[(i + 1) % p.length],
       l = Math.hypot(x - u, z - v);
-    if (
-      l < 2 ||
-      (Math.hypot(x, z) > 510 &&
-        Math.abs(z + Math.max(205, x * 0.28 - 265)) > 100)
-    )
-      continue;
-    const sign = T.ShapeUtils.isClockWise(p.map((v) => new T.Vector2(...v)))
-        ? -1
-        : 1,
-      count = Math.ceil(l / 3.3);
+    if (l < 2) continue;
+    const detailed = Math.hypot(x,z)<510 || Math.abs(z+Math.max(205,x*.28-265))<100;
+    const count = Math.min(20, Math.ceil(l / (detailed ? 3.3 : 5)));
     for (let j = 0; j < count; j++) {
       const X = x + ((u - x) * (j + 0.5)) / count,
         Z = z + ((v - z) * (j + 0.5)) / count;
       const dx = (0.26 * (u - x)) / count,
         dz = (0.26 * (v - z)) / count;
-      for (let y = 1.2; y < h - 1; y += 3.2) {
+      for (let y = 1.2; y < Math.min(h - 1, 32); y += 3.2) {
         const start = vertices.length;
         if (
           l > 3 &&
@@ -172,13 +183,7 @@ for (const [points, levels] of b.sort((a, b) => a[0][0][0] - b[0][0][0])) {
               0xe7ceb7,
             );
         }
-        quad(
-          [X - dx, y, Z - dz],
-          [X + dx, y, Z + dz],
-          [X + dx, y + 1.35, Z + dz],
-          [X - dx, y + 1.35, Z - dz],
-          j % 4 === 2 ? 0x464946 : 0x35454c,
-        );
+        glass.pane(X + sign*.05*(v-z)/l, y, Z - sign*.05*(u-x)/l, dx, dz);
         for (let k = start; k < vertices.length; k += 3) {
           vertices[k] += (sign * 0.045 * (v - z)) / l;
           vertices[k + 2] -= (sign * 0.045 * (u - x)) / l;
@@ -187,7 +192,10 @@ for (const [points, levels] of b.sort((a, b) => a[0][0][0] - b[0][0][0])) {
     }
   }
 }
+glass.flush();
 flush();
+const districts = scene.children.slice(sectorStart);
+for(const mesh of districts) mesh.geometry.computeBoundingSphere();
 surface = 2;
 function deck(X) {
   return Math.max(0, Math.min(8, (X - 1169.2) * 0.05, (1622 - X) * 0.05));
@@ -307,9 +315,9 @@ function arch(x, z, y, w, h, c) {
 
 // Rajwada. Work in local coordinates about the gateway centre.
 const facadeStart = vertices.length;
-const basalt = 0x90806c,
+const basalt = 0x857e74,
   trim = 0xb4a08a,
-  plaster = 0xf2dbab,
+  plaster = 0xf1dcaf,
   wood = 0x532b29,
   shutter = 0x843e32,
   shade = 0x281e1c;
@@ -345,6 +353,11 @@ function windowBay(x, z, y, w, h, open, upper) {
       );
     }
   }
+  if (!open) for (const side of [-1,1]) {
+    for(let j=0;j<6;j++)
+      block(x+.156,z+side*w*.21,.035,w*.28,y+.38+j*(h-.95)/6,.048,wood);
+    block(x+.172,z+side*w*.08,.042,.052,y+h*.41,.11,gold);
+  }
   block(x + 0.1, z, 0.42, w + 0.13, y - 0.03, 0.14, frame);
 }
 function gallery(x, z, y, w, n, c) {
@@ -364,6 +377,17 @@ function gallery(x, z, y, w, n, c) {
 for (const side of [-1, 1]) {
   const z = side * 24;
   block(4, z, 20, 18, 0, 5.8, basalt);
+  // Dark, staggered masonry courses below the limewashed wings.
+  for(let row=0;row<14;row++){
+    const y=.13+row*.4;
+    for(let col=0;col<23;col++){
+      const a=Math.max(-9,-9+col*.82-(row%2)*.41);
+      const b=Math.min(9,-9+(col+1)*.82-(row%2)*.41);
+      if(b-a<.04)continue;
+      const tint=[0x71695f,0x84776b,0x7d7065,0x746859][(col*3+row*7+row*col)%4];
+      quad([14.012,y,z+a],[14.012,y,z+b-.025],[14.012,y+.373,z+b-.025],[14.012,y+.373,z+a],tint);
+    }
+  }
   block(4, z, 20, 18, 5.8, 9.5, plaster);
   for (const y of [5.8, 12.4, 15.25]) block(14, z, 0.62, 18, y, 0.22, cream);
   for (let j = -2; j <= 2; j++) {
@@ -396,6 +420,16 @@ for (let f = 0; f < 6; f++) {
       [h, 0],
     ];
     ring(15, z, y, 3.62, profile, c, 32);
+    if(!f) {
+      for(let row=0;row<11;row++){
+        const base=.18+row*.48;
+        ring(15,z,base,3.627,[[0,1],[.014,1]],0x635d55,32);
+        for(let k=-7;k<8;k+=2){
+          const a=(k+(row%2))*Math.PI/16;
+          block(15+3.626*Math.cos(a),z+3.626*Math.sin(a),.018,.018,base,.477,0x635d55);
+        }
+      }
+    }
     ring(
       15,
       z,
@@ -467,9 +501,24 @@ face([15, 32.4, 0], [15, 31.6, 0], [15, 31.9, 1.5], 0xff6611);
 arch(15.1, 0, 0, 6.1, 9.24, trim);
 arch(15.2, 0, 0, 5.55, 8.98, shade);
 arch(15.3, 0, 0, 5.17, 8.72, 0x925037);
-for (let j = 0; j < 13; j++) {
-  const a = (j * Math.PI) / 12;
-  arch(15.24, 2.69 * Math.cos(a), 5.91 + 2.69 * Math.sin(a), 0.47, 0.45, trim);
+// Cusped stone moulding and stepped jambs around the twin timber leaves.
+for(const side of [-1,1]){
+  for(const [depth,width,color] of [[.38,.39,trim],[.47,.25,basalt],[.55,.12,trim]])
+    block(15+depth,side*2.86,.13,width,0,6.06,color);
+  block(15.45,side*2.91,.47,.62,0,.48,trim);
+  block(15.45,side*2.91,.42,.6,5.86,.23,trim);
+  for(let k=0;k<3;k++)
+    block(15.61,side*1.34,.055,.63,3.24+k*.075,.035,0xe6ca8d);
+  block(15.56,side*1.34,.04,.69,3.13,.43,0x344d94);
+}
+for(let k=0;k<108;k++){
+  const point=(i,r,x)=>{
+    const a=i*Math.PI/108;
+    const radius=r+.14*Math.sin((i%12)*Math.PI/12);
+    return [x,6.05+radius*Math.sin(a),radius*Math.cos(a)];
+  };
+  for(const [r,R,x,c] of [[2.57,2.72,15.57,shade],[2.72,2.89,15.6,trim],[2.89,3.07,15.47,basalt],[3.07,3.13,15.5,trim]])
+    quad(point(k,r,x),point(k+1,r,x),point(k+1,R,x),point(k,R,x),c);
 }
 for (let i = 0; i < 6; i++)
   for (let j = 0; j < 10; j++) {
@@ -478,6 +527,11 @@ for (let i = 0; i < 6; i++)
     if (y + 0.74 > 6.08 + Math.sqrt(6.6 - z * z)) continue;
     block(15.36, z, 0.09, 0.73, y, 0.72, 0x693720);
     block(15.43, z, 0.1, 0.6, y + 0.065, 0.6, 0xb06a42);
+    for (const s of [-1,1]){
+      block(15.487,z+s*.259,.027,.035,y+.099,.53,wood);
+      block(15.49,z,.03,.55,y+.36+s*.25,.035,wood);
+    }
+    block(15.51,z,.078,.092,y+.314,.092,0xd9a451);
     block(15.52, z + 0.32, 0.12, 0.09, y + 0.65, 0.1, dark);
   }
 block(15.55, 0, 0.14, 0.11, 0, 8.63, wood);
@@ -501,10 +555,18 @@ for (let i = facadeStart + 2; i < vertices.length; i += 3) vertices[i] -= 46.4;
 // Outer edges of the paired carriageways share one deck across the Kanh.
 // Centre, heading vector, half length and half width in local metres.
 const crossings = [
-  [333,-190,54,-20,18,10.6], // MG Marg
+  [333,-190,54,-20,18,11], // MG Marg
   [443.5,-61,12,32,19,11.7], // River Side Road
   [622,182,60,3.6,22,9.5], // Jawahar Marg
   [662,297.5,24,3.7,18,3.1],
+  [390.1,-603.9,-44.9,26.4,21,5.3],
+  [393.2,-1118.3,72,-.8,20,4.4],
+  [683.3,-1621.6,45.2,69.8,24,5.4],
+  [943.7,504.9,31.1,53.6,24,5.4],
+  [1202.5,558.4,62.7,11.1,28,4.4],
+  [1278.9,614.9,13,-26,22,3.4],
+  [1042,304.3,-3.5,-57.3,23,3.4],
+  [1212.3,570.7,-50.8,-9.6,28,4.4],
 ].map(([x,z,a,d,length,width])=>{
   const l=Math.hypot(a,d), dx=a/l, dz=d/l;
   const point=(t,w)=>[x+dx*t-dz*w,z+dz*t+dx*w];
@@ -514,11 +576,24 @@ const crossings = [
   slab(-length,length,-width,width,0,.024,0x888889);
   for(const side of [-1,1]){
     const edge=side*width;
-    slab(-length,length,edge-.15,edge+.15,.024,.79,0xaaa598);
-    slab(-length,length,edge-.19,edge+.19,.814,.09,0xe2dac4);
-    for(let t=-length;t<length;t+=1.5)
-      slab(t,Math.min(length,t+1.5),edge-.17,edge+.17,.04,.24,
+    // Leave openings at junctions where the approach turns into the parapet.
+    const nearby=segments.filter(s=>Math.hypot(s.x-x,s.z-z)<s.l+length+width+10);
+    for(let t=-length;t<length;t+=1.5){
+      const end=Math.min(length,t+1.5);
+      const [X,Z]=point((t+end)/2,edge);
+      const intrudes=nearby.some(s=>{
+        // Parallel traffic shares the deck and needs a continuous outside wall.
+        if(Math.abs(s.a*dz-s.d*dx)/s.l<.22)return false;
+        const a=X-s.x,b=Z-s.z;
+        const f=T.MathUtils.clamp((a*s.a+b*s.d)/(s.l*s.l),0,1);
+        return Math.hypot(a-f*s.a,b-f*s.d)<s.width/2+.5;
+      });
+      if(intrudes)continue;
+      slab(t,end,edge-.15,edge+.15,.024,.79,0xaaa598);
+      slab(t,end,edge-.19,edge+.19,.814,.09,0xe2dac4);
+      slab(t,end,edge-.17,edge+.17,.04,.24,
         Math.round((t+length)/1.5)%2 ? 0x292825 : 0xf3b52d);
+    }
   }
   return {x,z,dx,dz,length,width};
 });
@@ -530,9 +605,8 @@ for (const path of water)
       [u, v] = path[i],
       len = Math.hypot(u - x, v - z);
     if (!len) continue;
-    if(Math.min(x,u)<4186 && Math.max(x,u)>-616 && Math.min(z,v)<451 && Math.max(z,v)>-1266)
-      channel.push({x,z,dx:u-x,dz:v-z,len2:len*len});
-    if (x > 730 || Math.abs(z) > 575) continue;
+    if(Math.min(x,u)>2100 || Math.max(x,u)<-2100 || Math.min(z,v)>2060 || Math.max(z,v)<-2150)continue;
+    channel.push({x,z,dx:u-x,dz:v-z,len2:len*len});
     const edge = (a, b, d) => [
       a + (d * (v - z)) / len,
       0.014,
@@ -700,7 +774,11 @@ function batch(start, end, offset) {
   scene.add(
     new T.Mesh(
       g,
-      new T.MeshLambertMaterial({
+      new T.MeshPhongMaterial({
+        bumpMap: textures[surface],
+        bumpScale: [0.085, 0.045, 0.055][surface],
+        shininess: surface === 2 ? 15 : 6,
+        specular: surface === 2 ? 0x252322 : 0x12100e,
         side: T.DoubleSide,
         vertexColors: true,
         map: textures[surface],
@@ -719,6 +797,7 @@ scene.traverse((o) => {
 const tracks = [sarafa, r.find(([, n]) => n === "Rajwada Square")[0], east];
 const fronts = decorate({
   scene,
+  buildings: b,
   block,
   vertices,
   tracks,
@@ -788,7 +867,6 @@ const places = [
   [806, -109, "Ranipura Main Road"],
   [704, -278, "Novelty Market"],
   [773, -135, "Kothari Market"],
-  [1692, -275, "Bombay Boot House"],
   [1058, -89, "Gujarati Girls School"],
   [1521, -200, "Regal Police Office"],
 ];
@@ -816,7 +894,7 @@ function stop() {
   v = 0;
   $("tour").textContent = "Start tour";
 }
-function spawn(X = 36.25, Z = -45.54, A = -1.535) {
+function spawn(X = 42.25, Z = -45.54, A = -1.535) {
   stop();
   look = tilt = 0;
   x = X;
@@ -826,8 +904,10 @@ function spawn(X = 36.25, Z = -45.54, A = -1.535) {
 spawn();
 const starts = {
   home: [],
-  shops: [90.6, -58.7, 1.57],
-  north: [61, -98, 0],
+  gopal: [-40,-8,1.57],
+  shops: [85, -71, 1.57],
+  north: [61, -92, 0],
+  bakshi: [124, -98, -1.07],
   garden: [36.2, -52, 1.57],
   bank: [59, -8, -2.68],
   ti: [2420, -427.5, -2.89],
@@ -837,8 +917,17 @@ const starts = {
   regal: [1664, -244, 2.09],
   palasia: [3221.8, -647.8, 1.76],
 };
+const destinations = document.createElement("optgroup");
+destinations.label = "Mapped shops";
+const shopStops = [...expansion.shops].sort((a,b)=>a[2].localeCompare(b[2],"en-IN"));
+shopStops.forEach(([, , name],i)=>destinations.append(new Option(name, "shop-"+i)));
+$("jump").append(destinations);
 $("jump").onchange = (e) => {
-  if (e.target.value) spawn(...starts[e.target.value]);
+  const id=e.target.value;
+  if (id.startsWith("shop-")) {
+    const [X,Z]=shopStops[Number(id.slice(5))];
+    drop(X,Z);
+  } else if (id) spawn(...starts[id]);
   e.target.value = "";
 };
 $("tour").onclick = () => {
@@ -936,10 +1025,22 @@ for (const el of controls) {
     el.classList.toggle("held", keys[el.dataset.k]);
   };
 }
+// Keep an 18 m margin around each road, wider than the rideable verge.
+const roadsByCell=new Map();
+const cell=n=>Math.floor(n/48);
+for(const road of segments){
+  const {x,z,a,d}=road;
+  for(let i=cell(Math.min(x,x+a)-18);i<=cell(Math.max(x,x+a)+18);i++)
+    for(let j=cell(Math.min(z,z+d)-18);j<=cell(Math.max(z,z+d)+18);j++){
+      const id=i*65536+j;
+      if(!roadsByCell.has(id))roadsByCell.set(id,[]);
+      roadsByCell.get(id).push(road);
+    }
+}
 function nearest(X, Z) {
   let best = Infinity,
     road;
-  for (const s of segments) {
+  for (const s of roadsByCell.get(cell(X)*65536+cell(Z)) ?? segments) {
     const u = X - s.x,
       w = Z - s.z,
       t = T.MathUtils.clamp((u * s.a + w * s.d) / (s.l * s.l), 0, 1);
@@ -965,7 +1066,7 @@ function safeCrossing(X,Z) {
   return true;
 }
 function rideable(X, Z) {
-  if(X < -600 || X > 4170 || Z < -1250 || Z > 435 || !safeCrossing(X,Z))return false;
+  if(!inBounds(X,Z) || !safeCrossing(X,Z))return false;
   const { best, road } = nearest(X, Z);
   if (road.name === "Shastri Flyover") return best < -0.34;
   if (X > 24 && X < 99 && Z > -105 && Z < 0) {
@@ -978,13 +1079,13 @@ function rideable(X, Z) {
 const board = $("map");
 let noteTimer
 function drop(X,Z){
- X=T.MathUtils.clamp(X,-599,4169)
- Z=T.MathUtils.clamp(Z,-1249,434)
+ X=T.MathUtils.clamp(X,-1985,4170)
+ Z=T.MathUtils.clamp(Z,-2046.4,1953.6)
  const candidates=[]
  for(const road of segments){
   const t=T.MathUtils.clamp(((X-road.x)*road.a+(Z-road.z)*road.d)/(road.l*road.l),0,1)
   const u=road.x+t*road.a,w=road.z+t*road.d
-  if(u< -599||u>4169||w< -1249||w>434)continue
+  if(!inBounds(u,w))continue
   candidates.push({u,w,road,dist:Math.hypot(X-u,Z-w)})
  }
  candidates.sort((a,b)=>a.dist-b.dist)
@@ -1046,8 +1147,10 @@ function map() {
   stroke(path, 5, "#ffc358");
   ctx.font = "bold " + (big ? 24 : 25) + "px system-ui";
   ctx.textAlign = "center";
-  const zoomNames=big&&scale>4?[[63,-60,"Rajwada garden"],[96,-61,"Raj Jewellers"],[53,-6,"ICICI Bank"],[61,-104,"Hotel Malak"]]:[]
-  for (const [i, pt] of [...places,...zoomNames].entries()) {
+  const zoomNames=big&&scale>4?[[-40,-8,"Gopal Mandir Road"],[63,-60,"Rajwada garden"],[96,-61,"Raj Jewellers"],[53,-6,"ICICI Bank"],[61,-104,"Hotel Malak"]]:[]
+  const labels=[];
+  const shops=big && scale>1.1 ? expansion.shops : [];
+  for (const [i, pt] of [...places,...zoomNames,...shops].entries()) {
     const [a, b] = point(pt);
     if (a < 0 || a > W || b < 0 || b > H) continue;
     ctx.fillStyle = "#ffbd50";
@@ -1056,6 +1159,9 @@ function map() {
     ctx.fill();
     const X = Math.max(94, Math.min(W - 94, a)),
       Y = Math.max(28, Math.min(H - 6, b + (i % 2 ? -29 : 46)));
+    const half=ctx.measureText(pt[2]).width/2+8;
+    if(labels.some(([u,v,w])=>Math.abs(X-u)<half+w&&Math.abs(Y-v)<33))continue;
+    labels.push([X,Y,half]);
     ctx.strokeStyle = "#132d2b";
     ctx.lineWidth = 7;
     ctx.strokeText(pt[2], X, Y);
@@ -1169,11 +1275,7 @@ function frame(now) {
         contact(fx, fz, actors) ||
         contact(X, Z, actors) ||
         !rideable(X, Z) ||
-        !safeCrossing(fx, fz) ||
-        X < -600 ||
-        X > 4170 ||
-        Z < -1250 ||
-        Z > 435
+        !safeCrossing(fx, fz)
       ) {
         impact = Math.abs(v) > 1.5;
         v = 0;
@@ -1200,6 +1302,7 @@ function frame(now) {
   $("locator").firstElementChild.style.transform = "rotate(" + yaw + "rad)";
   const road = nearest(x, z).road;
   $("street").textContent =
+    x > -69 && x < -13 && Math.abs(z+8)<4 ? "Gopal Mandir Road" :
     Math.hypot(x - 270.7, z + 102.2) < 28
       ? "Krishnapura Chhatris"
       : Math.hypot(x - 1681, z + 237) < 48
@@ -1223,6 +1326,8 @@ function frame(now) {
       ? "Street View \u2197"
       : "Google Maps \u2197";
   const views = [
+    [-40,-8,1.57,"yGfpVxowfgZk56aY_gqyPA"],
+    [124,-98,-1.07,"D_QdoSREg-BuyxcfoS6H4A"],
     [36, -52, 1.57, "sk-PwkSegsqD7jU0yVrKXg"],
     [90, -59, 1.57, "sLPu_btXgjn3XEMpovMiaw"],
     [90, -69, 1.57, "-RIFZfNd7xhvwHc4HAaoGQ"],
@@ -1266,8 +1371,8 @@ function frame(now) {
         0.145 *
           (1 - T.MathUtils.smoothstep(Math.hypot(x - 61, z + 98), 8, 25)) *
           Math.max(0, Math.cos(heading)) +
-        0.388 *
-          (1 - T.MathUtils.smoothstep(nearGate, 3, 18)) *
+        0.435 *
+          (1 - T.MathUtils.smoothstep(nearGate, 6, 22)) *
           Math.max(0, -Math.sin(heading)) +
         tilt;
   let back = chase ? 3.65 * Math.cos(angle) : 0;
@@ -1283,11 +1388,16 @@ function frame(now) {
     z + Math.cos(heading) * back,
   );
   cam.rotation.set(angle, air ? 0 : -heading, 0, "YXZ");
-  scene.fog.density = air ? 0.0016 : 0.006;
+  scene.fog.density = air ? 0.0016 : 0.0049;
   if (Math.hypot(x - lightX, z - lightZ) > 26) {
     lightX = x;
     lightZ = z;
-    sun.position.set(x + 62, 118, z + 45);
+    // Fog already hides distant blocks. Cull their windows and shadow draws too.
+    for(const mesh of districts){
+      const {center,radius}=mesh.geometry.boundingSphere;
+      mesh.visible = Math.hypot(x-center.x,z-center.z) < 520+radius;
+    }
+    sun.position.set(x + 84, 69, z + 72);
     sun.target.position.set(x, 0, z);
     gl.shadowMap.needsUpdate = true;
   }
