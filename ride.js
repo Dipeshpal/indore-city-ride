@@ -867,7 +867,6 @@ const places = [
   [806, -109, "Ranipura Main Road"],
   [704, -278, "Novelty Market"],
   [773, -135, "Kothari Market"],
-  [1692, -275, "Bombay Boot House"],
   [1058, -89, "Gujarati Girls School"],
   [1521, -200, "Regal Police Office"],
 ];
@@ -918,8 +917,17 @@ const starts = {
   regal: [1664, -244, 2.09],
   palasia: [3221.8, -647.8, 1.76],
 };
+const destinations = document.createElement("optgroup");
+destinations.label = "Mapped shops";
+const shopStops = [...expansion.shops].sort((a,b)=>a[2].localeCompare(b[2],"en-IN"));
+shopStops.forEach(([, , name],i)=>destinations.append(new Option(name, "shop-"+i)));
+$("jump").append(destinations);
 $("jump").onchange = (e) => {
-  if (e.target.value) spawn(...starts[e.target.value]);
+  const id=e.target.value;
+  if (id.startsWith("shop-")) {
+    const [X,Z]=shopStops[Number(id.slice(5))];
+    drop(X,Z);
+  } else if (id) spawn(...starts[id]);
   e.target.value = "";
 };
 $("tour").onclick = () => {

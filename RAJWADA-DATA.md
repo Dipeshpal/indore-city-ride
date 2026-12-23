@@ -1,5 +1,7 @@
 # Rajwada map coverage
 
+**Go to → Mapped shops** lists the named records alphabetically. Selecting one places the bike on a nearby accessible street. The Bombay Boot House marker uses the Kothari Market record. Its sign is fitted to the north wall of the mapped building, with the exact entrance unverified.
+
 The [extension](./expansion.json) uses [OpenStreetMap](https://www.openstreetmap.org/copyright) data retrieved on 23 December 2026 (India time). It samples nine adjoining rectangles between 75.834° and 75.876° E and 22.699° and 22.738° N. Distances use the game's local metre projection with a 2,000 m radius around the palace gate at (15, −46.4). Complete roads and building outlines crossing the perimeter can extend outside the circle.
 
 ## Rebuilding

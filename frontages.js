@@ -277,7 +277,8 @@ export function decorate({
     ["MONICA GALAXY",1899,-312,0,10,0x713d70],
     ["REGAL POLICE OFFICE",1495,-256,0,10,0x22534b],
     ["GUJARATI GIRLS SCHOOL",1091,-77,0,11,0x3d6170],
-    ["BOMBAY BOOT HOUSE",1692,-275,0,9,0x8a4a2c],
+    // North edge of the mapped Kothari Market footprint, facing MG Marg.
+    ["BOMBAY BOOT HOUSE",769,-173.68,Math.PI-.049,6,0x8a4a2c],
   ]) {
     sign(text,x,4.4,z,angle,width,1.05,color);
   }
