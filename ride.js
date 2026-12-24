@@ -325,9 +325,52 @@ for (const [points, levels] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
   }
   house(points, levels, false);
 }
+// What a streamed building is used for, read from the map around it since
+// almost every Indore footprint in OSM is tagged only building=yes. A named
+// place inside the outline decides the kind. Edges facing a road at least
+// 7 m wide get ground-floor shops, as along most Indore main roads. Very
+// large outlines away from main roads become industrial sheds.
+const WORSHIP = new Set(["place_of_worship"]),
+  CIVIC = new Set(["school", "college", "university", "hospital", "clinic", "townhall", "library", "courthouse", "police"]);
+function use(points, places, roads) {
+  const p = points.slice(0, -1);
+  let area = 0, kind = "";
+  for (let i = 0; i < p.length; i++) {
+    const [x, z] = p[i], [u, v] = p[(i + 1) % p.length];
+    area += x * v - u * z;
+  }
+  for (const [x, z, , type] of places) {
+    let inside = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const [a, b] = p[i], [c, d] = p[j];
+      if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) inside = !inside;
+    }
+    if (inside) kind = WORSHIP.has(type) ? "r" : CIVIC.has(type) ? "c" : "s";
+  }
+  const fronts = new Set();
+  if (kind !== "r" && kind !== "c")
+    for (let i = 0; i < p.length; i++) {
+      const [x, z] = p[i], [u, v] = p[(i + 1) % p.length], mx = (x + u) / 2, mz = (z + v) / 2;
+      if (Math.hypot(u - x, v - z) < 3) continue;
+      for (const r of roads) {
+        if (r.width < 7) continue;
+        const t = T.MathUtils.clamp(((mx - r.x) * r.a + (mz - r.z) * r.d) / (r.l * r.l), 0, 1);
+        if (Math.hypot(mx - r.x - t * r.a, mz - r.z - t * r.d) < r.width / 2 + 8) {
+          fronts.add(i);
+          break;
+        }
+      }
+    }
+  if (!kind && !fronts.size && Math.abs(area) / 2 > 2500) kind = "i";
+  return { kind, fronts };
+}
+const SHUTTERS = [0x8b9197, 0x6f8a9a, 0x5d7f6a, 0x9a8f80],
+  BOARDS = [0xc62a2a, 0x1f4fa0, 0xf2c230, 0x1f7a5a, 0xe86a1c, 0x7d382b, 0xf4f1ea];
 // One mapped footprint with its windows, sunshades, parapet and tanks.
-// Streamed buildings pass `far` so every one gets the full detail.
-function house(points, levels, far) {
+// Streamed buildings pass `far` so every one gets the full detail, and
+// `style` from use() for shopfronts and the building's kind.
+function house(points, levels, far, style) {
+  const kind = style?.kind || "";
   const p = points.slice(0, -1);
   const cx = p.reduce((a, v) => a + v[0], 0) / p.length,
     cz = p.reduce((a, v) => a + v[1], 0) / p.length;
@@ -346,10 +389,14 @@ function house(points, levels, far) {
     cell = levels ? 0 : measured(cx, cz),
     near = cell > 1 ? cell + (pick < 0.25 ? -1 : pick > 0.75 ? 1 : 0) : cell,
     guess = 3.2 * (levels || near || fallback),
-    h = 3.2 * verifiedStoreys(p) || guess,
-    c = palette[Math.floor(rand() * palette.length)];
-  paint(pick < 0.16 ? BRICK : pick < 0.38 ? WORN : PLASTER);
-  solid(p, h, pick < 0.16 ? 0xf2e2d4 : c);
+    drawn = palette[Math.floor(rand() * palette.length)];
+  // Sheds are one tall storey of grey sheeting; temples whitewash or
+  // saffron; schools and hospitals the cream of public buildings.
+  const h = kind === "i" ? 7.5 : 3.2 * verifiedStoreys(p) || guess,
+    c = kind === "i" ? 0xa9acaa : kind === "r" ? (pick < 0.5 ? 0xf4efe6 : 0xe9a54d) : kind === "c" ? 0xe8dcc0 : drawn,
+    brick = pick < 0.16 && !kind;
+  paint(kind === "i" ? WORN : brick ? BRICK : pick < 0.38 ? WORN : PLASTER);
+  solid(p, h, brick ? 0xf2e2d4 : c);
   const sign = T.ShapeUtils.isClockWise(p.map((v) => new T.Vector2(...v))) ? -1 : 1;
   for (let i = 0; i < p.length; i++) {
     const [x, z] = p[i],
@@ -357,13 +404,14 @@ function house(points, levels, far) {
       l = Math.hypot(x - u, z - v);
     if (l < 2) continue;
     const detailed = far || Math.hypot(x,z)<510 || Math.abs(z+Math.max(205,x*.28-265))<100;
-    const count = Math.min(20, Math.ceil(l / (detailed ? 3.3 : 5)));
+    const shop = style?.fronts.has(i) && h > 3,
+      count = kind === "i" ? 0 : Math.min(20, Math.ceil(l / (detailed ? 3.3 : 5)));
     for (let j = 0; j < count; j++) {
       const X = x + ((u - x) * (j + 0.5)) / count,
         Z = z + ((v - z) * (j + 0.5)) / count;
       const dx = (0.26 * (u - x)) / count,
         dz = (0.26 * (v - z)) / count;
-      for (let y = 1.2; y < Math.min(h - 1, 32); y += 3.2) {
+      for (let y = shop ? 4.4 : 1.2; y < Math.min(h - 1, 32); y += 3.2) {
         const start = vertices.length;
         if (
           l > 3 &&
@@ -408,11 +456,33 @@ function house(points, levels, far) {
         [x + nx * out, z + nz * out], [u + nx * out, v + nz * out],
         [u + nx * (out + depth), v + nz * (out + depth)], [x + nx * (out + depth), z + nz * (out + depth)],
       ], height, color, y);
-      for (let y = 1.2; y < Math.min(h - 1, 32); y += 3.2) strip(0, 0.48, y + 1.62, 0.07, 0xd9cfc0);
-      strip(-0.16, 0.16, h, 0.85, pick < 0.16 ? 0xf2e2d4 : c);
+      if (kind !== "i")
+        for (let y = shop ? 4.4 : 1.2; y < Math.min(h - 1, 32); y += 3.2) strip(0, 0.48, y + 1.62, 0.07, 0xd9cfc0);
+      strip(-0.16, 0.16, h, 0.85, brick ? 0xf2e2d4 : c);
+    }
+    if (shop) {
+      // Ground-floor shops: a rolling shutter per bay between plastered
+      // piers, a painted signboard and a concrete awning above.
+      const nx = (sign * (v - z)) / l, nz = (-sign * (u - x)) / l,
+        bays = Math.max(1, Math.round(l / 4)),
+        slab = (t0, t1, out, depth, y, height, color) => {
+          const a = [x + (u - x) * t0, z + (v - z) * t0], b = [x + (u - x) * t1, z + (v - z) * t1];
+          solid([
+            [a[0] + nx * out, a[1] + nz * out], [b[0] + nx * out, b[1] + nz * out],
+            [b[0] + nx * (out + depth), b[1] + nz * (out + depth)], [a[0] + nx * (out + depth), a[1] + nz * (out + depth)],
+          ], height, color, y);
+        };
+      for (let k = 0; k < bays; k++) {
+        const t0 = k / bays, t1 = (k + 1) / bays, seed = (pick * 7.13 + k * 0.618 + i * 0.331) % 1,
+          pier = Math.min(0.12, 0.3 / l);
+        slab(t0 + pier, t1 - pier, 0, 0.05, 0, 2.7, SHUTTERS[Math.floor(seed * SHUTTERS.length)]);
+        slab(t0, t0 + pier, 0, 0.18, 0, 2.9, 0xd8cfbc);
+        slab(t0 + pier, t1 - pier, 0.05, 0.08, 2.9, 0.75, BOARDS[Math.floor(seed * 9.7) % BOARDS.length]);
+      }
+      slab(0, 1, 0, 1.1, 2.75, 0.1, 0xcfc6b4);
     }
   }
-  if (pick > 0.6 && h > 5 && (far || Math.hypot(cx, cz) < 510 || Math.abs(cz + Math.max(205, cx * 0.28 - 265)) < 100))
+  if (pick > 0.6 && h > 5 && kind !== "r" && kind !== "i" && (far || Math.hypot(cx, cz) < 510 || Math.abs(cz + Math.max(205, cx * 0.28 - 265)) < 100))
     // Black plastic water tanks, a fixture of Indore rooftops.
     ring(cx, cz, h, 0.62, [[0, 1], [1.05, 1], [1.18, 0.75], [1.25, 0]], 0x1c1c1c, 10);
 }
@@ -1477,7 +1547,7 @@ function buildTile(id, data) {
   flush();
   surface = 1;
   paint(PLASTER);
-  for (const [points, levels] of data.b) house(points, levels, true);
+  for (const [points, levels] of data.b) house(points, levels, true, use(points, data.s || [], roads));
   glass.flush();
   flush();
   for (const road of roads) {
