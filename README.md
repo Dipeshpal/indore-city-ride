@@ -36,7 +36,9 @@ The tour uses a scripted path. Manual riding checks nearby walls, moving vehicle
 
 Beyond the hand-built 2 km around Rajwada, the game streams the rest of Indore (about 17 x 17 km) as you ride. `python stream_tiles.py` cuts OpenStreetMap buildings, roads and named shops, plus Microsoft footprints for buildings OSM lacks, into 400 m tiles in `tiles/`. The site serves these static files itself, so there is no map API, key or running cost. Tiles within about 750 m load one per frame. Tiles beyond about 1.2 km are removed together with their collision.
 
-Streamed areas use real positions, outlines, roads and shop names. Facades come from the same generator as the base map, and heights use OSM storey counts where mapped, otherwise estimates. No open dataset records how Indore's walls actually look, and the Microsoft data has no heights for India. Adding heights from the GHSL built-up height grid (CC BY 4.0) is a planned next step.
+Streamed areas use real positions, outlines, roads and shop names. Facades come from the same generator as the base map. No open dataset records how Indore's walls actually look.
+
+Heights, everywhere in the game, use OSM storey counts where mapped. Otherwise they use measured heights from the DLR World Settlement Footprint 3D (CC BY 4.0). That dataset gives the average building height in each 90 m cell, so the game varies each building by up to one storey around its cell's average. `python heights.py` reads only the Indore window of the global file into `heights.json` (about 42 KB) and needs `rasterio`. Cells with no measured buildings fall back to a random estimate of one to three storeys.
 
 ## Build and tests
 

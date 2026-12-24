@@ -17,6 +17,15 @@ const [city, expansion] = await Promise.all(["city.json","expansion.json"].map(a
   if (!response.ok) throw new Error("Cannot load " + file);
   return response.json();
 }));
+// Measured storeys on a ~90 m grid (DLR WSF3D, see heights.py).
+const heights = await fetch("heights.json").then((res) => (res.ok ? res.json() : null)).catch(() => null);
+function measured(x, z) {
+  if (!heights) return 0;
+  const col = Math.floor((x / 102700 + 75.855 - heights.west) / heights.step),
+    row = Math.floor((heights.north - (22.718 - z / 111000)) / heights.step);
+  if (col < 0 || row < 0 || col >= heights.cols || row >= heights.rows) return 0;
+  return parseInt(heights.storeys[row * heights.cols + col], 36);
+}
 const {water,east}=city;
 const replaced=new Set(expansion.remove);
 const b=city.b.filter((_,i)=>!replaced.has(i)).concat(expansion.b);
@@ -328,13 +337,17 @@ function house(points, levels, far) {
   )
     return;
   if (p.length < 3) return;
-  // A storey count read from a photo replaces the guess; rand() is still
-  // drawn so the rest of the city keeps its colours.
-  const guess = 3.2 * (levels || Math.floor(1.5 + rand() * 3)),
-    h = 3.2 * verifiedStoreys(p) || guess,
-    c = palette[Math.floor(rand() * palette.length)];
   // Hash the centre instead of drawing from rand() so later scenery stays put.
   const pick = Math.abs(Math.sin(cx * 12.9898 + cz * 78.233) * 43758.5453) % 1;
+  // Storeys: a photo beats OSM tags, which beat the measured cell average
+  // (varied by one storey either way so a block is not flat-topped), which
+  // beats a random guess. rand() is still drawn so colours stay put.
+  const fallback = levels || Math.floor(1.5 + rand() * 3),
+    cell = levels ? 0 : measured(cx, cz),
+    near = cell > 1 ? cell + (pick < 0.25 ? -1 : pick > 0.75 ? 1 : 0) : cell,
+    guess = 3.2 * (levels || near || fallback),
+    h = 3.2 * verifiedStoreys(p) || guess,
+    c = palette[Math.floor(rand() * palette.length)];
   paint(pick < 0.16 ? BRICK : pick < 0.38 ? WORN : PLASTER);
   solid(p, h, pick < 0.16 ? 0xf2e2d4 : c);
   const sign = T.ShapeUtils.isClockWise(p.map((v) => new T.Vector2(...v))) ? -1 : 1;
