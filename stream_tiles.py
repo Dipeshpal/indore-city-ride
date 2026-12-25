@@ -19,7 +19,9 @@ Output
        the hand-built map, whose outlines are in city.json and expansion.json
 - tiles/index.json: tile names, "roads" and "areas" for the city map, and
   "metro", the centre line of the elevated metro with its stations, and
-  "flyovers", raised carriageways in their direction of travel.
+  "flyovers", raised decks in their direction of travel: "ramps" holds the
+  length of both ramps, "feet" the height at both ends and "two" marks a deck
+  with traffic both ways.
 - base.json: storeys, styles and roofs for the hand-built map's buildings, and
   "moved", the ones that tiles draw instead.
 
@@ -113,17 +115,62 @@ FAMOUS = {
 }
 
 
-# OpenStreetMap bridges drawn as raised decks, with the name riders see and the
-# width of one carriageway. Other bridges stay level with the ground.
-FLYOVERS = {
-    903235306: ("Khajrana Flyover", 10),
-    1497305026: ("Khajrana Flyover", 10),
-    191774925: ("Bengali Square Flyover", 11),
-    1264456592: ("Bengali Square Flyover", 11),
-}
+# OpenStreetMap bridges drawn as raised decks: the name riders see, the width of
+# one deck and its ways in order. Other bridges stay level with the ground.
+FLYOVERS = [
+    ("Bengali Square Flyover", 11, [191774925]),
+    ("Khajrana Flyover", 10, [903235306]),
+    ("Bengali Square Flyover", 11, [1264456592]),
+    ("Khajrana Flyover", 10, [1497305026]),
+    ("Atal Bridge", 10.2, [1026012560]),
+    ("Atal Bridge", 10.2, [1026012561]),
+    ("Ring Road Flyover", 10.2, [598631664]),
+    ("Ring Road Flyover", 10.2, [1352817697, 598631665]),
+    ("Kesar Bagh Road Flyover", 8, [912868989, 191972153, 912868986]),
+    ("Kesar Bagh Road Flyover", 8, [912868987, 191972166, 912868988]),
+    ("Laxman Singh Gaur Marg Flyover", 10.3, [1203850294]),
+    ("Laxman Singh Gaur Marg Flyover", 10.3, [1497620287]),
+    ("Bhawarkua Flyover", 11, [1497591572]),
+    ("Bhawarkua Flyover", 11, [1497591573]),
+    ("Bhawarkuwa Road Overbridge", 6.5, [1026722276, 191943355]),
+    ("Bhawarkuwa Road Overbridge", 7.2, [191943358, 1026722275]),
+    ("Manik Bagh Flyover", 6.9, [191972133]),
+    ("Manik Bagh Flyover", 6.9, [191972136, 1316359083]),
+    ("Rajendra Nagar Flyover", 7, [191972123]),
+    ("Rajendra Nagar Flyover", 7, [191972128]),
+    ("Rajendra Nagar Flyover", 7, [1026972137, 191972206]),
+    ("Sardar Patel Flyover", 9, [191817520, 191817489]),
+    ("Rajkumar Bridge", 9, [191817193]),
+    ("Rajkumar Bridge", 7, [191817438]),
+    ("Railway Overbridge", 9, [191824792]),
+    ("Railway Overbridge", 7, [191943520]),
+    ("MR10 Flyover", 9.8, [191494984]),
+    ("MR10 Flyover", 9.8, [191494987]),
+    ("Ujjain Road Overbridge", 8.6, [191926801, 912442472]),
+    ("Ujjain Road Overbridge", 8.6, [192315875, 191928249]),
+    ("Super Corridor Flyover", 10, [909504557, 191953204, 909504559]),
+    ("Super Corridor Flyover", 10, [909504558, 191953205, 909504556]),
+    ("Super Corridor Flyover", 10, [1453525057]),
+    ("Super Corridor Flyover", 10, [1453525058]),
+    ("Indore Bypass Flyover", 13, [385837703]),
+    ("Indore Bypass Flyover", 13, [385837704]),
+    ("Kanadia Road Flyover", 13, [1316629340, 385837707, 385837698]),
+    ("Kanadia Road Flyover", 13, [385837699, 385837708, 1316629338]),
+    ("Bicholi Hapsi Flyover", 13, [1316629333, 385837705, 1316629335]),
+    ("Bicholi Hapsi Flyover", 13, [1316629334, 385837706, 1316629332]),
+    ("Milan Heights Flyover", 13, [701859801, 701859805, 1316619607]),
+    ("Milan Heights Flyover", 13, [1316619606, 701859808, 701859804]),
+    ("Devguradiya Flyover", 13, [572777581, 467720820, 913161408]),
+    ("Devguradiya Flyover", 13, [913161407, 467720822, 572777584]),
+    ("Indore Bypass Flyover", 13, [913161411, 467721987, 908594791]),
+    ("Indore Bypass Flyover", 13, [908608686, 467721990, 913161412]),
+]
+RAISED = {way for _, _, ways in FLYOVERS for way in ways}
+# Deck height, usual ramp length and the height a deck needs above a lane that
+# passes below, as drawn by flyovers.js. All are estimates.
+TOP, RAMP, ROOM = 6.6, 150, 4.4
 
 
-# The hand-built world in ride.js (keep in step with inBounds there).
 def covered(x, z):
     return (-600 <= x <= 4170 and -1250 <= z <= 435) or (x - 15) ** 2 + (z + 46.4) ** 2 <= 2000**2
 
@@ -172,7 +219,7 @@ def read_halves(ways):
 def read_roads():
     box = f"{SOUTH},{WEST},{NORTH},{EAST}"
     ways = overpass("roads.json", f'[out:json][timeout:180];way["highway"]({box});out tags geom;')
-    streets, main, halves, bridges = [], [], read_halves(ways), []
+    streets, main, halves, bridges = [], [], read_halves(ways), {}
     for way in ways:
         tags = way["tags"]
         kind = tags["highway"]
@@ -183,8 +230,8 @@ def read_roads():
         if width >= 7 and len(path) > 1:
             main.append((path, name, width))
         half = way["id"] in halves
-        if way["id"] in FLYOVERS:
-            bridges.append((path, *FLYOVERS[way["id"]]))
+        if way["id"] in RAISED:
+            bridges[way["id"]] = path, name, tags.get("oneway") == "yes"
             continue
         if half:
             width = min(width, halves[way["id"]])
@@ -202,18 +249,74 @@ def read_roads():
             run.append(b)
         if len(run) > 1:
             streets.append((run, name, width, half))
-    decks = []
-    for path, name, width in bridges:
-        foot, deck, end = ramps(LineString(path), width, streets)
-        decks.append((deck, name, width))
-        streets += [(piece, "Ring Road", width - 0.8, True) for piece in (foot, end) if piece]
+    # Hand-built streets matter to a ramp as well.
+    around = streets + [(p, name, width, False) for p, name, width in read_base()[1]]
+    decks, lines = [], []
+    for name, _, ids in FLYOVERS:
+        path = bridges[ids[0]][0][:]
+        for way in ids[1:]:
+            assert bridges[way][0][0] == path[-1], (name, way)
+            path += bridges[way][0][1:]
+        lines.append(LineString(path))
+    for (name, width, ids), line in zip(FLYOVERS, lines):
+        street, one_way = bridges[ids[0]][1:]
+        # An arm that leaves another deck in mid-air has no foot at that end.
+        held = [any(o is not line and o.distance(Point(p)) < 1 and 30 < o.project(Point(p)) < o.length - 30 for o in lines)
+                for p in (line.coords[0], line.coords[-1])]
+        foot, deck, end, lengths = ramps(line, width, around, held)
+        decks.append({"name": name, "width": width, "path": deck, "ramps": lengths, "feet": [0, 0], "held": held, "two": not one_way})
+        street = re.sub(r"^Atal Bridge |( \(ROB\))? ?Flyover$", "", street) or name
+        streets += [(piece, street, width - 0.8, one_way) for piece in (foot, end) if piece]
+    for deck in decks:
+        for k, held in enumerate(deck.pop("held")):
+            if held:
+                p = Point(deck["path"][-k])
+                deck["feet"][k] = max(round(rise(d, LineString(d["path"]).project(p)), 2) for d in decks
+                                      if d is not deck and LineString(d["path"]).distance(p) < 1)
+    streets = [(aside(path, width, decks), name, width, half) for path, name, width, half in streets]
     return streets, main, decks
 
 
-def ramps(line, width, streets):
+def aside(path, width, decks):
+    """Move a street clear of the ramp walls it runs along. Maps draw such
+    lanes by their centre lines, which leaves too little room for both."""
+    if width < 4:
+        return path
+    line, moved = LineString(path), False
+    walls = [(LineString(d["path"]), d) for d in decks if d["width"] + width + 2 > 2 * line.distance(LineString(d["path"]))]
+    for wall, deck in walls:
+        room, points = (width + deck["width"]) / 2 + 1, []
+        stops = {line.project(Point(p)) for p in path} | {float(s) for s in range(0, int(line.length), 8)}
+        for s in sorted(stops):
+            p = line.interpolate(s)
+            t = wall.project(p)
+            q, gap = wall.interpolate(t), wall.distance(p)
+            if not 0 < t < wall.length:
+                # Just past the foot, keep beside the line of the ramp.
+                a, b = wall.interpolate(max(0, t - 2)), wall.interpolate(min(wall.length, t + 2))
+                along = ((p.x - q.x) * (b.x - a.x) + (p.y - q.y) * (b.y - a.y)) / a.distance(b)
+                gap = gap if abs(along) < min(10, gap) else math.inf
+            # Only beside the ramp itself, and never across its line.
+            if 0.5 < gap < room and rise(deck, t) < 4.2:
+                points.append((round(q.x + (p.x - q.x) * room / gap, 1), round(q.y + (p.y - q.y) * room / gap, 1)))
+                moved = True
+            elif s in (0, line.length) or any(abs(p.x - x) + abs(p.y - z) < 0.01 for x, z in path) or gap < room * 1.6:
+                points.append((round(p.x, 1), round(p.y, 1)))
+        line = LineString(points) if moved else line
+    return [tuple(p) for p in line.coords] if moved else path
+
+
+def rise(deck, s):
+    """Height of a deck at distance s, the same curve as in flyovers.js."""
+    length = LineString(deck["path"]).length
+    return min(f + (TOP - f) * (1 - math.cos(math.pi * max(0, min(1, d / r)))) / 2
+               for f, d, r in zip(deck["feet"], (s, length - s), deck["ramps"]))
+
+
+def ramps(line, width, streets, held):
     """Split a bridge where it parts from the street beside it at either end:
-    level road, raised deck, level road."""
-    beside = [(LineString(p), w) for p, _, w, _ in streets if LineString(p).distance(line) < 20]
+    level road, raised deck, level road. Also returns the length of both ramps."""
+    beside = [(LineString(p), w) for p, _, w, _ in streets if w > 2 and LineString(p).distance(line) < 20]
 
     def joined(p):
         s = line.project(p)
@@ -227,27 +330,33 @@ def ramps(line, width, streets):
                     return True
         return False
 
-    def reach(steps):
+    def reach(steps, fixed):
+        if fixed:
+            return 0, 60
+        # Where a lane crosses close to the foot, a long deck starts beyond it.
+        near = [d for d in range(0, int(line.length * 0.6), 2) if any(other.distance(steps(d)) < w / 2 + 2 for other, w in crossing)]
+        low = [d for k, d in enumerate(near) if near[0] < 110 and (d < 110 or d - near[0] == 2 * k)]
+        s = low[-1] + 4 if low and (low[0] <= 55 or line.length - low[-1] >= 420) else 0
         # A street that joins at an angle counts only near the end itself.
-        s = 0
-        # A lane crossing where the ramp is still low goes round its foot.
-        for d in range(0, 110, 2):
-            if any(other.distance(steps(d)) < w / 2 + 2 for other, w in crossing):
-                s = d + 4
         for d in range(s, int(line.length * 0.3), 2):
             if joined(steps(d)):
                 s = d + 2
             elif d > s + 12:
                 break
-        return s
+        # A short one climbs faster instead.
+        room = min([d for d in near if d > s] or [s + RAMP]) - s
+        ramp = min(RAMP, line.length * 0.4, max(80, room / math.acos(1 - 2 * ROOM / TOP) * math.pi))
+        return s, round(ramp)
 
     crossing = [(o, w) for o, w in beside if o.crosses(line)]
-    a, b = reach(line.interpolate), line.length - reach(lambda d: line.interpolate(line.length - d))
+    a, first = reach(line.interpolate, held[0])
+    b, last = reach(lambda d: line.interpolate(line.length - d), held[1])
+    b = line.length - b
 
     def piece(s, e):
         return [(round(x, 1), round(z, 1)) for x, z in substring(line, s, e).coords] if e - s > 1 else None
 
-    return piece(0, a), piece(a, b), piece(b, line.length)
+    return piece(0, a), piece(a, b), piece(b, line.length), [first, last]
 
 
 def read_base():
@@ -584,6 +693,7 @@ def save(path, data):
 def build():
     db, grid = overture(), Grid()
     streets, main, decks = read_roads()
+    beams = [(deck["path"], deck["name"], deck["width"]) for deck in decks]
     places = read_places(db)
     base, local, city = read_base()
     shapes, floors, use = read_buildings(db, base)
@@ -599,7 +709,7 @@ def build():
     style = read_styles(everything, storeys, use + [None] * len(base), places, STRtree(everything))
     n = len(shapes)
     digits = "0123456789abcdefghijklmnopqrstuvwxyz"
-    lines, widths = [LineString(p) for p, *_ in streets + decks], [road[2] for road in streets + decks]
+    lines, widths = [LineString(p) for p, *_ in streets + beams], [road[2] for road in streets + beams]
     index = STRtree(lines)
     # Buildings of the hand-built map that stand on a road of the streamed map
     # move to the tiles, where they are clipped like the rest.
@@ -615,7 +725,7 @@ def build():
 
     tiles, parts, rings, faces, records = defaultdict(dict), [], [], [], []
     # The hand-built map's roads cross the seam, so tiles keep clear of them too.
-    both = [road[:3] for road in streets + decks] + local
+    both = [road[:3] for road in streets + beams] + local
     all_lines, all_widths = [LineString(p) for p, _, _ in both], [w for _, _, w in both]
     all_index = STRtree(all_lines)
     metro, stations = read_metro()
@@ -680,7 +790,7 @@ def build():
                 if line.distance(square(i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE)) < 12:
                     tiles[f"{i}_{j}"].setdefault("r", []).append([path, name, width] + [1] * half)
     print("parks and water", ground(tiles, local, city))
-    planted = plant(tiles, grid, labels, [road[:3] for road in streets + decks], local, city, viaduct)
+    planted = plant(tiles, grid, labels, [road[:3] for road in streets + beams], local, city, viaduct)
 
     out = Path("tiles")
     out.mkdir(exist_ok=True)
@@ -692,7 +802,7 @@ def build():
     roads = [[[round(v) for p in LineString(path).simplify(4).coords for v in p], width] for path, _, width in main]
     save(out / "index.json", {"tiles": sorted(tiles), "roads": roads, "areas": areas(places), "metro": {
         "path": [round(v, 1) for p in metro.coords for v in p], "stations": stations},
-        "flyovers": [{"name": name, "width": width, "path": [v for p in path for v in p]} for path, name, width in decks]})
+        "flyovers": [{**deck, "path": [v for p in deck["path"] for v in p]} for deck in decks]})
     print(len(tiles), "tiles,", len(parts), "buildings,", names, "names,", planted, "trees,", len(streets), "roads")
     print("styles", dict(zip(STYLES, np.bincount(style, minlength=9).tolist())), "roofs", np.bincount(roof).tolist())
     print("storeys", np.bincount(storeys).tolist(), "unmeasured", int((~known).sum()))

@@ -7,6 +7,8 @@ from pathlib import Path
 import requests
 from shapely import LineString, Polygon, STRtree, union_all, get_parts, Point
 
+from stream_tiles import RAISED
+
 
 def fetch(w, s, e, n):
     bbox = ",".join(f"{v:.5f}" for v in (w, s, e, n))
@@ -84,7 +86,7 @@ def build():
                 shop(x, z, e["tags"])
         elif e["type"] == "way" and "tags" in e:
             ways[e["id"]] = e
-    buildings, roads = [], []
+    buildings, roads, raised = [], [], []
     for way in ways.values():
         t = way["tags"]
         path = [nodes[i] for i in way["nodes"]]
@@ -106,6 +108,8 @@ def build():
             and LineString(path).distance(GATE) <= RADIUS
         ):
             roads.append([path, t.get("name", ""), WIDTHS.get(kind, 5)])
+            if way["id"] in RAISED:
+                raised.append(len(roads) - 1)
         if t.get("building") and len(path) >= 4 and path[0] == path[-1]:
             shape = Polygon(path)
             if shape.distance(GATE) <= RADIUS:
@@ -148,7 +152,8 @@ def build():
                 )
     data = dict(
         b=clean,
-        r=roads,
+        # stream_tiles.py draws the flyovers. Buildings keep clear of them here.
+        r=[road for i, road in enumerate(roads) if i not in raised],
         shops=[[x, z, n] for (x, z), n in sorted(shops.items())],
         remove=remove,
     )

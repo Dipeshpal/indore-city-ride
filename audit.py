@@ -7,6 +7,7 @@ with sync_playwright() as p:
  t=b.new_page()
  js=Path("ride.js").read_text(encoding="utf8")+"""
  window.cityAreas=cityMap.areas
+ window.underDecks=overpass.decks.map(({name,points})=>[...points[points.length>>1],name])
  window.travel=async(X,Z)=>{await drop(X,Z);return [x,z]}
  window.settled=()=>!waiting.length&&[...streamed].every(([,t])=>t.ready&&t.blocks.every(k=>k.meshes||Math.hypot(x-k.x,z-k.z)-50>CLOSE))
  window.kerbs=(X,Z)=>{let n=0;for(let i=-60;i<=60;i++)for(let j=-60;j<=60;j++)n+=sides.lift(X+i,Z+j)>0;return n}
@@ -39,7 +40,7 @@ with sync_playwright() as p:
 
  assert not r, r[:10]
  # The same check with balconies, shops, poles and trees of streamed districts.
- for area in (lambda a:a if os.getenv('AUDIT_ALL') else a[:3]+a[3::3])(t.evaluate('cityAreas')):
+ for area in (lambda a:a+t.evaluate('underDecks') if os.getenv('AUDIT_ALL') else a[:3]+a[3::3])(t.evaluate('cityAreas')):
   x,z=t.evaluate('([x,z])=>travel(x,z)',area[:2])
   assert abs(x-area[0])+abs(z-area[1])<600,(area,x,z)
   t.wait_for_function('settled()',timeout=120000)

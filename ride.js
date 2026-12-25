@@ -1144,7 +1144,7 @@ let offer = false,
 // Forget any fall; filled in once the ride loop exists.
 let stand = () => {};
 // The flyover the rider is on. Below one, or on open ground, it is null.
-let aloft = null;
+let aloft = null, level = 0;
 function spawn(X = 42.25, Z = -45.54, A = -1.535) {
   stop();
   if (walking) {
@@ -1241,7 +1241,7 @@ function note(text, time = 2200) {
   noteTimer = setTimeout(() => ($("dropnote").textContent = ""), time);
 }
 function walkable(X, Z) {
-  if (onDeck(X, Z)) return rideable(X, Z);
+  if (upThere(X, Z)) return rideable(X, Z);
   if (!inBounds(X, Z) || !safeCrossing(X, Z) || wall(X, Z, 0.26)) return false;
   return insidePalace(X, Z, -46.4) || mandir(X, Z) || rideable(X, Z) || !wall(X, Z, 0.9);
 }
@@ -1439,15 +1439,18 @@ function safeCrossing(X,Z) {
 }
 // The rider's place on the flyover they are on, while they are on it.
 const onDeck = (X, Z) => aloft && overpass.at(aloft, X, Z);
-// Step on at the foot of a ramp, and off at its end.
+// Another deck that joins theirs there.
+const armAt = (X, Z) => aloft && level > 1 && overpass.find(X, Z, level, aloft);
+const upThere = (X, Z) => onDeck(X, Z) || armAt(X, Z);
+// Step on at the foot of a ramp or where two decks join, and off at its end.
 function settle() {
-  if (onDeck(x, z)) return;
-  const on = overpass.find(x, z);
-  aloft = on && on.h < 0.45 ? on.deck : null;
+  const on = onDeck(x, z) || overpass.find(x, z, aloft ? level : 0);
+  aloft = on ? on.deck || aloft : null;
+  level = on ? on.h : 0;
 }
 function rideable(X, Z) {
-  const on = onDeck(X, Z);
-  if (on) return Math.abs(on.off) < aloft.width / 2 - 0.55;
+  const on = onDeck(X, Z), arm = armAt(X, Z);
+  if (on || arm) return [[on, aloft], [arm, arm?.deck]].some(([o, deck]) => o && Math.abs(o.off) < deck.width / 2 - 0.55);
   if(!inBounds(X,Z) || !safeCrossing(X,Z))return false;
   // The Rajwada garden island.
   if (X > 46.6 && X < 79.4 && Z > -84.4 && Z < -35.6) return false;
@@ -1999,7 +2002,7 @@ function meet(X, Z, actors) {
   const on = onDeck(X, Z);
   if (!on) return strike(X, Z, actors);
   const way = -Math.sign(on.off);
-  return strike(X, Z, actors, 0) || (Math.abs(on.off) > aloft.width / 2 - 1.1 ? { nx: on.nx * way, nz: on.nz * way } : null);
+  return strike(X, Z, actors, 0) || (Math.abs(on.off) > aloft.width / 2 - 1.1 && !armAt(X, Z) ? { nx: on.nx * way, nz: on.nz * way } : null);
 }
 // Run into something at `speed` metres a second, straight on.
 function knock(hit, speed) {
@@ -2090,11 +2093,11 @@ function frame(now) {
         const fx = px + dx * ahead,
           fz = pz + dz * ahead;
         return (
-          (!onDeck(px, pz) && (wall(fx, fz) || wall(px, pz))) ||
+          (!upThere(px, pz) && (wall(fx, fz) || wall(px, pz))) ||
           contact(fx, fz, actors) ||
           contact(px, pz, actors) ||
           !rideable(px, pz) ||
-          !safeCrossing(fx, fz)
+          (!upThere(fx, fz) && !safeCrossing(fx, fz))
         );
       };
       if (blocked(X, Z)) {
@@ -2106,7 +2109,7 @@ function frame(now) {
           other = hit?.body?.speed || 0,
           closing = hit ? Math.max(0, Math.abs(v) * into + other * ((hit.body?.dx ?? 0) * hit.nx + (hit.body?.dz ?? 0) * hit.nz)) : Math.abs(v);
         // Already touching, but on the way out: let the bike go.
-        if (into < -0.05 && (onDeck(X, Z) || !wall(X, Z, 0.2)) && rideable(X, Z)) {
+        if (into < -0.05 && (upThere(X, Z) || !wall(X, Z, 0.2)) && rideable(X, Z)) {
           x = X;
           z = Z;
           continue;
