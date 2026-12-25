@@ -6,6 +6,8 @@ for (const name of [
   "physics.js",
   "kit.js",
   "fixes.js",
+  "metro.js",
+  "vijaynagar.js",
   "audio.js",
   "frontages.js",
   "street.js",

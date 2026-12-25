@@ -22,6 +22,25 @@ Positions come from the Google Maps place records (the `!3d/!4d` place coordinat
 
 Not changed: the Regal police office (no reliable place record found) and Bombay Boot House (the OSM node at 768, -170 and the Maps record of "New Bombay Boot House" at 769, -144 may be different shops). The rest of the 2 km circle still uses OSM footprints with estimated heights and generic frontages.
 
+## Vijay Nagar
+
+`vijaynagar.js` draws five landmarks on their mapped outlines. Fronts were read from Google Street View of October 2025, viewed on 25 December 2026. No imagery is stored.
+
+| Building | Viewpoint | Read from the photo | Uncertain |
+|---|---|---|---|
+| C21 Mall | 22.74395, 75.89318 | Tan cladding over dark shop glass, black screen, blue entrance arch, boards for Trends, max, Lifestyle, DMart and INOX | Height (22.5 m), rear and east walls |
+| Malhar Mega Mall | 22.74467, 75.89340 | Tan block, lift tower, Rajhans Cinemas board, red corner, walkway to C21 | Exact walkway position |
+| Orbit Mall | 22.74555, 75.89369 | Blue glass between grey-blue bays, yellow centre frame and roof hooks | Shares one mapped outline with Malhar, split by eye |
+| Mangal City | 22.75218, 75.89576 | White wing, waving blue glass, white ribs, red shop band, yellow roof sign | Order of shop boards, hotel wing |
+| Radisson Blu | 22.74933, 75.90333 | Sand-coloured slab with square windows and a dark crown | Slab position on its podium |
+| Apollo Premier | 22.75056, 75.89611 | Stepped floors with ribbon glazing | Floor count, estimated from measured height |
+
+Sayaji Hotel, WOW Crest and Medanta Hospital use the ordinary generator with a colour and name in `corrections.json`.
+
+## Metro
+
+`metro.js` draws the open Yellow Line, 17.2 km with 16 stations, along the track mapped in OpenStreetMap. The girder, round piers and flared caps follow Street View near Radisson Square. Station canopies, colours, heights, the timetable and the trains are approximate. A pier is moved or left out where it would stand on a mapped lane.
+
 ## Rebuilding
 
 1. Follow the [base map extraction instructions](./README.md#geography-and-reuse). Keep the three downloaded input files alongside the generated `city.json`.
