@@ -18,6 +18,14 @@ export function mapControls(canvas,position,drop,render,releaseControls,limits){
  state.scale=Math.min(canvas.clientWidth*2/6600,canvas.clientHeight*2/4400)
  draw()
  }
+ // Everywhere a rider can go, for picking a destination.
+ function city(){
+ const [[a,b],[c,d]]=limits.places
+ state.x=(a+b)/2;state.z=(c+d)/2
+ // Keep the pins clear of the help line and the buttons.
+ state.scale=Math.min(canvas.clientWidth*2/(b-a),(canvas.clientHeight-90)*2/(d-c))
+ draw()
+ }
  function toggle(open,choosing=false){
  releaseControls()
  state.open=open
@@ -26,13 +34,14 @@ export function mapControls(canvas,position,drop,render,releaseControls,limits){
  canvas.classList.toggle('large',open)
  pts.clear()
  if(open){
- if(innerWidth<750)center()
+ if(choosing)city()
+ else if(innerWidth<750)center()
  else fit()
  }else draw()
  }
  function zoom(by,X=0,Y=0){
  const old=state.scale
- state.scale=clamp(old*by,.04,18)
+ state.scale=clamp(old*by,.02,18)
  state.x+=X*(1/old-1/state.scale)
  state.z+=Y*(1/old-1/state.scale)
  draw()

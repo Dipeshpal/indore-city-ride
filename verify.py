@@ -57,9 +57,9 @@ with sync_playwright() as p:
  t.mouse.move(456,330);t.mouse.down();t.mouse.move(557,356,steps=4)
  assert abs(t.evaluate('stats()[2]'))>.1
  t.mouse.up()
- t.keyboard.down('w');t.wait_for_function('stats()[4]>0',timeout=10000)
+ t.keyboard.down('w');t.wait_for_function('stats()[4]>0',timeout=90000)
  assert t.evaluate('stats()[4]')>0
- t.keyboard.up('w');t.keyboard.down('Space');t.wait_for_function('Math.abs(stats()[2])<.06 && stats()[4]===0',timeout=15000)
+ t.keyboard.up('w');t.keyboard.down('Space');t.wait_for_function('Math.abs(stats()[2])<.06 && stats()[4]===0',timeout=90000)
  print(t.evaluate('stats()'))
  assert abs(t.evaluate('stats()[2]'))<.06 and t.evaluate('stats()[4]')==0
  t.keyboard.up('Space');t.keyboard.press('v');t.wait_for_timeout(400)

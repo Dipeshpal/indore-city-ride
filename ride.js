@@ -1412,7 +1412,9 @@ function rideable(X, Z) {
 const available = new Set(cityMap.tiles), waiting = [],
   corners = cityMap.tiles.map((id) => id.split("_").map((n) => n * TILE)),
   span = (k, low, high) => [Math.min(low, ...corners.map((c) => c[k])), Math.max(high, ...corners.map((c) => c[k] + TILE))],
-  CITY = { x: span(0, -1985, 4170), z: span(1, -2046, 1953) },
+  // Limits of the map, and a frame around the places offered in "Go to".
+  around = (k, low, high) => [Math.min(low, ...cityMap.areas.map((a) => a[k])) - 700, Math.max(high, ...cityMap.areas.map((a) => a[k])) + 700],
+  CITY = { x: span(0, -1985, 4170), z: span(1, -2046, 1953), places: [around(0, -400, 3300), around(1, -800, 800)] },
   plantTrees = grove(wind),
   // Close-up detail is drawn within this many metres of the rider.
   CLOSE = tier === "low" ? 90 : tier === "med" ? 130 : 190,
@@ -1559,7 +1561,7 @@ function dress(id, tile, block) {
     for (const building of [...block.own, ...block.base]) builder.detail(building, names);
   });
   block.meshes.push(...added(() => names.flush()));
-  gl.shadowMap.needsUpdate = true;
+  stale = true;
 }
 function discard(meshes) {
   for (const mesh of meshes) {
@@ -1620,10 +1622,12 @@ function construct(X, Z, budget) {
     const { id, tile, steps } = waiting[0];
     if (streamed.get(id) !== tile || steps.next().done) waiting.shift();
   } while (waiting.length && performance.now() < until);
-  gl.shadowMap.needsUpdate = true;
+  stale = true;
   return true;
 }
-let trips = 0, away = false;
+// The low tier keeps a still shadow map. Redraw it once new streets are done,
+// not after every step.
+let trips = 0, away = false, stale = false;
 function stream(X, Z) {
   // While a far place loads, the rider still stands at the old one.
   if (away) return;
@@ -1640,6 +1644,10 @@ function stream(X, Z) {
       } else if (far < best) (best = far), (next = [id, tile, block]);
     }
   if (next) dress(...next);
+  else if (stale) {
+    gl.shadowMap.needsUpdate = true;
+    stale = false;
+  }
 }
 // Load the streets around a chosen place before putting the rider there.
 async function arrive(X, Z) {
