@@ -263,7 +263,7 @@ export function traffic(scene, tracks, ground, roads) {
     [1169.2, -187.7],
   ];
   const actors = [];
-  function lane(points, offset, speed, spacing, walk = false) {
+  function lane(points, offset, speed, spacing, walk = false, deck = null) {
     const path = new T.CurvePath();
     for (let i = 1; i < points.length; i++) {
       const a = new T.Vector2(...points[i - 1]),
@@ -280,6 +280,8 @@ export function traffic(scene, tracks, ground, roads) {
         speed,
         walk,
         offset,
+        // The flyover this lane runs on, if any.
+        deck,
         id: actors.length,
         // Sideways shift now and wanted, share of full speed, and timers.
         dodge: 0, aim: 0, pace: 1, slip: 0, wary: 0, hold: 0, stagger: 0, stuck: 0, stride: i, quiet: 0,
@@ -376,7 +378,11 @@ export function traffic(scene, tracks, ground, roads) {
   crowd.open = () => true;
   crowd.join = (tag, streets) => {
     const first = actors.length;
-    for (const [points, , width, half] of streets) {
+    for (const [points, , width, half, deck] of streets) {
+      if (deck) {
+        for (const [side, speed] of [[1, 9.4], [-1, 11]]) lane(points, (side * width) / 4, speed, 80, false, deck);
+        continue;
+      }
       if (half) {
         // One carriageway: everyone the same way, and the footpath on its left.
         lane(points, width / 4, 8.4, 56);
@@ -423,14 +429,15 @@ export function traffic(scene, tracks, ground, roads) {
     for (const ahead of a.walk ? [0, 1.5] : squeeze ? [0, 3] : [0, 4, 8])
       for (let k = 1, n = Math.ceil(Math.abs(aside - a.dodge) / 0.7); k <= n; k++) {
         const w = ((aside - a.dodge) * k) / n, X = at.x + at.dx * ahead + at.dz * w, Z = at.z + at.dz * ahead - at.dx * w;
-        if (!crowd.open(X, Z, width, a.walk, squeeze ? 1.8 : 0)) return false;
+        if (!crowd.open(X, Z, width, a.walk, squeeze ? 1.8 : 0, a.deck)) return false;
         for (const o of seen)
-          if (o.id !== a.id && Math.abs((o.x - X) * at.dx + (o.z - Z) * at.dz) < at.length + o.length + room &&
+          if (o.id !== a.id && (o.deck || null) === a.deck && Math.abs((o.x - X) * at.dx + (o.z - Z) * at.dz) < at.length + o.length + room &&
             Math.abs((o.x - X) * at.dz - (o.z - Z) * at.dx) < width + o.width + 0.15) return false;
       }
     return true;
   }
-  // `me` is the rider's velocity, so that others can see them coming.
+  // `me` is the rider's velocity, so that others can see them coming, and
+  // `me.deck` the flyover they are on.
   function crowd(x, z, time, dt, me = still) {
     const contacts = parked.slice();
     for (const a of actors) {
@@ -468,8 +475,9 @@ export function traffic(scene, tracks, ground, roads) {
         width,
         length,
         walk,
+        deck: a.deck,
         speed: speed * a.pace,
-      };
+      }, level = (me.deck || null) === a.deck;
       // The rider as seen from here: metres ahead and to the left, and how
       // soon the two would meet.
       const ahead = (x - p.x) * d.x + (z - p.y) * d.y,
@@ -479,7 +487,7 @@ export function traffic(scene, tracks, ground, roads) {
         reach = length + 1.2,
         closing = ahead > 0 ? body.speed - along : along - body.speed,
         meet = Math.abs(ahead) < reach ? 0 : closing > 0.2 ? (Math.abs(ahead) - reach) / closing : Infinity,
-        soon = meet < (walk ? 1.7 : 2.6) && (ahead > -reach || walk),
+        soon = level && meet < (walk ? 1.7 : 2.6) && (ahead > -reach || walk),
         there = left + across * Math.min(meet, 1.7),
         room = width + (walk ? 0.8 : a.stuck > 3 ? 0.65 : 0.95);
       if (soon) {
@@ -494,20 +502,20 @@ export function traffic(scene, tracks, ground, roads) {
         }
       } else if ((a.wary -= dt) <= 0) a.aim = 0;
       const drift = Math.min(1, dt * 3) * (a.aim - a.dodge), most = (walk ? (a.stagger > 0 ? 2.6 : 1.5) : 0.45 + 0.24 * body.speed) * dt,
-        next = a.dodge + Math.max(-most, Math.min(most, drift)), beside = Math.abs(ahead) < length + 0.45;
+        next = a.dodge + Math.max(-most, Math.min(most, drift)), beside = level && Math.abs(ahead) < length + 0.45;
       // Never swing into a rider alongside.
       const swing = beside && Math.abs(left - offset - next) < width + 0.5 && Math.abs(left - offset - next) < Math.abs(left - offset - a.dodge) ? 0 : next - a.dodge;
       a.dodge += swing;
       body.x += d.y * swing;
       body.z -= d.x * swing;
 
-      const inWay = ahead > 0 && Math.abs(left - offset - a.dodge) < width + 0.6;
+      const inWay = level && ahead > 0 && Math.abs(left - offset - a.dodge) < width + 0.6;
       let pace = inWay ? Math.max(0, Math.min(1, (ahead - length - 1.35) / (speed * 0.85))) : 1;
       a.hold = Math.max(0, a.hold - dt);
       if (
         a.hold > 0 ||
         contacts.some((o) => {
-          if (o.parked || o.walk !== walk) return false;
+          if (o.parked || o.walk !== walk || o.deck !== a.deck) return false;
           const forward = (o.x - body.x) * d.x + (o.z - body.z) * d.y;
           return (
             forward > 0 &&
@@ -536,7 +544,7 @@ export function traffic(scene, tracks, ground, roads) {
       const slip = dt ? Math.atan2(swing / dt, Math.max(walk ? 0.9 : 2.2, body.speed)) : 0;
       a.slip += (Math.max(-0.5, Math.min(0.5, slip)) - a.slip) * Math.min(1, dt * 7);
       a.stagger = Math.max(0, a.stagger - dt);
-      g.position.set(body.x, ground(body.x, body.z), body.z);
+      g.position.set(body.x, ground(body.x, body.z, a.deck), body.z);
       g.rotation.set(walk ? 0.45 * Math.sin((a.stagger / 0.9) * Math.PI) : 0, a.slip - Math.atan2(d.x, -d.y), 0);
       g.visible = true;
       if (walk) {

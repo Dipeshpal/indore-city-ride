@@ -37,6 +37,25 @@ Not changed: the Regal police office (no reliable place record found) and Bombay
 
 Sayaji Hotel, WOW Crest and Medanta Hospital use the ordinary generator with a colour and name in `corrections.json`.
 
+## Khajrana Ganesh Temple and Bengali Square
+
+`khajrana.js` draws the temple court and Bengali Square; `flyovers.js` draws the raised decks. Positions come from OpenStreetMap, checked against aerial photos. Shapes and colours were read from Google Street View, visitors' panoramas there and Wikimedia Commons photos, viewed on 25 December 2026. No imagery is stored.
+
+| Subject | Viewpoint and date | Read from the photo | Uncertain |
+|---|---|---|---|
+| Hall and spires | 22.73111, 75.90830 (2017), 22.73103, 75.90852 (2023), Commons `Khajrana Ganesh Temple.jpg` | White pillared hall on a low floor, three banded spires with framed figures, gilded finials, red pennants | Heights, plan of the shrines, which shrine is on each side, the look of the idol |
+| Lamp tower, arcade, domed shrine, colonnade | 22.73103, 75.90852 (2023), Commons `Khajrana Ganesh Mandir.jpg` | Tapering beige tower with niches, painted arches with pots, bell dome, white scalloped colonnade | Exact spots (about 5 m), height of the tower |
+| Court | Aerial photo, 22.73095, 75.90869 (2017) | Red and grey paving, round mosaics, round fountain with blue tiles | Paving pattern |
+| Prasad stalls | 22.73102, 75.90888 (2018) | Continuous stalls with sloping counters, marble walk with a red border | Stall names: the boards only say what is sold |
+| Painted walls | 22.73165, 75.90800 and 22.73028, 75.90774 (2023 to 2025) | Coloured panels on Ganeshpuri Main Road, maroon panels at the entrance | The paintings themselves are simplified to flowers |
+| Road gateway | 22.73158, 75.90262 (October 2025), seen from the flyover | Red sandstone towers, long beam, stepped gable with a flag | Lettering, height |
+| Khajrana flyover | 22.73102, 75.90276 (December 2025) | Two separate decks, brown wave on the outside, yellow and black inside | Deck height (6.6 m) and ramp length (150 m) |
+| Bengali Square flyover | 22.72005, 75.90639 (December 2025) | Beige sides, blue rail, piers painted in bright colours | As above, and which pier has which colour |
+
+The statue of Madhavrao Scindia stands at its mapped point; no close photo was found, so its shape is generic. Signals, masts and crossings follow the junction layout, not a survey. The ring road metro line is only proposed in OpenStreetMap and is not drawn.
+
+Bridges raised as flyovers are listed in `FLYOVERS` in `stream_tiles.py`. Each is cut where it parts from the street beside it, and where a lane crosses the foot of a ramp. Other bridges in the city are still level.
+
 ## Roadsides
 
 `roadsides.js` generates kerbs, footpaths, medians and parked two-wheelers beside every main road, in the hand-built map and the tiles. Black and yellow kerb stones, slanted steel railings and parking in front of shops follow Street View of October 2025 around Vijay Nagar and AB Road; no imagery is stored. Their positions, widths, median openings and planting are rules, so an individual street may differ.

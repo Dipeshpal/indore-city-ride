@@ -50,7 +50,7 @@ export function hang(building, edge, name) {
   building.names.set(edge, [...(building.names.get(edge) || []), name]);
 }
 
-// Apply a rider's correction on top of the mapped estimate.
+// Apply a reviewed correction on top of the mapped estimate.
 export function amend(building, fix) {
   if (!fix) return building;
   const out = { ...building, storeys: fix.storeys || building.storeys, style: fix.style || building.style, color: fix.color };
@@ -157,7 +157,7 @@ export function kit({ solid, quad, face, ring, paint, glass, PLASTER, BRICK, WOR
       } else {
         slab(e, t0 + pier, t1 - pier, 0, 0.05, 0, 2.7, SHUTTERS[Math.floor(r * 97) % SHUTTERS.length]);
       }
-      slab(e, t0, t0 + pier, 0, 0.18, 0, 2.9, 0xd8cfbc);
+      slab(e, t0, t0 + pier, 0, 0.13, 0, 2.9, 0xd8cfbc);
       slab(e, t0 + pier, t1 - pier, 0.05, 0.08, 2.95, 0.75, board);
       if (first) {
         let end = k + 1;

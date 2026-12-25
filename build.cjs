@@ -8,6 +8,8 @@ for (const name of [
   "fixes.js",
   "metro.js",
   "vijaynagar.js",
+  "khajrana.js",
+  "flyovers.js",
   "roadsides.js",
   "install.js",
   "daylight.js",

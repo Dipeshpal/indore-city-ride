@@ -18,7 +18,8 @@ Output
     f  [index, fronts] and n  [index, edge, name] for ordinary buildings of
        the hand-built map, whose outlines are in city.json and expansion.json
 - tiles/index.json: tile names, "roads" and "areas" for the city map, and
-  "metro", the centre line of the elevated metro with its stations.
+  "metro", the centre line of the elevated metro with its stations, and
+  "flyovers", raised carriageways in their direction of travel.
 - base.json: storeys, styles and roofs for the hand-built map's buildings, and
   "moved", the ones that tiles draw instead.
 
@@ -91,7 +92,8 @@ LANDMARKS = [
 # ones when space is short. Positions come from the data, never typed in.
 FAMOUS = {
     "Vijay Nagar": "^vijay nagar( square)?$",
-    "Khajrana Ganesh Temple": "khajrana ganesh",
+    "Khajrana Ganesh Temple": "^khajrana ganesh mandir$",
+    "Bengali Square": "^bengali square$",
     "Chappan Dukan": "chappan|56 (dukan|shops)",
     "Bada Ganpati": "bada ganpati",
     "Annapurna Temple": "annapurna (mandir|temple)",
@@ -108,6 +110,16 @@ FAMOUS = {
     "Rajendra Nagar": "^rajendra nagar",
     "Sudama Nagar": "^sudama nagar",
     "Geeta Bhawan": "geeta bhawan",
+}
+
+
+# OpenStreetMap bridges drawn as raised decks, with the name riders see and the
+# width of one carriageway. Other bridges stay level with the ground.
+FLYOVERS = {
+    903235306: ("Khajrana Flyover", 10),
+    1497305026: ("Khajrana Flyover", 10),
+    191774925: ("Bengali Square Flyover", 11),
+    1264456592: ("Bengali Square Flyover", 11),
 }
 
 
@@ -160,7 +172,7 @@ def read_halves(ways):
 def read_roads():
     box = f"{SOUTH},{WEST},{NORTH},{EAST}"
     ways = overpass("roads.json", f'[out:json][timeout:180];way["highway"]({box});out tags geom;')
-    streets, main, halves = [], [], read_halves(ways)
+    streets, main, halves, bridges = [], [], read_halves(ways), []
     for way in ways:
         tags = way["tags"]
         kind = tags["highway"]
@@ -171,6 +183,9 @@ def read_roads():
         if width >= 7 and len(path) > 1:
             main.append((path, name, width))
         half = way["id"] in halves
+        if way["id"] in FLYOVERS:
+            bridges.append((path, *FLYOVERS[way["id"]]))
+            continue
         if half:
             width = min(width, halves[way["id"]])
             if tags["oneway"] == "-1":
@@ -187,7 +202,52 @@ def read_roads():
             run.append(b)
         if len(run) > 1:
             streets.append((run, name, width, half))
-    return streets, main
+    decks = []
+    for path, name, width in bridges:
+        foot, deck, end = ramps(LineString(path), width, streets)
+        decks.append((deck, name, width))
+        streets += [(piece, "Ring Road", width - 0.8, True) for piece in (foot, end) if piece]
+    return streets, main, decks
+
+
+def ramps(line, width, streets):
+    """Split a bridge where it parts from the street beside it at either end:
+    level road, raised deck, level road."""
+    beside = [(LineString(p), w) for p, _, w, _ in streets if LineString(p).distance(line) < 20]
+
+    def joined(p):
+        s = line.project(p)
+        a, b = line.interpolate(max(0, s - 2)), line.interpolate(min(line.length, s + 2))
+        for other, w in beside:
+            if other.distance(p) < (width + w) / 2 + 0.6:
+                t = other.project(p)
+                c, d = other.interpolate(max(0, t - 2)), other.interpolate(min(other.length, t + 2))
+                turn = (b.x - a.x) * (d.x - c.x) + (b.y - a.y) * (d.y - c.y)
+                if abs(turn) > 0.8 * a.distance(b) * c.distance(d):
+                    return True
+        return False
+
+    def reach(steps):
+        # A street that joins at an angle counts only near the end itself.
+        s = 0
+        # A lane crossing where the ramp is still low goes round its foot.
+        for d in range(0, 110, 2):
+            if any(other.distance(steps(d)) < w / 2 + 2 for other, w in crossing):
+                s = d + 4
+        for d in range(s, int(line.length * 0.3), 2):
+            if joined(steps(d)):
+                s = d + 2
+            elif d > s + 12:
+                break
+        return s
+
+    crossing = [(o, w) for o, w in beside if o.crosses(line)]
+    a, b = reach(line.interpolate), line.length - reach(lambda d: line.interpolate(line.length - d))
+
+    def piece(s, e):
+        return [(round(x, 1), round(z, 1)) for x, z in substring(line, s, e).coords] if e - s > 1 else None
+
+    return piece(0, a), piece(a, b), piece(b, line.length)
 
 
 def read_base():
@@ -523,7 +583,7 @@ def save(path, data):
 
 def build():
     db, grid = overture(), Grid()
-    streets, main = read_roads()
+    streets, main, decks = read_roads()
     places = read_places(db)
     base, local, city = read_base()
     shapes, floors, use = read_buildings(db, base)
@@ -539,7 +599,7 @@ def build():
     style = read_styles(everything, storeys, use + [None] * len(base), places, STRtree(everything))
     n = len(shapes)
     digits = "0123456789abcdefghijklmnopqrstuvwxyz"
-    lines, widths = [LineString(p) for p, *_ in streets], [w for _, _, w, _ in streets]
+    lines, widths = [LineString(p) for p, *_ in streets + decks], [road[2] for road in streets + decks]
     index = STRtree(lines)
     # Buildings of the hand-built map that stand on a road of the streamed map
     # move to the tiles, where they are clipped like the rest.
@@ -555,7 +615,7 @@ def build():
 
     tiles, parts, rings, faces, records = defaultdict(dict), [], [], [], []
     # The hand-built map's roads cross the seam, so tiles keep clear of them too.
-    both = [road[:3] for road in streets] + local
+    both = [road[:3] for road in streets + decks] + local
     all_lines, all_widths = [LineString(p) for p, _, _ in both], [w for _, _, w in both]
     all_index = STRtree(all_lines)
     metro, stations = read_metro()
@@ -620,7 +680,7 @@ def build():
                 if line.distance(square(i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE)) < 12:
                     tiles[f"{i}_{j}"].setdefault("r", []).append([path, name, width] + [1] * half)
     print("parks and water", ground(tiles, local, city))
-    planted = plant(tiles, grid, labels, [road[:3] for road in streets], local, city, viaduct)
+    planted = plant(tiles, grid, labels, [road[:3] for road in streets + decks], local, city, viaduct)
 
     out = Path("tiles")
     out.mkdir(exist_ok=True)
@@ -631,7 +691,8 @@ def build():
     # Main roads for the city map, simplified to about 4 m.
     roads = [[[round(v) for p in LineString(path).simplify(4).coords for v in p], width] for path, _, width in main]
     save(out / "index.json", {"tiles": sorted(tiles), "roads": roads, "areas": areas(places), "metro": {
-        "path": [round(v, 1) for p in metro.coords for v in p], "stations": stations}})
+        "path": [round(v, 1) for p in metro.coords for v in p], "stations": stations},
+        "flyovers": [{"name": name, "width": width, "path": [v for p in path for v in p]} for path, name, width in decks]})
     print(len(tiles), "tiles,", len(parts), "buildings,", names, "names,", planted, "trees,", len(streets), "roads")
     print("styles", dict(zip(STYLES, np.bincount(style, minlength=9).tolist())), "roofs", np.bincount(roof).tolist())
     print("storeys", np.bincount(storeys).tolist(), "unmeasured", int((~known).sum()))
