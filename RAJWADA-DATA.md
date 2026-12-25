@@ -37,6 +37,12 @@ Not changed: the Regal police office (no reliable place record found) and Bombay
 
 Sayaji Hotel, WOW Crest and Medanta Hospital use the ordinary generator with a colour and name in `corrections.json`.
 
+## Roadsides
+
+`roadsides.js` generates kerbs, footpaths, medians and parked two-wheelers beside every main road, in the hand-built map and the tiles. Black and yellow kerb stones, slanted steel railings and parking in front of shops follow Street View of October 2025 around Vijay Nagar and AB Road; no imagery is stored. Their positions, widths, median openings and planting are rules, so an individual street may differ.
+
+Divided roads come from OpenStreetMap one-way pairs. `stream_tiles.py` marks each carriageway and narrows it where the two sides are mapped closer together than the usual width for that class, which leaves room for the median. Nothing is placed on a lane or against a wall; `audit.py` checks this.
+
 ## Metro
 
 `metro.js` draws the open Yellow Line, 17.2 km with 16 stations, along the track mapped in OpenStreetMap. The girder, round piers and flared caps follow Street View near Radisson Square. Station canopies, colours, heights, the timetable and the trains are approximate. A pier is moved or left out where it would stand on a mapped lane.

@@ -265,9 +265,10 @@ export function kit({ solid, quad, face, ring, paint, glass, PLASTER, BRICK, WOR
   // Street poles with sagging wires along one side of the wider lanes.
   function poles(roads, inside, clear) {
     paint(PLASTER);
-    for (const { x, z, a, d, l, width } of roads) {
+    for (const { x, z, a, d, l, width, dual } of roads) {
       if (width < 5 || l < 12) continue;
-      const nx = -d / l, nz = a / l, off = width / 2 + 0.8;
+      // On the footpath side of a divided road, not in its median.
+      const side = dual ? -1 : 1, nx = (-d / l) * side, nz = (a / l) * side, off = width / 2 + 0.8;
       let last;
       for (let t = 6; t < l - 3; t += 31) {
         const X = x + (a * t) / l + nx * off, Z = z + (d * t) / l + nz * off;
@@ -288,7 +289,13 @@ export function kit({ solid, quad, face, ring, paint, glass, PLASTER, BRICK, WOR
       }
     }
   }
-  return { shell, detail, poles };
+  // Edges where two-wheelers stand: shopfronts, or the long side of a home.
+  function parking(b) {
+    const { edges, style } = frame(b);
+    if (edges.some((e) => e.front)) return edges.filter((e) => e.front);
+    return edges.length && (style === "colony" || style === "old" || style === "basti") ? [edges.reduce((a, e) => (e.l > a.l ? e : a))] : [];
+  }
+  return { shell, detail, poles, parking };
 }
 
 // Real names on one shared texture per tile, so a bazaar costs one draw call.
