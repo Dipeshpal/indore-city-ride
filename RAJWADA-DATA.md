@@ -56,6 +56,19 @@ The statue of Madhavrao Scindia stands at its mapped point; no close photo was f
 
 Bridges raised as flyovers are listed in `FLYOVERS` in `stream_tiles.py`: 46 decks at 24 places, chosen because OpenStreetMap shows a road or railway passing below. Names come from the map; where it has none, the crossing road or "Railway Overbridge" is used. Each deck is cut where it parts from the street beside it. A lane crossing close to the foot moves the foot, or makes a short ramp steeper. Lanes mapped inside a ramp are shifted beside it. Apart from Khajrana and Bengali Square all decks share one plain concrete design, which is not taken from photos. Widths are fitted to the space between the mapped lines. River bridges, the Manik Bagh side arm and the Shastri side arm are still level.
 
+## Phoenix Citadel
+
+`citadel.js` draws the mall on its OpenStreetMap outline. Viewed on 26 December 2026; no imagery is stored.
+
+| Subject | Viewpoint and date | Read from the photo | Uncertain |
+|---|---|---|---|
+| West front | 22.74625, 75.93442 and 22.74697, 75.93445 (December 2022) | Vaulted porch with a fan window, palm-relief panels, higher round corner towers, column pairs with balconies, INOX boards | Heights (12.5 m walls, 16.8 m towers) are scaled from the photo |
+| South front | 22.74454, 75.93595 (December 2025) | Framed bays with carved screens, pillared porch, shop boards on the corner tower | Which shop has which board |
+| Roof | Aerial photo | Three domes, vaulted hall, ring of barrel skylights, parking deck to the north | Dome height |
+| Garden | Aerial photo | Two long pools, three red courts, drop-off lane below the porch | Planting, pots and lamps are placed freely |
+
+The east and north sides were not seen from the street and are plain. The mall cannot be entered.
+
 ## Roadsides
 
 `roadsides.js` generates kerbs, footpaths, medians and parked two-wheelers beside every main road, in the hand-built map and the tiles. Black and yellow kerb stones, slanted steel railings and parking in front of shops follow Street View of October 2025 around Vijay Nagar and AB Road; no imagery is stored. Their positions, widths, median openings and planting are rules, so an individual street may differ.

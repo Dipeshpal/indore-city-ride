@@ -15,7 +15,8 @@ import { STYLES, amend, decode, grove, hang, kit, signboards } from "./kit.js";
 import { contains, corrections } from "./fixes.js";
 import { metro } from "./metro.js";
 import { MODELS as MALLS, cladding } from "./vijaynagar.js";
-import { MODELS as SHRINES, SCENES, mandir } from "./khajrana.js";
+import { MODELS as SHRINES, SCENES as SHRINE_SCENES, mandir } from "./khajrana.js";
+import { MODELS as CITADEL, SCENES as CITADEL_SCENES } from "./citadel.js";
 import { flyovers } from "./flyovers.js";
 import { roadsides } from "./roadsides.js";
 import { install } from "./install.js";
@@ -1185,6 +1186,7 @@ cityMap.areas.forEach(([, , name], i) => across.append(new Option(name, "area-" 
 const VIEWS = {
   "Khajrana Ganesh Temple": [5480, -1415, -0.5],
   "Bengali Square": [5207, -227, 1.75],
+  "Phoenix Citadel": [8196, -3132, 1.57],
 };
 const destinations = document.createElement("optgroup");
 destinations.label = "Mapped shops";
@@ -1482,7 +1484,8 @@ const available = new Set(cityMap.tiles), waiting = [],
   sheen = cladding(scene, { roughness: 0.16, metalness: 0.25, envMapIntensity: 1.3 }),
   smooth = cladding(scene, { roughness: 0.62 }, (list) => indexWalls(list, streaming)),
   overpass = flyovers(cityMap.flyovers || []),
-  MODELS = [...MALLS, ...SHRINES],
+  MODELS = [...MALLS, ...SHRINES, ...CITADEL],
+  SCENES = [...SHRINE_SCENES, ...CITADEL_SCENES],
   yellowLine = cityMap.metro && metro(scene, cityMap.metro, { solid: smooth.solid, quad: smooth.quad, curtain: sheen.quad }),
   // Close-up detail is drawn within this many metres of the rider.
   CLOSE = tier === "low" ? 90 : tier === "med" ? 130 : 190,
