@@ -118,6 +118,18 @@ These stand on the hand-built map; `REPLACES` in each module names the mapped ou
 
 The timetable is invented: a train every five minutes each way, towards Khandwa and from Mhow to Dewas or Ujjain. Offsets were chosen so that no two trains meet on single track. Engines, coaches, masts and gates are typical shapes. Roads that pass below or above the line in the map get no gate.
 
+## Indore Airport
+
+`airport.js` draws runway 07/25, taxiways, aprons and stands from OpenStreetMap, the terminal and the aircraft. Viewed on 26 December 2026; no imagery is stored.
+
+| Subject | Source and date | Read from the photo | Uncertain |
+|---|---|---|---|
+| Terminal, apron side | Commons `Indore Airport Terminal.png` and `Indore Airport Terminal 16 5 2018.jpg` | Row of shallow arched roofs on raking struts, dark glass with lighter panes, white band above red brick, blue name boards | Heights, number of arches (nine, counted on the aerial photo) |
+| Road side | Aerial photo only | Roof overhang | Doors, canopy and lettering |
+| Aircraft | None | Plain airliners without airline marks | Their timetable is invented: two take turns to land from the east, taxi, wait at stand 1 and leave to the west |
+
+The real airfield is closed to the public; the game leaves it open to riders.
+
 ## Roadsides
 
 `roadsides.js` generates kerbs, footpaths, medians and parked two-wheelers beside every main road, in the hand-built map and the tiles. Black and yellow kerb stones, slanted steel railings and parking in front of shops follow Street View of October 2025 around Vijay Nagar and AB Road; no imagery is stored. Their positions, widths, median openings and planting are rules, so an individual street may differ.
