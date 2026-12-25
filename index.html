@@ -2,11 +2,22 @@
 <html lang="en">
   <meta charset="utf-8" /><meta
     name="viewport"
-    content="width=device-width,initial-scale=1,viewport-fit=cover"
+    content="width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover"
   /><title>Indore • City Ride</title>
-  <link rel="icon" href="data:," />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#142d2b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Indore Ride" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <style>
+    /* Fixed, so a canvas still sized for the other orientation cannot widen the
+       page and leave the handlebar and map in the wrong place. */
     body {
+      position: fixed;
+      inset: 0;
       margin: 0;
       background: #ffedd2;
       color: white;
@@ -142,6 +153,10 @@
       display: flex;
     }
     body > canvas:last-child {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: -1;
       cursor: grab;
     }
     body > canvas:last-child:active {
@@ -275,7 +290,7 @@
   .mapping #maphelp{top:var(--top);font-size:11px}
   #mapbar button{min-height:44px;min-width:40px;padding:6px 9px}
   .mapping footer{top:auto;bottom:2px;z-index:11}
-  .mapping #rotateTip,.menuOpen #rotateTip{display:none}
+  .mapping #rotateTip,.menuOpen #rotateTip,.installing #rotateTip{display:none}
 }
 @media(max-height:320px) and (orientation:landscape){
   .menuOpen nav{grid-template-columns:repeat(4,1fr);width:min(510px,92vw);gap:6px;padding:10px}
@@ -289,7 +304,7 @@
   #bike{width:36vw}
 }
 @media(orientation:portrait) and (any-pointer:coarse){
-  #rotateTip{display:block;top:calc(var(--top) + 111px);font-size:12px;padding:7px 12px;white-space:nowrap}
+  #rotateTip{display:block;top:calc(var(--top) + 111px);font-size:12px;padding:7px 12px;width:max-content}
 }
 @media(min-width:971px) and (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)){
   #touch{display:none}
@@ -312,6 +327,20 @@ body>canvas.cursorIdle:last-child{cursor:none}
 #fix .actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 #fix button{padding:11px 8px;border-radius:12px}
 #fix [type=submit]{background:#ffc35d;color:#112c27}
+#install{position:fixed;z-index:14;left:50%;top:50%;transform:translate(-50%,-50%);width:min(330px,88vw);box-sizing:border-box;padding:16px;background:#102625f7;border-radius:18px;text-align:center;box-shadow:0 8px 28px #0008}
+#install[hidden],#installOpen[hidden],#landscape[hidden],#installPlay[hidden]{display:none}
+#install img{width:52px;height:52px;border-radius:13px;display:block;margin:0 auto 8px}
+#install h2{margin:0 0 4px;font-size:17px}
+#install p{margin:0 0 12px;font-weight:500;line-height:1.4;opacity:.88}
+#install .actions{display:grid;gap:7px}
+#install button{min-height:44px;padding:8px 12px}
+#installNow{background:#ffc35d;color:#112c27}
+#install #installLater{background:none;border-color:transparent}
+@media(max-height:420px){
+  #install{width:min(470px,88vw);text-align:left}
+  #install img{float:left;margin:0 12px 4px 0}
+  #install .actions{clear:both;grid-auto-flow:column;grid-auto-columns:1fr}
+}
 </style>
   <script type="importmap">
     { "imports": {
@@ -356,6 +385,7 @@ body>canvas.cursorIdle:last-child{cursor:none}
     </select>
     <button id="audio" aria-pressed="true">Sound on</button>
     <button id="landscape" >Full screen</button>
+    <button id="installOpen" hidden>Install app</button>
   </nav>
   <a id="credits" href="/credits/">Credits</a>
   <canvas id="map" width="360" height="360"></canvas>
@@ -420,8 +450,16 @@ body>canvas.cursorIdle:last-child{cursor:none}
     <button type="button" id="fixSend" title="Opens a GitHub issue for the map owner">Suggest for everyone</button><button type="button" id="fixUndo">Remove my fix</button>
   </div>
 </form>
+<section id="install" role="dialog" aria-labelledby="installTitle" hidden>
+  <img src="icons/icon-192.png" alt="" />
+  <h2 id="installTitle">Play it as an app</h2>
+  <p id="installText" role="status">Install Indore City Ride to open it full screen and sideways, without the browser bars.</p>
+  <div class="actions">
+    <button id="installNow">Install app</button><button id="installPlay">Full screen now</button><button id="installLater">Not now</button>
+  </div>
+</section>
 <div id="dropnote" role="status"></div>
-<div id="rotateTip" role="status">Rotate your phone sideways for landscape riding · Touch controls are on screen</div>
+<div id="rotateTip" role="status">Turn your phone sideways for a wider view</div>
   <footer>
     <a href="https://www.openstreetmap.org/copyright"
       >© OpenStreetMap contributors, Overture Maps · ODbL</a

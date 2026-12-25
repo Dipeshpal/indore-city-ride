@@ -35,6 +35,14 @@ class Grade extends Effect {
   }
 }
 
+// One NaN or infinite pixel is enough for bloom to black out a whole frame.
+// Every built-in material ends here, so keep its colour finite.
+T.ShaderChunk.opaque_fragment += `
+gl_FragColor.r = gl_FragColor.r > 0.0 ? min(gl_FragColor.r, 100.0) : 0.0;
+gl_FragColor.g = gl_FragColor.g > 0.0 ? min(gl_FragColor.g, 100.0) : 0.0;
+gl_FragColor.b = gl_FragColor.b > 0.0 ? min(gl_FragColor.b, 100.0) : 0.0;
+`;
+
 export function pipeline(gl, scene, cam, tier) {
   gl.setPixelRatio(tier === "high" ? Math.min(devicePixelRatio, 1.5) : 1);
   if (tier === "low") {

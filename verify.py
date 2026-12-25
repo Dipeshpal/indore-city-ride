@@ -30,6 +30,8 @@ with sync_playwright() as p:
  assert(contact(back[0].x,back[0].z,back),'moving contact')
  assert(wall(47,-55)&&!rideable(48,-55),'fence')
  assert(rideable(42,-55)&&nearest(42,-55).best>0&&!wall(42,-55),'roadside tile')
+ assert(rideable(3180,-580)&&nearest(3180,-580).best>5.25,'open ground')
+ assert(!rideable(-10,-46.4),'palace is walk-only')
  assert(!rideable(...water[0][Math.floor(water[0].length/2)]),'river water boundary')
  assert($('gear').value==='16.666667','60 km/h standard speed')
  let speed=0

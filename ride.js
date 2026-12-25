@@ -16,6 +16,7 @@ import { contains, corrections, fixForm } from "./fixes.js";
 import { metro } from "./metro.js";
 import { MODELS, cladding } from "./vijaynagar.js";
 import { roadsides } from "./roadsides.js";
+import { install } from "./install.js";
 import * as T from "./node_modules/three/build/three.module.js";
 const [city, expansion] = await Promise.all(["city.json","expansion.json"].map(async file => {
   const response = await fetch(file);
@@ -374,9 +375,9 @@ paint(ASPHALT);
 function deck(X) {
   return Math.max(0, Math.min(8, (X - 1169.2) * 0.05, (1622 - X) * 0.05));
 }
+const besideFlyover = (X, Z) => X >= 1169.2 && X <= 1622 && Math.abs(Z + 186 + (X - 1200) * 0.105) <= 23;
 function ground(X, Z) {
-  if (X < 1169.2 || X > 1622 || Math.abs(Z + 186 + (X - 1200) * 0.105) > 23)
-    return 0;
+  if (!besideFlyover(X, Z)) return 0;
   const j = east.findIndex(([u]) => u >= X);
   const a = east[j - 1][0],
     b = east[j][0];
@@ -959,10 +960,18 @@ function batch(start, end) {
     while (m < marks.length && marks[m] <= start + t * 9) current = marks[m + 1], m += 2;
     owner[t] = current;
   }
-  const order = [...owner.keys()].sort((a, b) => owner[a] - owner[b] || a - b),
-    pos = new Float32Array(end - start),
-    col = new Float32Array(end - start);
-  for (let i = 0; i < tris; i++)
+  // Leave out triangles collapsed to a line or a point. They have no normal,
+  // so any pixel they touch is NaN, and bloom spreads that to a black frame.
+  const solidFace = (t) => {
+    const [a, b, c, d, e, f, g, h, i] = vertices.slice(start + t * 9, start + t * 9 + 9).map(Math.fround),
+      ux = d - a, uy = e - b, uz = f - c, wx = g - a, wy = h - b, wz = i - c;
+    return Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) > 1e-6;
+  };
+  const order = [...owner.keys()].filter(solidFace).sort((a, b) => owner[a] - owner[b] || a - b),
+    kept = order.length,
+    pos = new Float32Array(kept * 9),
+    col = new Float32Array(kept * 9);
+  for (let i = 0; i < kept; i++)
     for (let k = 0, from = start + order[i] * 9, to = i * 9; k < 9; k++) {
       pos[to + k] = vertices[from + k];
       col[to + k] = colors[from + k];
@@ -981,8 +990,8 @@ function batch(start, end) {
   }
   g.setAttribute("uv", new T.BufferAttribute(uv, 2));
   let first = 0;
-  for (let i = 1; i <= tris; i++)
-    if (i === tris || owner[order[i]] !== owner[order[first]]) {
+  for (let i = 1; i <= kept; i++)
+    if (i === kept || owner[order[i]] !== owner[order[first]]) {
       g.addGroup(first * 3, (i - first) * 3, owner[order[first]]);
       first = i;
     }
@@ -1065,10 +1074,10 @@ canvas.onpointerup = (e) => {
 };
 canvas.onpointermove = (e) => {
   if (e.pointerId === drag) {
-    // A finger drags the scene itself, as in Street View. A mouse turns the head.
-    const way = e.pointerType === "touch" ? -1 : 1;
-    look += way * e.movementX * 0.005;
-    tilt = T.MathUtils.clamp(tilt - way * e.movementY * 0.004, -1, 0.85);
+    // Sideways, a finger drags the scene as in Street View and a mouse turns
+    // the head. Up and down, the view follows both.
+    look += (e.pointerType === "touch" ? -1 : 1) * e.movementX * 0.005;
+    tilt = T.MathUtils.clamp(tilt - e.movementY * 0.004, -1, 0.85);
   }
 };
 canvas.onlostpointercapture = () => {
@@ -1408,14 +1417,22 @@ function safeCrossing(X,Z) {
 }
 function rideable(X, Z) {
   if(!inBounds(X,Z) || !safeCrossing(X,Z))return false;
-  const { best, road } = nearest(X, Z);
-  if (road.name === "Shastri Flyover") return best < -0.34;
-  if (X > 24 && X < 99 && Z > -105 && Z < 0) {
-    // The paved plaza is continuous around the garden, except for walls and the island.
-    if (X > 46.6 && X < 79.4 && Z > -84.4 && Z < -35.6) return false;
-    return true;
-  }
-  return best < (road.width >= 6 ? 5.25 : 2.4);
+  // The Rajwada garden island.
+  if (X > 46.6 && X < 79.4 && Z > -84.4 && Z < -35.6) return false;
+  const { best, road } = nearest(X, Z), raised = besideFlyover(X, Z);
+  if (raised && road.name === "Shastri Flyover") return best < -0.34;
+  if (best < (road.width >= 6 ? 5.25 : 2.4)) return true;
+  // Open ground everywhere else: yards, paving and parks. Buildings, walls
+  // and trees stop the bike by collision.
+  return !raised && !insidePalace(X, Z, -46.4) && !inLake(X, Z);
+}
+function inLake(X, Z) {
+  return !!streamed.get(tileOf(X, Z))?.lakes?.some((p) => {
+    let inside = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++)
+      if (p[i][1] > Z !== p[j][1] > Z && X < ((p[j][0] - p[i][0]) * (Z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) inside = !inside;
+    return inside;
+  });
 }
 // The rest of Indore, streamed as the rider moves. Tiles are static files baked
 // from open map data by stream_tiles.py and served from this site; nothing here
@@ -1512,6 +1529,7 @@ function* buildTile(id, data) {
     if (list) tile.meshes.push(...emit(id, 0, material, () => {
       for (const flat of list) {
         const p = Array.from({ length: flat.length / 2 }, (_, i) => [ox + flat[i * 2] / 10, oz + flat[i * 2 + 1] / 10]);
+        if (material === WATER) (tile.lakes ||= []).push(p);
         for (const [i, j, k] of T.ShapeUtils.triangulateShape(p.map((v) => new T.Vector2(...v)), []))
           face([p[k][0], y, p[k][1]], [p[j][0], y, p[j][1]], [p[i][0], y, p[i][1]], color);
       }
@@ -1947,6 +1965,7 @@ $("landscape").onclick = async () => {
     }
   }
 };
+install($("landscape"));
 document.addEventListener("fullscreenchange", () => {
   $("landscape").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
 });
@@ -2063,7 +2082,7 @@ function frame(now) {
   // The aerial camera turns with the bike, so the marker points up the screen.
   $("locator").style.display = air ? "block" : "none";
   $("locator").firstElementChild.style.transform = "rotate(" + -look + "rad)";
-  const road = nearest(x, z).road;
+  const { road, best: off } = nearest(x, z);
   $("street").textContent =
     insidePalace(x, z, -46.4) ? (x < -3 ? "Rajwada courtyard" : "Rajwada gateway") :
     x > -69 && x < -13 && Math.abs(z+8)<4 ? "Gopal Mandir Road" :
@@ -2074,7 +2093,7 @@ function frame(now) {
         ? "Regal Square"
         : Math.hypot(x - 3257, z + 635) < 47
           ? "Palasia Square"
-          : road.name || (x > 500 || !handBuilt(x, z) ? "Indore" : "Old Indore");
+          : (off < 40 && road.name) || (x > 500 || !handBuilt(x, z) ? "Indore" : "Old Indore");
   $("location").href =
     "https://www.google.com/maps/search/?api=1&query=" +
     (22.718 - z / 111000).toFixed(6) +
