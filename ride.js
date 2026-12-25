@@ -18,6 +18,7 @@ import { MODELS as MALLS, cladding } from "./vijaynagar.js";
 import * as khajrana from "./khajrana.js";
 import * as citadel from "./citadel.js";
 import * as lalbagh from "./lalbagh.js";
+import * as annapurna from "./annapurna.js";
 import { flyovers } from "./flyovers.js";
 import { roadsides } from "./roadsides.js";
 import { install } from "./install.js";
@@ -1189,6 +1190,7 @@ const VIEWS = {
   "Bengali Square": [5207, -227, 1.75],
   "Phoenix Citadel": [8196, -3132, 1.57],
   "Lal Bagh Palace": [-806, 1893, 3.03],
+  "Annapurna Temple": [-1789, 3087, 2.1],
 };
 const destinations = document.createElement("optgroup");
 destinations.label = "Mapped shops";
@@ -1247,7 +1249,7 @@ function note(text, time = 2200) {
 function walkable(X, Z) {
   if (upThere(X, Z)) return rideable(X, Z);
   if (!inBounds(X, Z) || !safeCrossing(X, Z) || wall(X, Z, 0.26)) return false;
-  return insidePalace(X, Z, -46.4) || khajrana.mandir(X, Z) || rideable(X, Z) || !wall(X, Z, 0.9);
+  return insidePalace(X, Z, -46.4) || mandir(X, Z) || rideable(X, Z) || !wall(X, Z, 0.9);
 }
 function toggleWalk() {
   if (tour) return;
@@ -1441,6 +1443,9 @@ function safeCrossing(X,Z) {
   }
   return true;
 }
+// Places with models of their own, and the temple floors kept for walkers.
+const PLACES = [khajrana, citadel, lalbagh, annapurna],
+  mandir = (X, Z) => PLACES.some((place) => place.mandir?.(X, Z));
 // The rider's place on the flyover they are on, while they are on it.
 const onDeck = (X, Z) => aloft && overpass.at(aloft, X, Z);
 // Another deck that joins theirs there.
@@ -1463,7 +1468,7 @@ function rideable(X, Z) {
   if (best < (road.width >= 6 ? 5.25 : 2.4)) return true;
   // Open ground everywhere else: yards, paving and parks. Buildings, walls
   // and trees stop the bike by collision.
-  return !raised && !insidePalace(X, Z, -46.4) && !khajrana.mandir(X, Z) && !inLake(X, Z);
+  return !raised && !insidePalace(X, Z, -46.4) && !mandir(X, Z) && !inLake(X, Z);
 }
 function inLake(X, Z) {
   return !!streamed.get(tileOf(X, Z))?.lakes?.some((p) => {
@@ -1486,7 +1491,6 @@ const available = new Set(cityMap.tiles), waiting = [],
   sheen = cladding(scene, { roughness: 0.16, metalness: 0.25, envMapIntensity: 1.3 }),
   smooth = cladding(scene, { roughness: 0.62 }, (list) => indexWalls(list, streaming)),
   overpass = flyovers(cityMap.flyovers || []),
-  PLACES = [khajrana, citadel, lalbagh],
   MODELS = [...MALLS, ...PLACES.flatMap((place) => place.MODELS)],
   SCENES = PLACES.flatMap((place) => place.SCENES),
   yellowLine = cityMap.metro && metro(scene, cityMap.metro, { solid: smooth.solid, quad: smooth.quad, curtain: sheen.quad }),
@@ -2019,7 +2023,7 @@ function knock(hit, speed) {
   soft = !!hit?.body?.walk;
   jolt = Math.min(1, speed / 9);
   if (hit?.body) crowd.struck(hit.body, -hit.nx, -hit.nz, speed);
-  else if (!hit) note(khajrana.mandir(x + Math.sin(yaw), z - Math.cos(yaw)) ? "Press F to park the bike and walk into the temple" : inBounds(x + Math.sin(yaw) * 2, z - Math.cos(yaw) * 2) ? "Not this way: water or a walled edge" : "Edge of the map");
+  else if (!hit) note(mandir(x + Math.sin(yaw), z - Math.cos(yaw)) ? "Press F to park the bike and walk into the temple" : inBounds(x + Math.sin(yaw) * 2, z - Math.cos(yaw) * 2) ? "Not this way: water or a walled edge" : "Edge of the map");
   navigator.vibrate?.(Math.round(30 + 110 * jolt));
   if (speed > 8 && !walking) {
     fallen = FALL;

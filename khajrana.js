@@ -14,10 +14,10 @@ const WHITE = 0xf4f1e8, SHADE = 0xd9d3c4, GOLD = 0xd9a441, RED = 0xb8322a, MAROO
 const PRECINCT = [[5440, -1484], [5480, -1472], [5469, -1452.5], [5464, -1450.5], [5440, -1450.5]];
 export const mandir = (X, Z) => X > 5439 && X < 5481 && Z > -1485 && Z < -1450 && contains(PRECINCT, X, Z);
 
-const box = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+export const box = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 
 // Gilded pot finial with a pole and pennant.
-function finial({ ring, face, solid }, x, z, y, r, flag = 0) {
+export function finial({ ring, face, solid }, x, z, y, r, flag = 0) {
   ring(x, z, y, r, [[0, 0.5], [r * 0.5, 1], [r * 1.2, 0.95], [r * 1.7, 0.35], [r * 2, 0.6], [r * 2.6, 0.2], [r * 3.6, 0]], GOLD, 10);
   if (!flag) return;
   post(solid, x + r, z + r, y - 1, flag + 1.6, 0.04, 0x8a6a4a);
@@ -28,7 +28,7 @@ function finial({ ring, face, solid }, x, z, y, r, flag = 0) {
 // A stepped square plan with projecting middles, as on a carved spire.
 const RIB = [[1, 0.34], [0.9, 0.34], [0.9, 0.62], [0.76, 0.62], [0.76, 0.76], [0.62, 0.76], [0.62, 0.9], [0.34, 0.9], [0.34, 1]],
   PLAN = [0, 1, 2, 3].flatMap((q) => RIB.map(([a, b]) => [[a, b], [-b, a], [-a, -b], [b, -a]][q]));
-function spire(k, x, z, y, r, tall, flag) {
+export function spire(k, x, z, y, r, tall, flag) {
   const { quad, ring, solid } = k, layers = 13;
   const girth = (t) => r * (1 - 0.63 * t ** 1.8);
   function band(y0, r0, y1, r1, color) {
@@ -64,7 +64,7 @@ function spire(k, x, z, y, r, tall, flag) {
 }
 
 // A ribbon of marigolds hanging between two points.
-function garland(face, a, b, sag, color = MARIGOLD) {
+export function garland(face, a, b, sag, color = MARIGOLD) {
   const at = (t, h) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t) + h, a[2] + (b[2] - a[2]) * t];
   for (let i = 0; i < 10; i++) {
     const c = i % 3 ? color : 0xc93a1c;
@@ -100,8 +100,8 @@ function murti(k, x, z, y) {
 
 // Someone standing with folded hands. Local +Z is the way they face.
 const CLOTHES = [0xc2325a, 0xe0a030, 0x2f6fa8, 0x3b8a63, 0xf0e6d0, 0x8a3a6a, 0xd05a2a, 0x5a6a8a];
-function devotee(k, x, z, angle, i, y = 0) {
-  const { oval, rod } = sculptor(k.face)(x, y, z, angle, 0.98 + 0.05 * (i % 3)), cloth = CLOTHES[i % 8], skin = [0x8a5a3c, 0x9c6b48, 0x75492f][i % 3];
+export function devotee(k, x, z, angle, i, y = 0) {
+  const { oval, rod } = sculptor(k.face, 9)(x, y, z, angle, 0.98 + 0.05 * (i % 3)), cloth = CLOTHES[i % 8], skin = [0x8a5a3c, 0x9c6b48, 0x75492f][i % 3];
   if (i % 2) {
     k.ring(x, z, y, 1, [[0.02, 0.27], [0.5, 0.21], [0.95, 0.16], [1.1, 0.17]], cloth, 10);
     oval(cloth, 0.05, 1.12, -0.03, 0.23, 0.36, 0.16);
@@ -354,7 +354,7 @@ function entrance(k, signs) {
 }
 
 // Sweets, flowers and offerings along the covered walk to the car park.
-function stalls(a, b, names) {
+export function stalls(a, b, names) {
   return (k, signs) => {
     const f = tools(k, signs).front(a, b), { solid, light } = k, bays = Math.round(f.L / 4.2), w = f.L / bays;
     f.box(0, f.L, 0, 3.6, -4, 3.95, 0xe9e2d2);

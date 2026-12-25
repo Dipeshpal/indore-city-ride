@@ -82,6 +82,18 @@ The east and north sides were not seen from the street and are plain. The mall c
 
 The rooms inside are not modelled.
 
+## Annapurna Temple
+
+`annapurna.js` draws the gate on Annapurna Road, the marble temple and the Ved Mandir. Viewed on 26 December 2026; no imagery is stored.
+
+| Subject | Source and date | Read from the photo | Uncertain |
+|---|---|---|---|
+| Gate | Commons `010272 Annapurna Temple Indore MP 01.jpg` (2021), `Annapurna temple (42238).jpg` (2025); 22.69029, 75.83756 (October 2025) | Four grey elephants with green caparisons, deep slab, three stepped towers full of figures, painted middle strip, wings with coloured figures above yellow-roofed stalls | Heights (about 14 m), number and identity of the figures |
+| Marble temple | Aerial photo; panorama at 22.69017, 75.83818 (April 2024) | Pillared hall with cusped arches, inlaid floor and jali railing; eight-sided stepped roof; round pool to the west | Spire height (81 ft in the [Free Press Journal](https://www.freepressjournal.in/indore/indore-40000-cubic-ft-of-white-marble-being-used-to-construct-new-annapurna-temple)), layout of the shrine, look of the idols |
+| Ved Mandir | Commons `... 03.jpg` (2021) and a panorama of 2018 | Three storeys, niches with painted figures, three small towers | Number of windows |
+
+The older shrine that stood here until the marble temple opened is not drawn. Stall names only say what is sold.
+
 ## Roadsides
 
 `roadsides.js` generates kerbs, footpaths, medians and parked two-wheelers beside every main road, in the hand-built map and the tiles. Black and yellow kerb stones, slanted steel railings and parking in front of shops follow Street View of October 2025 around Vijay Nagar and AB Road; no imagery is stored. Their positions, widths, median openings and planting are rules, so an individual street may differ.

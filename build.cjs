@@ -11,6 +11,7 @@ for (const name of [
   "khajrana.js",
   "citadel.js",
   "lalbagh.js",
+  "annapurna.js",
   "flyovers.js",
   "roadsides.js",
   "install.js",

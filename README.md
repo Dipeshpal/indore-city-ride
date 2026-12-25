@@ -58,7 +58,7 @@ What is real and what is not: positions, outlines, roads, trees and names come f
 
 `roadsides.js` adds kerbs, footpaths, medians with railings and parked two-wheelers along the main roads of the whole city. They follow rules, not surveys.
 
-Vijay Nagar has modelled landmarks (`vijaynagar.js`: C21, Malhar and Orbit malls, Mangal City, Radisson Blu, Apollo Premier). `metro.js` runs trains on the elevated Yellow Line across the city. `khajrana.js` models Khajrana Ganesh Temple with its court, prasad stalls and gates, and the surroundings of Bengali Square. Park the bike and walk into the temple hall. `citadel.js` models Phoenix Citadel mall with its garden, and `lalbagh.js` Lal Bagh Palace with its gate, avenue and garden. `flyovers.js` raises flyovers and railway overbridges at 24 places across the city: ride over them, or pass below. See [sources and limits](RAJWADA-DATA.md).
+Vijay Nagar has modelled landmarks (`vijaynagar.js`: C21, Malhar and Orbit malls, Mangal City, Radisson Blu, Apollo Premier). `metro.js` runs trains on the elevated Yellow Line across the city. `khajrana.js` models Khajrana Ganesh Temple with its court, prasad stalls and gates, and the surroundings of Bengali Square. Park the bike and walk into the temple hall. `citadel.js` models Phoenix Citadel mall with its garden, and `lalbagh.js` Lal Bagh Palace with its gate, avenue and garden. `annapurna.js` models Annapurna Temple: ride between the elephants, then park and walk into the hall. `flyovers.js` raises flyovers and railway overbridges at 24 places across the city: ride over them, or pass below. See [sources and limits](RAJWADA-DATA.md).
 
 ### Correcting a building
 

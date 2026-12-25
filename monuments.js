@@ -1,9 +1,10 @@
 import * as T from './node_modules/three/build/three.module.js'
 // Static sculptures. Local +Z faces the street. Emit triangles into the city batch.
 // Rounded figures in a frame of their own: ellipsoids, rods and garlands.
-export function sculptor(face){
- const sphere=new T.SphereGeometry(1,16,10).toNonIndexed()
- const shaft=new T.CylinderGeometry(1,1,1,12).toNonIndexed()
+// Small or distant figures need fewer sides.
+export function sculptor(face,sides=16){
+ const sphere=new T.SphereGeometry(1,sides,Math.round(sides*.62)).toNonIndexed()
+ const shaft=new T.CylinderGeometry(1,1,1,Math.round(sides*.75)).toNonIndexed()
  const axis=new T.Vector3(0,1,0)
  function model(x,y,z,angle,scale){
  const root=new T.Matrix4().makeRotationY(angle).scale(new T.Vector3(scale,scale,scale)).setPosition(x,y,z)
