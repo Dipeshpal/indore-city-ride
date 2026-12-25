@@ -130,6 +130,16 @@ The timetable is invented: a train every five minutes each way, towards Khandwa 
 
 The real airfield is closed to the public; the game leaves it open to riders.
 
+## Indore Zoo
+
+`zoo.js` draws the Kamla Nehru Prani Sangrahalaya inside its mapped outline. Viewed on 26 December 2026; no imagery is stored.
+
+| Subject | Source and date | Read from the photo | Uncertain |
+|---|---|---|---|
+| Gate | Commons `Indore zoo gate.jpg` (2020), panorama at 22.70418, 75.87779 (February 2021) | Sloping cream towers, brown beam with Hindi and English names and animal cut-outs, round fountain | Heights, exact position (a few metres) |
+| Aviary | Aerial photo, panorama at 22.70275, 75.87836 (September 2022) | Netted cage on green posts, red path with yellow flowers, tall grass | Round here, about square in reality |
+| Enclosures | None | | Placed on open spots along the mapped footpath. Which animals live there, and where, is a guess |
+
 ## Roadsides
 
 `roadsides.js` generates kerbs, footpaths, medians and parked two-wheelers beside every main road, in the hand-built map and the tiles. Black and yellow kerb stones, slanted steel railings and parking in front of shops follow Street View of October 2025 around Vijay Nagar and AB Road; no imagery is stored. Their positions, widths, median openings and planting are rules, so an individual street may differ.
