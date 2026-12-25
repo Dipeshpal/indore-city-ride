@@ -19,6 +19,8 @@ Output
        the hand-built map, whose outlines are in city.json and expansion.json
 - tiles/index.json: tile names, "roads" and "areas" for the city map, and
   "metro", the centre line of the elevated metro with its stations, and
+  "railway", tracks (1 if trains run there), train routes, level crossings
+  [x, z, bearing of the road, its width] and stations, and
   "flyovers", raised decks in their direction of travel: "ramps" holds the
   length of both ramps, "feet" the height at both ends and "two" marks a deck
   with traffic both ways.
@@ -28,6 +30,7 @@ Output
 Derived from OpenStreetMap and Overture, so ODbL 1.0.
 """
 
+import heapq
 import json
 import math
 import re
@@ -168,6 +171,14 @@ FLYOVERS = [
     ("Devguradiya Flyover", 13, [913161407, 467720822, 572777584]),
     ("Indore Bypass Flyover", 13, [913161411, 467721987, 908594791]),
     ("Indore Bypass Flyover", 13, [908608686, 467721990, 913161412]),
+]
+# Places each train service passes in order, in metres on the map: towards
+# Khandwa, and from Mhow to Dewas and to Ujjain. Both directions use tracks of
+# their own through Indore Junction.
+TRAINS = [
+    [(5567, -9489), (1381, -127), (-5324, 9899)],
+    [(-8637, 17350), (1352, 60), (5560, -9491)],
+    [(-8637, 17350), (1352, 60), (-7869, -14871)],
 ]
 RAISED = {way for _, _, ways in FLYOVERS for way in ways}
 # Deck height, usual ramp length and the height a deck needs above a lane that
@@ -627,6 +638,82 @@ def ground(tiles, local, city):
     return count
 
 
+def read_railway(roads):
+    """Tracks, the ways trains take over them, and the roads that cross."""
+    box = f"{SOUTH},{WEST},{NORTH},{EAST}"
+    found = overpass(
+        "tracks.json",
+        f'[out:json][timeout:180];(way["railway"~"^(rail|narrow_gauge|construction|disused|abandoned)$"]({box});'
+        f'node["railway"="level_crossing"]({box});node["railway"~"^(station|halt)$"]({box}););out tags geom;',
+    )
+    # The metro depot has standard gauge.
+    ways = [e for e in found if e["type"] == "way" and e["tags"]["railway"] == "rail" and e["tags"].get("gauge") != "1435"]
+    lines = [[tuple(round(v, 1) for v in project(p["lon"], p["lat"])) for p in e["geometry"]] for e in ways]
+    links = defaultdict(set)
+    for path in lines:
+        for a, b in zip(path, path[1:]):
+            links[a].add(b)
+            links[b].add(a)
+    ends = [p for p in links if len(links[p]) == 1]
+
+    def way(points):
+        """Shortest run through these places without doubling back at a switch."""
+        nodes = [min(links if 0 < i < len(points) - 1 else ends, key=lambda p: math.dist(p, q)) for i, q in enumerate(points)]
+        before, run = None, []
+        for start, goal in zip(nodes, nodes[1:]):
+            queue, done, cost, came = [(0, start, before or start)], set(), {}, {}
+            while queue:
+                c, n, p = heapq.heappop(queue)
+                if (n, p) in done:
+                    continue
+                done.add((n, p))
+                if n == goal:
+                    break
+                for m in links[n]:
+                    if p != n and np.dot((n[0] - p[0], n[1] - p[1]), (m[0] - n[0], m[1] - n[1])) < 0.8 * math.dist(p, n) * math.dist(n, m):
+                        continue
+                    if c + math.dist(n, m) < cost.get((m, n), math.inf):
+                        cost[m, n], came[m, n] = c + math.dist(n, m), (n, p)
+                        heapq.heappush(queue, (cost[m, n], m, n))
+            assert n == goal, ("no way to", goal)
+            state, leg = (n, p), [n]
+            while state in came:
+                state = came[state]
+                leg.append(state[0])
+            before, run = p, run[:-1] + leg[::-1]
+        return run
+
+    routes = [way(points) for points in TRAINS]
+    main = {frozenset(pair) for run in routes for pair in zip(run, run[1:])}
+    crossings = []
+    bridges = [LineString(p) for e, p in zip(ways, lines) if e["tags"].get("bridge")]
+    index = STRtree([LineString(p) for p, *_ in roads])
+    for run in routes:
+        line = LineString(run)
+        for j in index.query(line, predicate="intersects"):
+            path, name, width = roads[j][:3]
+            road = LineString(path)
+            if width < 4 or name == "Shastri Flyover":
+                continue
+            for p in get_parts(line.intersection(road)):
+                if p.geom_type != "Point" or any(math.dist((p.x, p.y), c[:2]) < 14 for c in crossings) or any(b.distance(p) < 12 for b in bridges):
+                    continue
+                s = road.project(p)
+                a, b = road.interpolate(max(0, s - 3)), road.interpolate(min(road.length, s + 3))
+                crossings.append([round(p.x, 1), round(p.y, 1), round(math.atan2(b.y - a.y, b.x - a.x), 2), width])
+    stations = [[*(round(v) for v in project(e["lon"], e["lat"])), e["tags"]["name"]] for e in found
+                if e["type"] == "node" and e["tags"]["railway"] in ("station", "halt") and e["tags"].get("station") != "subway"]
+    print("railway", round(sum(LineString(p).length for p in lines)), "m of track,", len(crossings), "level crossings,", [s[2] for s in stations],
+          [round(LineString(r).length) for r in routes])
+
+    def flat(path):
+        return [v for p in path for v in p]
+
+    return union_all([LineString(p) for p in lines]), {
+        "tracks": [[flat(p), int(any(frozenset(pair) in main for pair in zip(p, p[1:])))] for p in lines],
+        "routes": [flat(r) for r in routes], "crossings": crossings, "stations": stations}
+
+
 def read_metro():
     """Centre line of the open Yellow Line viaduct and its stations along it."""
     box = f"{SOUTH},{WEST},{NORTH},{EAST}"
@@ -716,10 +803,12 @@ def build():
     digits = "0123456789abcdefghijklmnopqrstuvwxyz"
     lines, widths = [LineString(p) for p, *_ in streets + beams], [road[2] for road in streets + beams]
     index = STRtree(lines)
+    rails, railway = read_railway(streets + local)
+    track = rails.buffer(2.7)
     # Buildings of the hand-built map that stand on a road of the streamed map
     # move to the tiles, where they are clipped like the rest.
     moved = [i for i, s in enumerate(base) if any(
-        lines[j].distance(s) < widths[j] / 2 + 0.4 for j in index.query(s.buffer(8)))]
+        lines[j].distance(s) < widths[j] / 2 + 0.4 for j in index.query(s.buffer(8))) or s.intersects(track)]
     save("base.json", {
         "moved": moved,
         "storeys": "".join(digits[min(s, 35)] if k else "0" for s, k in zip(storeys[n:], known[n:])),
@@ -734,7 +823,7 @@ def build():
     all_lines, all_widths = [LineString(p) for p, _, _ in both], [w for _, _, w in both]
     all_index = STRtree(all_lines)
     metro, stations = read_metro()
-    viaduct = union_all([metro.buffer(5.5)] + [substring(metro, s - 70, s + 70).buffer(12, cap_style="flat") for s, _ in stations])
+    viaduct = union_all([metro.buffer(5.5)] + [substring(metro, s - 70, s + 70).buffer(12, cap_style="flat") for s, _ in stations] + [track])
     source = list(range(n)) + [n + i for i in moved]
     for i, part in clip([everything[i] for i in source], all_lines, all_widths, viaduct):
         i = source[i]
@@ -806,7 +895,7 @@ def build():
     # Main roads for the city map, simplified to about 4 m.
     roads = [[[round(v) for p in LineString(path).simplify(4).coords for v in p], width] for path, _, width in main]
     save(out / "index.json", {"tiles": sorted(tiles), "roads": roads, "areas": areas(places), "metro": {
-        "path": [round(v, 1) for p in metro.coords for v in p], "stations": stations},
+        "path": [round(v, 1) for p in metro.coords for v in p], "stations": stations}, "railway": railway,
         "flyovers": [{**deck, "path": [v for p in deck["path"] for v in p]} for deck in decks]})
     print(len(tiles), "tiles,", len(parts), "buildings,", names, "names,", planted, "trees,", len(streets), "roads")
     print("styles", dict(zip(STYLES, np.bincount(style, minlength=9).tolist())), "roofs", np.bincount(roof).tolist())

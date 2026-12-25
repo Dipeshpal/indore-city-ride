@@ -95,6 +95,12 @@ with sync_playwright() as p:
  assert(await arrive(5480,-1415),'temple loads')
  assert(rideable(5480,-1415)&&!rideable(5456,-1472)&&walkable(5455,-1470.5),'temple hall is walk-only')
  assert(sides.lift(5455,-1470.5)===.48,'temple floor')
+ // Railway: a train waits at the junction, and gates come down before one passes.
+ trains.run(1365,60,725,1)
+ assert(trains.bodies.some(o=>o.kind==='train'&&!o.speed),'train at the platform')
+ let shut=0
+ for(let c=300;c<700&&!shut;c+=2){trains.run(251,-5438,c,5);if(trains.held(249.3,-5443.9))shut=c}
+ assert(shut,'level crossing closes')
  spawn()
  return above
  }
