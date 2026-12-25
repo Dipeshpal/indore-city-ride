@@ -5,6 +5,8 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
  b=p.chromium.launch(channel=os.getenv('RIDE_BROWSER', 'msedge' if sys.platform=='win32' else 'chromium'),args=['--enable-unsafe-swiftshader'])
  t=b.new_page(viewport={'width':1200,'height':720})
+ # Software rendering in CI can take over 30 s to answer a click.
+ t.set_default_timeout(90000)
  errors=[]
  t.on('pageerror',lambda e:errors.append(str(e)))
  # A missing texture or model renders silently wrong, so fail on any 4xx/5xx.
