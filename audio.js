@@ -1,20 +1,33 @@
-// Locally synthesized bicycle, wind and road sounds. No external streams.
+// Street sound. Engines, horns, voices of a crowd and birds are short licensed
+// recordings (see CREDITS.md); bell, wind, steps, shouts, crickets and crashes
+// are synthesized here.
+const FILES = ["crowd", "motorbike", "scooter", "sparrows", "koel", "horn", "beep"], ENGINES = 4;
+
 export function sound(button) {
-  let ctx,
-    master,
-    wind,
-    road,
-    engine,
-    motor,
-    phase = 0,
-    enabled = true,
-    last = -2;
+  let ctx, master, wind, road, crowd, sparrows, crickets, hiss, engines = [], clips = {}, phase = 0, enabled = true,
+    last = -2, nextHonk = 4, nextKoel = 6, stepped = 0;
   const gain = (level, out) => {
     const g = ctx.createGain();
     g.gain.value = level;
     g.connect(out);
     return g;
   };
+  function source(buffer, out, rate = 1, loop = false) {
+    const s = ctx.createBufferSource();
+    s.buffer = buffer;
+    s.loop = loop;
+    s.playbackRate.value = rate;
+    s.connect(out);
+    return s;
+  }
+  // Recorded loops repeat exactly between these two points.
+  function repeat(name, out) {
+    const s = source(clips[name], out, 1, true);
+    s.loopStart = 0.1;
+    s.loopEnd = clips[name].duration > 0.4 ? 0.1 + Math.round(clips[name].duration - 0.4) : 0;
+    s.start(0, 0.1 + Math.random());
+    return s;
+  }
   function start() {
     if (!enabled) return;
     if (ctx) {
@@ -22,37 +35,47 @@ export function sound(button) {
       return;
     }
     ctx = new AudioContext();
-    master = gain(0.44, ctx.destination);
-    const buf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate),
-      data = buf.getChannelData(0);
+    master = gain(0.5, ctx.destination);
+    hiss = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+    const data = hiss.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    function noise(freq) {
-      const s = ctx.createBufferSource(),
-        f = ctx.createBiquadFilter(),
-        g = gain(0, master);
-      s.buffer = buf;
-      s.loop = true;
+    const noise = (freq) => {
+      const f = ctx.createBiquadFilter(), g = gain(0, master);
       f.type = "bandpass";
       f.frequency.value = freq;
       f.Q.value = 0.7;
-      s.connect(f).connect(g);
-      s.start();
+      source(hiss, f, 1, true).start();
+      f.connect(g);
       return g;
-    }
+    };
     wind = noise(490);
     road = noise(2350);
-    engine = gain(0, master);
-    motor = ctx.createOscillator();
-    motor.type = "triangle";
-    motor.frequency.value = 67;
-    motor.connect(engine);
-    motor.start();
+    // Crickets: three quick chirps every second.
+    const chirp = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), c = chirp.getChannelData(0);
+    for (let k = 0; k < 3; k++)
+      for (let i = 0; i < ctx.sampleRate * 0.03; i++)
+        c[Math.floor(ctx.sampleRate * (0.1 + k * 0.055)) + i] = Math.sin((i / ctx.sampleRate) * 6.283 * 4350) * Math.sin((i / (ctx.sampleRate * 0.03)) * Math.PI);
+    crickets = gain(0, master);
+    source(chirp, crickets, 1, true).start();
+    source(chirp, gain(0.5, crickets), 0.93, true).start(0, 0.4);
+    Promise.all(FILES.map(async (name) => {
+      const res = await fetch("assets/sounds/" + name + ".mp3");
+      if (res.ok) clips[name] = await ctx.decodeAudioData(await res.arrayBuffer());
+    })).then(() => {
+      if (clips.crowd) repeat("crowd", (crowd = gain(0, master)));
+      if (clips.sparrows) repeat("sparrows", (sparrows = gain(0, master)));
+      if (clips.scooter && clips.motorbike)
+        engines = Array.from({ length: ENGINES }, () => {
+          const pan = ctx.createStereoPanner(), tone = ctx.createBiquadFilter(), level = gain(0, tone);
+          tone.connect(pan).connect(master);
+          tone.type = "lowpass";
+          return { pan, tone, level, id: null };
+        });
+    }).catch(() => {});
   }
-  function note(hz, duration, volume, delay = 0) {
+  function note(hz, duration, volume, delay = 0, out = master) {
     if (!ctx || !enabled) return;
-    const t = ctx.currentTime + delay,
-      o = ctx.createOscillator(),
-      g = gain(0, master);
+    const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = gain(0, out);
     o.frequency.value = hz;
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(volume, t + 0.005);
@@ -60,6 +83,57 @@ export function sound(button) {
     o.connect(g);
     o.start(t);
     o.stop(t + duration);
+  }
+  // A short burst of filtered noise: footsteps, wings, metal and grit.
+  function burst(freq, duration, volume, delay = 0, q = 0.8, out = master) {
+    const t = ctx.currentTime + delay, f = ctx.createBiquadFilter(), g = gain(0, out), s = source(hiss, f, 1);
+    f.type = "bandpass";
+    f.frequency.value = freq;
+    f.Q.value = q;
+    f.connect(g);
+    g.gain.setValueAtTime(volume, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    s.start(t, Math.random() * 2, duration + 0.02);
+  }
+  // Where a sound comes from, for a listener facing `yaw`.
+  function placed(level, x, z, me, reach) {
+    const u = x - me.x, w = z - me.z, far = Math.hypot(u, w), pan = ctx.createStereoPanner();
+    pan.pan.value = far > 0.5 ? (0.8 * (u * Math.cos(me.yaw) + w * Math.sin(me.yaw))) / far : 0;
+    pan.connect(master);
+    return gain(level / (1 + (far / reach) ** 2), pan);
+  }
+  // "Arre!": a buzzing voice whose two vowel resonances glide from a to e.
+  function shout(out, pitch, strong) {
+    const t = ctx.currentTime, o = ctx.createOscillator(), long = strong ? 0.42 : 0.28, g = gain(0, out);
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(pitch, t);
+    o.frequency.linearRampToValueAtTime(pitch * 1.45, t + long * 0.35);
+    o.frequency.linearRampToValueAtTime(pitch * 0.9, t + long);
+    for (const [from, to, level] of [[760, 470, 1], [1250, 1950, 0.6], [2600, 2700, 0.2]]) {
+      const f = ctx.createBiquadFilter();
+      f.type = "bandpass";
+      f.Q.value = 7;
+      f.frequency.setValueAtTime(from, t);
+      f.frequency.linearRampToValueAtTime(to, t + long * 0.7);
+      o.connect(f).connect(gain(level, g));
+    }
+    g.gain.linearRampToValueAtTime(1, t + 0.03);
+    g.gain.setValueAtTime(1, t + long * 0.6);
+    g.gain.linearRampToValueAtTime(0, t + long);
+    o.start(t);
+    o.stop(t + long + 0.02);
+  }
+  function honk(e, me, level) {
+    const clip = clips[e.id % 3 ? "beep" : "horn"];
+    if (clip) source(clip, placed(level, e.x, e.z, me, 14), 0.9 + (e.id % 7) * 0.05).start();
+  }
+  function crash(strength, soft) {
+    const s = Math.min(1, strength / 9);
+    note(soft ? 80 : 62, 0.22 + 0.2 * s, 0.25 + 0.5 * s);
+    burst(soft ? 420 : 900, 0.12 + 0.2 * s, 0.25 + 0.5 * s);
+    if (soft) return;
+    burst(3200, 0.1 + 0.35 * s, 0.35 * s, 0.02, 2);
+    for (const [k, hz] of [523, 811, 1307, 1973].entries()) note(hz, 0.15 + 0.4 * s, 0.09 * s, 0.015 * k);
   }
   function bell() {
     start();
@@ -85,27 +159,75 @@ export function sound(button) {
     if (document.hidden) ctx?.suspend();
     else if (ctx && enabled) ctx.resume();
   });
-  return (speed, dt, proximity, impact, braking) => {
+  // me: x, z, yaw, speed, walking, braking. scene: actors, events, hit (m/s),
+  // soft (hit a person), wings (birds taking off), dark (0 day to 1 night).
+  return (me, dt, { actors, events, hit, soft, wings, dark }) => {
     if (!ctx || !enabled) return;
-    const t = ctx.currentTime,
-      s = Math.abs(speed);
-    wind.gain.setTargetAtTime(0.003 + s * 0.013, t, 0.15);
-    road.gain.setTargetAtTime(
-      Math.min(0.09, s * 0.005) + (braking && s > 2 ? 0.12 : 0),
-      t,
-      0.08,
-    );
-    engine.gain.setTargetAtTime(0.063 * proximity, t, 0.18);
-    motor.frequency.setTargetAtTime(48 + 32 * proximity, t, 0.2);
+    const t = ctx.currentTime, s = me.walking ? 0 : Math.abs(me.speed), ease = (param, value, time = 0.2) => param.setTargetAtTime(value, t, time);
+    ease(wind.gain, 0.003 + s * 0.011, 0.15);
+    ease(road.gain, Math.min(0.09, s * 0.005) + (me.braking && s > 2 ? 0.12 : 0), 0.08);
+    ease(crickets.gain, dark > 0.6 ? 0.022 : 0, 1);
+
+    // The nearest vehicles each keep one engine voice.
+    const far = (o) => Math.hypot(o.x - me.x, o.z - me.z), riding = actors.filter((o) => !o.walk && !o.parked && far(o) < 55).sort((a, b) => far(a) - far(b)),
+      near = riding.slice(0, engines.length);
+    for (const e of engines) if (!near.some((o) => o.id === e.id)) e.id = null;
+    for (const o of near) {
+      let e = engines.find((q) => q.id === o.id);
+      if (!e) {
+        e = engines.find((q) => q.id === null);
+        e.id = o.id;
+        e.voice?.stop();
+        e.voice = repeat(o.kind === "auto" || o.kind === "scooter" ? "scooter" : "motorbike", e.level);
+        e.level.gain.setValueAtTime(0, t);
+      }
+      const d = far(o), u = (o.x - me.x) / (d || 1), w = (o.z - me.z) / (d || 1),
+        away = o.dx * u * o.speed + o.dz * w * o.speed - (Math.sin(me.yaw) * u - Math.cos(me.yaw) * w) * s,
+        base = { car: 0.62, auto: 0.8, scooter: 1.05, motorbike: 1 }[o.kind] || 1;
+      ease(e.level.gain, (0.42 * (0.45 + 0.55 * Math.min(1, o.speed / 8))) / (1 + (d / 7) ** 2), 0.12);
+      // Revs follow speed, and pitch drops as a vehicle passes.
+      ease(e.voice.playbackRate, base * (0.72 + 0.045 * o.speed + (o.id % 5) * 0.03) * (1 - away / 343), 0.12);
+      ease(e.tone.frequency, 700 + 9000 / (1 + d / 8));
+      ease(e.pan.pan, Math.max(-0.9, Math.min(0.9, (u * Math.cos(me.yaw) + w * Math.sin(me.yaw)) * Math.min(1, d / 3))));
+    }
+    for (const e of engines) if (e.id === null) ease(e.level.gain, 0);
+
+    // People talking, louder in a busy street.
+    const people = actors.reduce((sum, o) => sum + (o.walk ? 1 / (1 + (far(o) / 9) ** 2) : 0), 0);
+    if (crowd) ease(crowd.gain, Math.min(0.3, 0.02 + people * 0.075), 0.5);
+    if (sparrows) ease(sparrows.gain, 0.09 * (1 - Math.min(1, dark * 1.6)), 1);
+    if (t > nextKoel && clips.koel) {
+      nextKoel = t + 25 + Math.random() * 40;
+      const a = Math.random() * 6.28;
+      if (dark < 0.3) source(clips.koel, placed(0.16, me.x + 30 * Math.cos(a), me.z + 30 * Math.sin(a), me, 40)).start();
+    }
+    if (wings) for (let k = 0; k < 7; k++) burst(900 + k * 60, 0.05, 0.1, k * 0.06, 1.2);
+
+    for (const e of events)
+      if (e.kind === "horn") honk(e, me, 0.4);
+      else shout(placed(e.strong ? 0.4 : 0.24, e.x, e.z, me, 9), [125, 210, 150, 235][e.id % 4], e.strong);
+    // Someone is always honking somewhere.
+    if (t > nextHonk) {
+      nextHonk = t + 5 + Math.random() * 11;
+      const o = riding.at(-1);
+      if (o && far(o) > 9) honk(o, me, 0.3);
+    }
+    if (me.walking) {
+      stepped += Math.abs(me.speed) * dt;
+      if (stepped > 0.75) {
+        stepped = 0;
+        burst(260 + Math.random() * 90, 0.07, 0.22);
+        burst(1900, 0.03, 0.04, 0.02);
+      }
+    }
     phase += dt * s * 1.8;
     if (phase >= 1) {
       phase %= 1;
       note(670, 0.022, 0.024);
     }
-    if (impact && t - last > 0.5) {
+    if (hit && t - last > 0.25) {
       last = t;
-      note(94, 0.26, 0.36);
-      note(155, 0.11, 0.22);
+      crash(hit, soft);
     }
   };
 }

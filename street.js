@@ -115,11 +115,12 @@ export function cycle(scene) {
   const pedals = new Set(legs.map((l) => l.pedal)),
     body = g.children.slice(bodyStart).filter((m) => !pedals.has(m));
   let spin = 0;
-  return (x, y, z, yaw, v, dt, show, seated = true) => {
+  g.rotation.order = "YXZ";
+  return (x, y, z, yaw, v, dt, show, seated = true, lean = 0) => {
     g.visible = show;
     for (const m of body) m.visible = seated;
-    g.position.set(x, y, z);
-    g.rotation.y = -yaw;
+    g.position.set(x, y + 0.2 * Math.abs(lean), z);
+    g.rotation.set(0, -yaw, -lean);
     spin += (dt * v) / 0.34;
     for (const wheel of wheels) wheel.rotation.x = -spin;
     for (const { s, thigh, shin, shoe, pedal } of legs) {
@@ -280,6 +281,8 @@ export function traffic(scene, tracks, ground, roads) {
         walk,
         offset,
         id: actors.length,
+        // Sideways shift now and wanted, share of full speed, and timers.
+        dodge: 0, aim: 0, pace: 1, slip: 0, wary: 0, hold: 0, stagger: 0, stuck: 0, stride: i, quiet: 0,
       });
   }
   function both(points, w, speed, gap, walk) {
@@ -365,7 +368,12 @@ export function traffic(scene, tracks, ground, roads) {
     idle.set(a.variant, []);
   }
   // Streamed tiles bring traffic for their own main roads and take it away again.
-  const joined = new Map();
+  const joined = new Map(), still = { x: 0, z: 0 };
+  let seen = [];
+  // Horns and shouts since the caller last emptied the list, and the caller's
+  // test for ground that a walker or vehicle may use.
+  crowd.events = [];
+  crowd.open = () => true;
   crowd.join = (tag, streets) => {
     const first = actors.length;
     for (const [points, , width, half] of streets) {
@@ -396,69 +404,149 @@ export function traffic(scene, tracks, ground, roads) {
     }
     joined.delete(tag);
   };
-  return crowd;
-  function crowd(x, z, time, dt) {
+  // Someone the rider ran into: people stagger aside, drivers stop and honk.
+  crowd.struck = (body, nx, nz, force) => {
+    const a = actors.find((o) => o.prev === body);
+    if (!a) return;
+    a.hold = 1.6;
+    crowd.events.push({ kind: a.walk ? "shout" : "horn", strong: force > 3, id: a.id, x: body.x, z: body.z });
+    if (!a.walk) return;
+    a.stagger = 0.9;
+    const aside = a.dodge + (Math.sign(nx * body.dz - nz * body.dx) || 1) * Math.min(1.3, 0.5 + force * 0.12);
+    if (free(a, body, aside)) a.aim = aside;
+    a.wary = 1.6;
+  };
+  // Can this walker or vehicle move sideways to `aside` here and just ahead?
+  // After a few seconds stuck, drivers squeeze by along the edge of the road.
+  function free(a, at, aside) {
+    const width = at.width, squeeze = a.stuck > 3, room = a.walk || squeeze ? 0.3 : 0.9;
+    for (const ahead of a.walk ? [0, 1.5] : squeeze ? [0, 3] : [0, 4, 8])
+      for (let k = 1, n = Math.ceil(Math.abs(aside - a.dodge) / 0.7); k <= n; k++) {
+        const w = ((aside - a.dodge) * k) / n, X = at.x + at.dx * ahead + at.dz * w, Z = at.z + at.dz * ahead - at.dx * w;
+        if (!crowd.open(X, Z, width, a.walk, squeeze ? 1.8 : 0)) return false;
+        for (const o of seen)
+          if (o.id !== a.id && Math.abs((o.x - X) * at.dx + (o.z - Z) * at.dz) < at.length + o.length + room &&
+            Math.abs((o.x - X) * at.dz - (o.z - Z) * at.dx) < width + o.width + 0.15) return false;
+      }
+    return true;
+  }
+  // `me` is the rider's velocity, so that others can see them coming.
+  function crowd(x, z, time, dt, me = still) {
     const contacts = parked.slice();
     for (const a of actors) {
       const { path, total, walk, offset, speed } = a;
-      let next = (a.s + speed * dt) % total;
-      const p = path.getPoint(next / total);
+      const p = path.getPoint(a.s / total);
       if (Math.hypot(x - p.x, z - p.y) > (walk ? 68 : 145)) {
-        a.s = next;
+        a.s = (a.s + speed * dt) % total;
+        a.dodge = a.aim = a.wary = a.hold = a.stagger = a.stuck = 0;
+        a.pace = 1;
         release(a);
         continue;
       }
       const d = path
-        .getPoint(Math.min(1, (next + 1.5) / total))
-        .sub(path.getPoint(Math.max(0, (next - 1.5) / total)))
+        .getPoint(Math.min(1, (a.s + 1.5) / total))
+        .sub(path.getPoint(Math.max(0, (a.s - 1.5) / total)))
         .normalize();
       if (!a.model) {
         a.model =
           idle.get(a.variant).pop() ?? (walk ? person(a.id) : vehicle(a.id));
+        a.model.rotation.order = "YXZ";
         scene.add(a.model);
       }
       const g = a.model;
       const width = walk ? 0.23 : g.userData.w,
         length = walk ? 0.23 : g.userData.l;
-      let X = p.x + d.y * offset,
-        Z = p.y - d.x * offset;
-      const gap = (x - X) * d.x + (z - Z) * d.y,
-        lateral = Math.abs((x - X) * d.y - (z - Z) * d.x);
-      const blocked =
-        (gap > 0 && gap < length + 1.45 && lateral < width + 0.65) ||
-        contacts.some((o) => {
-          if (o.parked || o.walk !== walk) return false;
-          const forward = (o.x - X) * d.x + (o.z - Z) * d.y;
-          return (
-            forward > 0 &&
-            forward < length + o.length + 0.32 &&
-            Math.abs((o.x - X) * d.y - (o.z - Z) * d.x) < width + o.width + 0.08
-          );
-        });
-      if (blocked && a.prev && Math.hypot(X - a.prev.x, Z - a.prev.z) < 1) {
-        X = a.prev.x;
-        Z = a.prev.z;
-      } else a.s = next;
       const body = {
         id: a.id,
         model: g.uuid,
         variant: a.variant,
-        x: X,
-        z: Z,
+        kind: g.userData.kind,
+        x: p.x + d.y * (offset + a.dodge),
+        z: p.y - d.x * (offset + a.dodge),
         dx: d.x,
         dz: d.y,
         width,
         length,
         walk,
+        speed: speed * a.pace,
       };
+      // The rider as seen from here: metres ahead and to the left, and how
+      // soon the two would meet.
+      const ahead = (x - p.x) * d.x + (z - p.y) * d.y,
+        left = (x - p.x) * d.y - (z - p.y) * d.x,
+        along = me.x * d.x + me.z * d.y,
+        across = me.x * d.y - me.z * d.x,
+        reach = length + 1.2,
+        closing = ahead > 0 ? body.speed - along : along - body.speed,
+        meet = Math.abs(ahead) < reach ? 0 : closing > 0.2 ? (Math.abs(ahead) - reach) / closing : Infinity,
+        soon = meet < (walk ? 1.7 : 2.6) && (ahead > -reach || walk),
+        there = left + across * Math.min(meet, 1.7),
+        room = width + (walk ? 0.8 : a.stuck > 3 ? 0.65 : 0.95);
+      if (soon) {
+        a.wary = 0.7;
+        if (Math.abs(there - offset - a.aim) < room) {
+          // In the way: pass on whichever side is nearer and clear.
+          const aside = [there + room + 0.2 - offset, there - room - 0.2 - offset]
+            .filter((c) => Math.abs(c) < (walk ? 2.4 : 4.4))
+            .sort((q, w) => Math.abs(q - a.dodge) - Math.abs(w - a.dodge))
+            .find((c) => free(a, body, c));
+          if (aside !== undefined) a.aim = aside;
+        }
+      } else if ((a.wary -= dt) <= 0) a.aim = 0;
+      const drift = Math.min(1, dt * 3) * (a.aim - a.dodge), most = (walk ? (a.stagger > 0 ? 2.6 : 1.5) : 0.45 + 0.24 * body.speed) * dt,
+        next = a.dodge + Math.max(-most, Math.min(most, drift)), beside = Math.abs(ahead) < length + 0.45;
+      // Never swing into a rider alongside.
+      const swing = beside && Math.abs(left - offset - next) < width + 0.5 && Math.abs(left - offset - next) < Math.abs(left - offset - a.dodge) ? 0 : next - a.dodge;
+      a.dodge += swing;
+      body.x += d.y * swing;
+      body.z -= d.x * swing;
+
+      const inWay = ahead > 0 && Math.abs(left - offset - a.dodge) < width + 0.6;
+      let pace = inWay ? Math.max(0, Math.min(1, (ahead - length - 1.35) / (speed * 0.85))) : 1;
+      a.hold = Math.max(0, a.hold - dt);
+      if (
+        a.hold > 0 ||
+        contacts.some((o) => {
+          if (o.parked || o.walk !== walk) return false;
+          const forward = (o.x - body.x) * d.x + (o.z - body.z) * d.y;
+          return (
+            forward > 0 &&
+            forward < length + o.length + 0.32 + (walk ? 0 : body.speed * 0.35) &&
+            Math.abs((o.x - body.x) * d.y - (o.z - body.z) * d.x) < width + o.width + 0.08
+          );
+        })
+      ) pace = 0;
+      // Brake harder than they pull away.
+      a.pace += (pace - a.pace) * Math.min(1, dt * (pace < a.pace ? 9 : 1.6));
+      if (a.pace < 0.02 && !pace) a.pace = 0;
+      a.s = (a.s + speed * a.pace * dt) % total;
+      a.stuck = a.pace < 0.05 && soon ? a.stuck + dt : Math.max(0, a.stuck - dt);
+
+      if (time > a.quiet && ahead > 0) {
+        if (!walk && ahead < 17 && inWay && body.speed + Math.max(0, -along) > 0.8) {
+          a.quiet = time + 2.5 + (a.id % 4);
+          crowd.events.push({ kind: "horn", id: a.id, x: body.x, z: body.z });
+        } else if (walk && soon && meet < 0.7 && Math.hypot(me.x, me.z) > 5 && Math.abs(there - offset - a.dodge) < room) {
+          a.quiet = time + 5;
+          crowd.events.push({ kind: "shout", id: a.id, x: body.x, z: body.z });
+        }
+      }
       a.prev = body;
       contacts.push(body);
-      g.position.set(X, ground(X, Z), Z);
-      g.rotation.y = -Math.atan2(d.x, -d.y);
+      const slip = dt ? Math.atan2(swing / dt, Math.max(walk ? 0.9 : 2.2, body.speed)) : 0;
+      a.slip += (Math.max(-0.5, Math.min(0.5, slip)) - a.slip) * Math.min(1, dt * 7);
+      a.stagger = Math.max(0, a.stagger - dt);
+      g.position.set(body.x, ground(body.x, body.z), body.z);
+      g.rotation.set(walk ? 0.45 * Math.sin((a.stagger / 0.9) * Math.PI) : 0, a.slip - Math.atan2(d.x, -d.y), 0);
       g.visible = true;
-      if (walk) g.userData.walk(blocked ? 0 : time * 6 + a.id,time);
+      if (walk) {
+        // Feet follow the distance covered, and shuffle when stepping aside.
+        a.stride += (body.speed * 5.6 + (Math.abs(swing) / (dt || 1)) * 5 + a.stagger * 9) * dt;
+        g.userData.walk(body.speed > 0.1 || Math.abs(swing) > 0.002 || a.stagger ? a.stride : 0, time);
+      }
     }
-
+    seen = contacts;
     return contacts;
   }
+  return crowd;
 }

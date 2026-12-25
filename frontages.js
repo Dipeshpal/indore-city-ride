@@ -1,6 +1,7 @@
 import { rajwada } from "./rajwada.js";
 import { landmarks } from "./landmarks.js";
 import { plantingPlan } from "./vegetation.js";
+import { glow, lamp } from "./daylight.js";
 import * as T from "./node_modules/three/build/three.module.js";
 import { storefronts } from "./storefronts.js";
 export function decorate({
@@ -33,7 +34,7 @@ export function decorate({
       ctx.fillText(text, 256, 67, 485);
       const tex = new T.CanvasTexture(canvas);
       tex.colorSpace = T.SRGBColorSpace;
-      signs.set(key, new T.MeshStandardMaterial({ map: tex, roughness: 0.75 }));
+      signs.set(key, glow(new T.MeshStandardMaterial({ map: tex, roughness: 0.75, emissive: 0xffffff, emissiveMap: tex }), 0, 0.6));
     }
     const panel = new T.Mesh(new T.PlaneGeometry(w, h), signs.get(key));
     panel.position.set(x, y, z);
@@ -205,6 +206,7 @@ export function decorate({
       if (X < 420 || (X > 1150 && X < 1640)) continue;
       if (!clear(X + Math.sin(angle) * 5.2, Z - Math.cos(angle) * 5.2, 0.44))
         continue;
+      lamp("main", X + 2.77 * Math.sin(angle), 7.0, Z - 2.77 * Math.cos(angle));
       place(X, Z, angle, () => {
         block(0, -5.1, 0.16, 0.16, 0, 7.24, 0x474e50);
         block(0, -5.1, 0.32, 0.32, 0, 0.83, 0x333738);

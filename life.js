@@ -37,16 +37,18 @@ export function life(scene, roosts) {
     new T.MeshStandardMaterial({ color: 0x8a8d96, roughness: 0.8 }), birds.length);
   const wingGeometry = new T.BoxGeometry(0.22, 0.012, 0.13);
   wingGeometry.translate(0.11, 0, 0);
-  const wings = new T.InstancedMesh(wingGeometry,
+  const pairs = new T.InstancedMesh(wingGeometry,
     new T.MeshStandardMaterial({ color: 0x70737c, roughness: 0.85 }), birds.length * 2);
-  for (const m of [body, wings]) {
+  for (const m of [body, pairs]) {
     m.frustumCulled = false;
     m.castShadow = true;
     scene.add(m);
   }
   const o = new T.Object3D(), w = new T.Object3D();
 
-  return (cx, cy, cz, rx, rz, speed, time, dt) => {
+  return (cx, cy, cz, rx, rz, speed, time, dt, dark = 0) => {
+    // Without sunlight there is no dust to see.
+    sparkle.material.opacity = 0.35 * (1 - dark);
     // Wrap the dust box around the camera and let it drift.
     for (let i = 0; i < motes; i++) {
       const k = i * 3;
@@ -62,10 +64,12 @@ export function life(scene, roosts) {
     dustGeometry.attributes.position.needsUpdate = true;
     sparkle.position.set(0, cy - 1.5, 0);
 
+    let wings = 0;
     birds.forEach((b, i) => {
       const near = Math.hypot(b.x - rx, b.z - rz);
       if (b.state === 0 && near < 5 + speed * 0.4 && (speed > 0.8 || near < 1.6)) {
         // Take off away from the rider.
+        wings++;
         const away = Math.atan2(b.x - rx, b.z - rz) + (Math.random() - 0.5);
         Object.assign(b, { state: 1, timer: 5 + Math.random() * 4, vx: Math.sin(away) * 4, vz: Math.cos(away) * 4, vy: 3 });
       }
@@ -103,11 +107,12 @@ export function life(scene, roosts) {
         w.rotation.set(0, b.yaw, 0);
         w.updateMatrix();
         w.matrix.multiply(new T.Matrix4().makeScale(s, 1, 1)).multiply(new T.Matrix4().makeRotationZ(beat));
-        wings.setMatrixAt(i * 2 + (s > 0 ? 1 : 0), w.matrix);
+        pairs.setMatrixAt(i * 2 + (s > 0 ? 1 : 0), w.matrix);
       }
     });
     body.instanceMatrix.needsUpdate = true;
-    wings.instanceMatrix.needsUpdate = true;
+    pairs.instanceMatrix.needsUpdate = true;
+    return wings;
   };
 }
 

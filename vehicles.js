@@ -1,4 +1,5 @@
 import * as T from "./node_modules/three/build/three.module.js";
+import { glow } from "./daylight.js";
 
 // Street vehicles built from bevelled side profiles. Each model merges its
 // parts into one mesh per material, so a car costs about six draw calls.
@@ -13,7 +14,7 @@ const glass = () => mat("glass", () => new T.MeshStandardMaterial({ color: 0x1b2
 const rubber = () => mat("rubber", () => new T.MeshStandardMaterial({ color: 0x161514, roughness: 0.92 }));
 const plastic = () => mat("plastic", () => new T.MeshStandardMaterial({ color: 0x232322, roughness: 0.7 }));
 const chrome = () => mat("chrome", () => new T.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 0.22, metalness: 1 }));
-const lamp = (c) => mat("l" + c, () => new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.6, roughness: 0.3 }));
+const lamp = (c) => mat("l" + c, () => glow(new T.MeshStandardMaterial({ color: c, emissive: c, roughness: 0.3 }), 0.6, 5));
 const plate = () => mat("plate", () => new T.MeshStandardMaterial({ color: 0xf4f1e6, roughness: 0.5 }));
 const canvas = (c) => mat("c" + c, () => new T.MeshStandardMaterial({ color: c, roughness: 0.85, side: T.DoubleSide }));
 
@@ -108,8 +109,8 @@ export function car(i, live) {
   if (kind === "van") k.box(glass(), 0, 1.5, h + 0.015, w - 0.3, 0.5, 0.02);
   for (const s of [-1, 1]) {
     for (const q of [-1, 1]) k.wheel(s * (w / 2 - 0.12), 0.31, q * (h - 0.72), 0.31, 0.2, plastic());
-    k.box(lamp(0xfff1c8), s * (w / 2 - 0.25), 0.72, -h - 0.02, 0.32, 0.11, 0.05);
-    k.box(lamp(0xc4160c), s * (w / 2 - 0.2), 0.8, h + 0.01, 0.26, 0.12, 0.05);
+    k.box(lamp(0xfff1c8), s * (w / 2 - 0.25), 0.72, -h - 0.06, 0.32, 0.11, 0.05);
+    k.box(lamp(0xc4160c), s * (w / 2 - 0.2), 0.8, h + 0.06, 0.26, 0.12, 0.05);
     k.box(plastic(), s * (w / 2 + 0.06), sill + 0.05, front + 0.2, 0.1, 0.09, 0.16);
   }
   k.box(plastic(), 0, 0.5, -h - 0.02, w - 0.2, 0.16, 0.06);
@@ -117,7 +118,7 @@ export function car(i, live) {
   k.box(plate(), 0, 0.5, -h - 0.06, 0.5, 0.12, 0.02);
   k.box(plate(), 0, 0.62, h + 0.04, 0.5, 0.12, 0.02);
   const g = k.build(live);
-  Object.assign(g.userData, { w: w / 2, l: h });
+  Object.assign(g.userData, { w: w / 2, l: h, kind: "car" });
   return g;
 }
 
@@ -158,7 +159,7 @@ export function autoRickshaw(i, live) {
   k.box(lamp(0xc4160c), -0.5, 0.55, 1.26, 0.1, 0.08, 0.03);
   k.box(plate(), 0, 0.42, 1.27, 0.34, 0.1, 0.02);
   const g = k.build(live);
-  Object.assign(g.userData, { w: 0.66, l: 1.3 });
+  Object.assign(g.userData, { w: 0.66, l: 1.3, kind: "auto" });
   return g;
 }
 
@@ -183,6 +184,6 @@ export function twoWheeler(i, live, riderParts) {
   k.wheel(0, 0.27, 0.62, 0.27, 0.1);
   const g = k.build(live);
   if (riderParts) riderParts(g);
-  Object.assign(g.userData, { w: 0.37, l: 0.93 });
+  Object.assign(g.userData, { w: 0.37, l: 0.93, kind: bike ? "motorbike" : "scooter" });
   return g;
 }
