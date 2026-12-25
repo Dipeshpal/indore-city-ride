@@ -40,11 +40,22 @@ export function cladding(scene, finish, collide) {
     flush() {
       if (!pos.length) return;
       collide?.(pos);
-      const g = new T.BufferGeometry();
-      g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-      g.setAttribute("color", new T.Float32BufferAttribute(color, 3));
-      g.computeVertexNormals();
-      scene.add(new T.Mesh(g, material));
+      // Paving is kept apart from what stands on it.
+      const parts = [[[], []], [[], []]];
+      for (let i = 0; i < pos.length; i += 9) {
+        const [p, c] = parts[Math.max(pos[i + 1], pos[i + 4], pos[i + 7]) < 0.13 ? 1 : 0];
+        for (let j = i; j < i + 9; j++) p.push(pos[j]), c.push(color[j]);
+      }
+      parts.forEach(([p, c], paving) => {
+        if (!p.length) return;
+        const g = new T.BufferGeometry();
+        g.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+        g.setAttribute("color", new T.Float32BufferAttribute(c, 3));
+        g.computeVertexNormals();
+        const mesh = new T.Mesh(g, material);
+        mesh.userData.paving = !!paving;
+        scene.add(mesh);
+      });
       pos.length = color.length = 0;
     },
   };

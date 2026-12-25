@@ -24,6 +24,7 @@ import * as stadium from "./stadium.js";
 import * as chappan from "./chappan.js";
 import * as shrines from "./shrines.js";
 import * as junction from "./junction.js";
+import * as airport from "./airport.js";
 import { railway } from "./railway.js";
 import { flyovers } from "./flyovers.js";
 import { roadsides } from "./roadsides.js";
@@ -99,7 +100,7 @@ const handBuilt=(x,z)=>(x>=-600 && x<=4170 && z>=-1250 && z<=435) ||
   (x-15)**2+(z+46.4)**2<=2000**2;
 const inBounds=(x,z)=>handBuilt(x,z) || streamed.get(tileOf(x, z))?.ready;
 const scene = new T.Scene(),
-  cam = new T.PerspectiveCamera(62, 1, 0.08, 1400),
+  cam = new T.PerspectiveCamera(62, 1, 0.08, 4500),
   gl = new T.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
 const tier = quality(gl);
 // Medium and high redraw the sun shadow every frame in a tighter box around
@@ -348,7 +349,7 @@ const sectorOf = p => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
 let sector;
 const moved = new Set(sampled?.moved);
 // Places with models of their own, and the hand-built outlines they replace.
-const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines, junction],
+const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines, junction, airport],
   remade = PLACES.flatMap((place) => place.REPLACES || []);
 for (const [points, levels, record] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
   const key = sectorOf(points);
@@ -1198,7 +1199,7 @@ cityMap.areas.forEach(([, , name], i) => across.append(new Option(name, "area-" 
 const KNOWN = [
   [5255, -205, 75, "Bengali Square"], [4850, -1515, 34, "Khajrana Square"], [8310, -3130, 135, "Phoenix Citadel"], [-810, 1985, 100, "Lal Bagh Palace"],
   [-1748, 3090, 42, "Annapurna Temple"], [1220, -240, 42, "Gandhi Hall"], [2535, -700, 92, "Holkar Stadium"], [3045, -690, 50, "Chappan Dukan"],
-  [-1352, -288, 18, "Bada Ganpati"], [-602, 187, 14, "Kanch Mandir"],
+  [-1352, -288, 18, "Bada Ganpati"], [-602, 187, 14, "Kanch Mandir"], [-5180, -1080, 150, "Indore Airport"],
 ];
 // Time to the next train at the junction, for the street sign.
 function arrival() {
@@ -1217,6 +1218,7 @@ const VIEWS = {
   "Gandhi Hall": [1219.8, -215, 0],
   "Kanch Mandir": [-602, 181, 3.14],
   "Indore Junction": [1424, 134, -1.57],
+  "Indore Airport": [-5212, -1141, 2.73],
 };
 const destinations = document.createElement("optgroup");
 destinations.label = "Mapped shops";
@@ -1521,6 +1523,7 @@ const available = new Set(cityMap.tiles), waiting = [],
   yellowLine = cityMap.metro && metro(scene, cityMap.metro, { solid: smooth.solid, quad: smooth.quad, curtain: sheen.quad }),
   trains = cityMap.railway && railway(scene, cityMap.railway, tileOf, { solid: smooth.solid, quad: smooth.quad, ring: smooth.ring, glass,
     warn: (X, Z) => crowd.events.push({ kind: "horn", strong: true, id: 7, x: X, z: Z }) }),
+  planes = airport.flights(scene),
   // Close-up detail is drawn within this many metres of the rider.
   CLOSE = tier === "low" ? 90 : tier === "med" ? 130 : 190,
   sides = roadsides(scene, {
@@ -1558,12 +1561,14 @@ function* allRoads() {
   for (const tile of streamed.values()) if (tile.ready) yield* tile.roads;
 }
 // Collect the meshes a step adds to the scene.
-function added(work) {
+// Paving casts no shadow: it would only speckle itself in low sun.
+function added(work, cast = true) {
   const before = scene.children.length;
   work();
   const meshes = scene.children.slice(before);
   for (const mesh of meshes) {
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.receiveShadow = true;
+    mesh.castShadow = cast && !mesh.userData.paving;
     mesh.geometry.computeBoundingSphere();
   }
   return meshes;
@@ -1582,7 +1587,7 @@ function emit(tag, kind, material, work) {
     flush();
     [surface, stoneAuto] = saved;
     streaming = undefined;
-  });
+  }, kind === 1);
 }
 const shapes = { solid: smooth.solid, quad: smooth.quad, face: smooth.face, ring: smooth.ring, glass, curtain: sheen.quad };
 // Build one tile a step at a time; construct() spreads the steps over frames.
@@ -2369,6 +2374,7 @@ function frame(now) {
   stream(x, z);
   yellowLine?.run(x, z, clock);
   trains?.run(x, z, clock, dt);
+  planes(x, z, clock);
   if (now - previousMap > 80) {
     map();
     previousMap = now;
