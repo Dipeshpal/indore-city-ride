@@ -9,7 +9,7 @@ Run `npm ci` and `npm start` with Node and Python 3 installed. Open http://127.0
 Start tour takes you from Sarafa to Palasia via Rajwada, Krishnapura Chhatris, Mahatma Gandhi Marg, Shastri Flyover and Regal. The speed selector sets the tour pace and manual top speed. Use Go to for individual stops.
 
 - WASD or arrows to ride. Space brakes, The default limit is 60 km/h. Hold W or the up arrow to accelerate. Shift boosts to 100 km/h. Steering or pedalling takes over from the tour.
-- Drag to look around. Release for automatic centering or press C. V cycles through full bike, aerial and first person. R returns to Rajwada.
+- Drag to look around. On touch screens the scene follows your finger. Release for automatic centering or press C. V cycles through full bike, aerial and first person. R returns to Rajwada.
 - Click the map or press M for the full route. North is up. Gold indicates the tour and mint marks your heading.
 - Press B for the bicycle bell. Sound starts on interaction and can be muted.
 - Press F (or Park & walk) to park the bike and continue on foot; Shift jogs. Near the Rajwada gate the button becomes Park at Rajwada: the bike goes into the marked two-wheeler bay and you start at the gate, free to walk through the passage into the courtyard. Walk back to the bike and press F again to ride.
@@ -34,11 +34,32 @@ The tour uses a scripted path. Manual riding checks nearby walls, moving vehicle
 
 ## Streaming the rest of Indore
 
-Beyond the hand-built 2 km around Rajwada, the game streams the rest of Indore (about 17 x 17 km) as you ride. `python stream_tiles.py` cuts OpenStreetMap buildings, roads and named shops, plus Microsoft footprints for buildings OSM lacks, into 400 m tiles in `tiles/`. The site serves these static files itself, so there is no map API, key or running cost. Tiles within about 750 m load one per frame. Tiles beyond about 1.2 km are removed together with their collision.
+No building outside the hand-built 2 km around Rajwada is modelled by hand. `python stream_tiles.py` bakes free open data into 400 m tiles covering the whole municipal area (about 17 x 17 km), and the game turns them into buildings as you ride. The site serves these static files itself, so there is no map API, key or running cost.
 
-Streamed areas use real positions, outlines, roads and shop names. Facades come from the same generator as the base map. No open dataset records how Indore's walls actually look. Almost every Indore building in OSM is tagged only `building=yes`, so the game infers each streamed building's use from the map around it. Walls facing a road at least 7 m wide get ground-floor shops with shutters, signboards and an awning. A named temple, school, hospital or shop inside an outline sets its colour and style. Outlines over 2,500 m² away from main roads become single-storey industrial sheds. Mapillary street photos were checked as a facade source, but Indore has only about 1,100, all from 2016 to 2018.
+| Data | Used for |
+|---|---|
+| [Overture Maps](https://overturemaps.org/) buildings (OpenStreetMap, Google Open Buildings, Microsoft) | 335,000 outlines |
+| [Google Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal/) | Height of each building |
+| Overture Maps places | 10,000 shop and institution names |
+| [Meta and WRI canopy height](https://registry.opendata.aws/dataforgood-fb-forestsv2/) | Position and height of 190,000 trees |
+| [ESA WorldCover Sentinel-2 composite](https://esa-worldcover.org/) | Roof colour of buildings over 150 m2 |
+| OpenStreetMap | Roads, parks, lakes, place positions |
 
-Heights, everywhere in the game, use OSM storey counts where mapped. Otherwise they use measured heights from the DLR World Settlement Footprint 3D (CC BY 4.0). That dataset gives the average building height in each 90 m cell, so the game varies each building by up to one storey around its cell's average. `python heights.py` reads only the Indore window of the global file into `heights.json` (about 42 KB) and needs `rasterio`. Cells with no measured buildings fall back to a random estimate of one to three storeys.
+`open_data.py` downloads and samples the sources (`python -m pip install duckdb rasterio scipy requests "shapely>=2"`) and caches them in `~/.cache/indore-city-ride/open-data`. The tile format is described at the top of `stream_tiles.py`.
+
+`kit.js` draws each building from its outline, storeys and one of nine styles (colony, old city, market, tower, basti, industrial, civic, mandir, other worship) read from its size and neighbours. It adds windows, balconies, shutters, signboards, stair heads, water tanks, street poles and wires. Walls within about 750 m load over several frames, and close-up detail is added near the rider.
+
+What is real and what is not: positions, outlines, roads, trees and names come from the data. Heights are satellite estimates, close for tall buildings and within about a storey for most low ones. Wall colours, windows and balconies are invented, because no open dataset records how Indore's walls look. Names can be out of date or on the wrong face of a building.
+
+### Correcting a building
+
+Choose **Fix a building** (or press E) and tap one to set its floors, type, name and wall colour. The fix is saved in that browser. **Suggest for everyone** opens a GitHub issue with the record. To approve it, add the record to `corrections.json`:
+
+```json
+[{ "x": -2445.7, "z": 2592, "storeys": 6, "style": "market", "color": "#a9c6dd", "name": "Example Store" }]
+```
+
+`x` and `z` are any point inside the building in game metres. Corrections survive a new data bake.
 
 ## Build and tests
 

@@ -4,6 +4,8 @@ for (const name of [
   "index.html",
   "ride.js","cinema.js","post.js","atmosphere.js","palace.js","storefronts.js","vehicles.js","life.js","rajwada.js","vegetation.js","map.js","monuments.js",
   "physics.js",
+  "kit.js",
+  "fixes.js",
   "audio.js",
   "frontages.js",
   "street.js",
@@ -18,7 +20,7 @@ for (const name of [
     .replaceAll("./node_modules/n8ao/dist/", "./vendor/");
   fs.writeFileSync("dist/" + name, source);
 }
-for (const name of ["city.json", "expansion.json", "heights.json", "tiles", "assets", "LICENSE", "CREDITS.md"])
+for (const name of ["city.json", "expansion.json", "base.json", "corrections.json", "tiles", "assets", "LICENSE", "CREDITS.md"])
   fs.cpSync(name, "dist/" + name, { recursive: true });
 for (const file of [
   "build/three.module.js",

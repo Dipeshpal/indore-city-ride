@@ -1,12 +1,12 @@
-export function mapControls(canvas,position,drop,render,releaseControls){
+export function mapControls(canvas,position,drop,render,releaseControls,limits){
  const $=id=>document.getElementById(id)
  const state={open:false,x:0,z:0,scale:1}
  const pts=new Map()
  let moved=false,prev,origin
  const clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
  function draw(){
- state.x=clamp(state.x,-1985,4170)
- state.z=clamp(state.z,-2047,1954)
+ state.x=clamp(state.x,...limits.x)
+ state.z=clamp(state.z,...limits.z)
  render()
  }
  function center(){
@@ -32,7 +32,7 @@ export function mapControls(canvas,position,drop,render,releaseControls){
  }
  function zoom(by,X=0,Y=0){
  const old=state.scale
- state.scale=clamp(old*by,.09,18)
+ state.scale=clamp(old*by,.04,18)
  state.x+=X*(1/old-1/state.scale)
  state.z+=Y*(1/old-1/state.scale)
  draw()

@@ -6,9 +6,12 @@ with sync_playwright() as p:
  b=p.chromium.launch(channel=os.getenv('RIDE_BROWSER', 'msedge' if sys.platform=='win32' else 'chromium'),args=['--enable-unsafe-swiftshader'])
  t=b.new_page()
  js=Path("ride.js").read_text(encoding="utf8")+"""
+ window.cityAreas=cityMap.areas
+ window.travel=async(X,Z)=>{await drop(X,Z);return [x,z]}
+ window.settled=()=>!waiting.length&&[...streamed].every(([,t])=>t.ready&&t.blocks.every(k=>k.meshes||Math.hypot(x-k.x,z-k.z)-50>CLOSE))
  window.audit=()=>{
  const issues=[]
- for(const {x,z,a,d,l,width,name} of segments){
+ for(const {x,z,a,d,l,width,name} of allRoads()){
  if(width<4)continue
  let edge=Infinity,hit=null,n=0
  for(let k=0;k<=l;k+=.35){
@@ -34,3 +37,11 @@ with sync_playwright() as p:
  print(len(r),r[:45])
 
  assert not r, r[:10]
+ # The same check with balconies, shops, poles and trees of streamed districts.
+ for area in t.evaluate('cityAreas')[::1 if os.getenv('AUDIT_ALL') else 3]:
+  x,z=t.evaluate('([x,z])=>travel(x,z)',area[:2])
+  assert abs(x-area[0])+abs(z-area[1])<600,(area,x,z)
+  t.wait_for_function('settled()',timeout=120000)
+  r=t.evaluate('audit()')
+  print(area[2],len(r),r[:3])
+  assert not r, r[:10]

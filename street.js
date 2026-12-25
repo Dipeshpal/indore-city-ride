@@ -364,7 +364,33 @@ export function traffic(scene, tracks, ground, roads) {
     a.variant = (a.walk ? "p" : "v") + (a.walk ? a.id : a.id % 60);
     idle.set(a.variant, []);
   }
-  return (x, z, time, dt) => {
+  // Streamed tiles bring traffic for their own main roads and take it away again.
+  const joined = new Map();
+  crowd.join = (tag, streets) => {
+    const first = actors.length;
+    for (const [points, , width] of streets) {
+      both(points, width / 4, 8.4, 70);
+      both(points, width / 2 + 0.7, 1.15, 62, true);
+    }
+    const own = actors.splice(first);
+    for (const [i, a] of own.entries()) {
+      // Reuse a small set of looks so that riding on never piles up models.
+      a.id = 1000 + ((i * 7 + Math.abs(Math.round(a.total * 3))) % 60);
+      a.variant = (a.walk ? "p" : "v") + a.id;
+      if (!idle.has(a.variant)) idle.set(a.variant, []);
+    }
+    actors.push(...own);
+    joined.set(tag, own);
+  };
+  crowd.leave = (tag) => {
+    for (const a of joined.get(tag) || []) {
+      release(a);
+      actors.splice(actors.indexOf(a), 1);
+    }
+    joined.delete(tag);
+  };
+  return crowd;
+  function crowd(x, z, time, dt) {
     const contacts = parked.slice();
     for (const a of actors) {
       const { path, total, walk, offset, speed } = a;
@@ -427,5 +453,5 @@ export function traffic(scene, tracks, ground, roads) {
     }
 
     return contacts;
-  };
+  }
 }
