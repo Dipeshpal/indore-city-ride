@@ -112,7 +112,11 @@ FAMOUS = {
     "Rajendra Nagar": "^rajendra nagar",
     "Sudama Nagar": "^sudama nagar",
     "Geeta Bhawan": "geeta bhawan",
+    "Gandhi Hall": "^gandhi hall$",
+    "Kanch Mandir": "^kanch mandir$",
 }
+# The shop directory puts other places under these names.
+MAPPED = {"Annapurna Temple"}
 
 
 # OpenStreetMap bridges drawn as raised decks: the name riders see, the width of
@@ -664,10 +668,11 @@ def areas(places):
         "[out:json][timeout:180];(" + "".join(f'nwr["name"]["{k}"]({box});' for k in kinds) + ");out center tags;",
     )
     pool = [(e["tags"]["name"], *project(*((e.get("center") or e)[a] for a in ("lon", "lat")))) for e in named]
-    pool += [(name, x, z) for x, z, name, _, _ in places]
     out = []
     for label, pattern in FAMOUS.items():
         hits = [p for p in pool if re.search(pattern, p[0], re.I)]
+        if label not in MAPPED:
+            hits += [(name, x, z) for x, z, name, _, _ in places if re.search(pattern, name, re.I)]
         if not hits:
             print("no position for", label)
             continue

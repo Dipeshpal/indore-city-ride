@@ -19,6 +19,10 @@ import * as khajrana from "./khajrana.js";
 import * as citadel from "./citadel.js";
 import * as lalbagh from "./lalbagh.js";
 import * as annapurna from "./annapurna.js";
+import * as gandhihall from "./gandhihall.js";
+import * as stadium from "./stadium.js";
+import * as chappan from "./chappan.js";
+import * as shrines from "./shrines.js";
 import { flyovers } from "./flyovers.js";
 import { roadsides } from "./roadsides.js";
 import { install } from "./install.js";
@@ -341,6 +345,9 @@ const builder = kit({ solid, quad, face, ring, paint, glass, PLASTER, BRICK, WOR
 const sectorOf = p => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
 let sector;
 const moved = new Set(sampled?.moved);
+// Places with models of their own, and the hand-built outlines they replace.
+const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines],
+  remade = PLACES.flatMap((place) => place.REPLACES || []);
 for (const [points, levels, record] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
   const key = sectorOf(points);
   if (key !== sector) {
@@ -365,7 +372,7 @@ function house(points, levels, record) {
   // Later scenery draws from the same sequence, so keep these two draws.
   const fallback = levels || Math.floor(1.5 + rand() * 3);
   rand();
-  if (moved.has(record.id)) return;
+  if (moved.has(record.id) || remade.some((at) => contains(points, ...at))) return;
   // A photo beats an OSM tag, which beats the measured height.
   const storeys = verifiedStoreys(p) || levels || record.storeys || fallback;
   record.routed = Math.hypot(cx, cz) < 510 || Math.abs(cz + Math.max(205, cx * 0.28 - 265)) < 100;
@@ -1191,6 +1198,11 @@ const VIEWS = {
   "Phoenix Citadel": [8196, -3132, 1.57],
   "Lal Bagh Palace": [-806, 1893, 3.03],
   "Annapurna Temple": [-1789, 3087, 2.1],
+  "Chappan Dukan": [3050, -619, 0],
+  "Bada Ganpati": [-1364, -290, 1.6],
+  "Holkar Stadium": [2592, -688, -1.77],
+  "Gandhi Hall": [1219.8, -215, 0],
+  "Kanch Mandir": [-602, 181, 3.14],
 };
 const destinations = document.createElement("optgroup");
 destinations.label = "Mapped shops";
@@ -1443,9 +1455,8 @@ function safeCrossing(X,Z) {
   }
   return true;
 }
-// Places with models of their own, and the temple floors kept for walkers.
-const PLACES = [khajrana, citadel, lalbagh, annapurna],
-  mandir = (X, Z) => PLACES.some((place) => place.mandir?.(X, Z));
+// Temple floors kept for walkers.
+const mandir = (X, Z) => PLACES.some((place) => place.mandir?.(X, Z));
 // The rider's place on the flyover they are on, while they are on it.
 const onDeck = (X, Z) => aloft && overpass.at(aloft, X, Z);
 // Another deck that joins theirs there.
