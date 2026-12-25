@@ -10,7 +10,8 @@ Output
        style     index into STYLES
        roof      class from open_data.roofs
        fronts    bit mask of the edges that face a street with shops
-    r  roads [path in metres, name, width]
+    r  roads [path in metres, name, width], and 1 for one carriageway of a
+       divided road, which runs in its direction of travel
     s  named places [building, edge, name], in order along each edge
     g, w  parks and water, corners x, z in flat lists
     t  trees x, z and height in metres, flattened
@@ -123,10 +124,43 @@ def corner(k):
     return [int(v) * TILE for v in k.split("_")]
 
 
+def read_halves(ways):
+    """Carriageways of divided roads by way id, with the width that leaves room
+    for the median. Road classes only give a typical width, which is too much
+    where the two sides are mapped close together."""
+    lines = {}
+    for way in ways:
+        tags = way["tags"]
+        if WIDTHS.get(tags["highway"], 5) >= 7 and tags.get("oneway") in ("yes", "-1") and "junction" not in tags:
+            path = [project(p["lon"], p["lat"]) for p in way["geometry"] if p]
+            if len(path) > 1:
+                lines[way["id"]] = LineString(path[::-1] if tags["oneway"] == "-1" else path)
+    ids, shapes, halves = list(lines), list(lines.values()), {}
+    index = STRtree(shapes)
+
+    def heading(line, s):
+        a, b = line.interpolate(max(0, s - 2)), line.interpolate(min(line.length, s + 2))
+        length = math.hypot(b.x - a.x, b.y - a.y) or 1
+        return (b.x - a.x) / length, (b.y - a.y) / length
+
+    for i, line in enumerate(shapes):
+        steps, gaps = max(1, round(line.length / 10)), []
+        for k in range(steps):
+            s = (k + 0.5) * line.length / steps
+            p, (dx, dz) = line.interpolate(s), heading(line, s)
+            found = [shapes[j].distance(p) for j in index.query(p.buffer(24)) if j != i and shapes[j].distance(p) < 24
+                     and np.dot((dx, dz), heading(shapes[j], shapes[j].project(p))) < -0.9]
+            if found:
+                gaps.append(min(found))
+        if len(gaps) >= steps / 2:
+            halves[ids[i]] = round(max(6, float(np.median(gaps)) - 1.2), 1)
+    return halves
+
+
 def read_roads():
     box = f"{SOUTH},{WEST},{NORTH},{EAST}"
     ways = overpass("roads.json", f'[out:json][timeout:180];way["highway"]({box});out tags geom;')
-    streets, main = [], []
+    streets, main, halves = [], [], read_halves(ways)
     for way in ways:
         tags = way["tags"]
         kind = tags["highway"]
@@ -136,18 +170,23 @@ def read_roads():
         name, width = tags.get("name", ""), WIDTHS.get(kind, 5)
         if width >= 7 and len(path) > 1:
             main.append((path, name, width))
+        half = way["id"] in halves
+        if half:
+            width = min(width, halves[way["id"]])
+            if tags["oneway"] == "-1":
+                path.reverse()
         # Keep runs whose segments leave the hand-built world.
         run = []
         for a, b in zip(path, path[1:]):
             if covered((a[0] + b[0]) / 2, (a[1] + b[1]) / 2):
                 if len(run) > 1:
-                    streets.append((run, name, width))
+                    streets.append((run, name, width, half))
                 run = []
                 continue
             run = run or [a]
             run.append(b)
         if len(run) > 1:
-            streets.append((run, name, width))
+            streets.append((run, name, width, half))
     return streets, main
 
 
@@ -500,7 +539,7 @@ def build():
     style = read_styles(everything, storeys, use + [None] * len(base), places, STRtree(everything))
     n = len(shapes)
     digits = "0123456789abcdefghijklmnopqrstuvwxyz"
-    lines, widths = [LineString(p) for p, _, _ in streets], [w for _, _, w in streets]
+    lines, widths = [LineString(p) for p, *_ in streets], [w for _, _, w, _ in streets]
     index = STRtree(lines)
     # Buildings of the hand-built map that stand on a road of the streamed map
     # move to the tiles, where they are clipped like the rest.
@@ -516,7 +555,7 @@ def build():
 
     tiles, parts, rings, faces, records = defaultdict(dict), [], [], [], []
     # The hand-built map's roads cross the seam, so tiles keep clear of them too.
-    both = streets + local
+    both = [road[:3] for road in streets] + local
     all_lines, all_widths = [LineString(p) for p, _, _ in both], [w for _, _, w in both]
     all_index = STRtree(all_lines)
     metro, stations = read_metro()
@@ -574,14 +613,14 @@ def build():
 
     # A road run goes in every tile it touches, so each tile is rideable alone
     # and street furniture near an edge can keep clear of the lane beyond.
-    for (path, name, width), line in zip(streets, lines):
+    for (path, name, width, half), line in zip(streets, lines):
         x0, z0, x1, z1 = line.bounds
         for i in range(math.floor((x0 - 12) / TILE), math.floor((x1 + 12) / TILE) + 1):
             for j in range(math.floor((z0 - 12) / TILE), math.floor((z1 + 12) / TILE) + 1):
                 if line.distance(square(i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE)) < 12:
-                    tiles[f"{i}_{j}"].setdefault("r", []).append([path, name, width])
+                    tiles[f"{i}_{j}"].setdefault("r", []).append([path, name, width] + [1] * half)
     print("parks and water", ground(tiles, local, city))
-    planted = plant(tiles, grid, labels, streets, local, city, viaduct)
+    planted = plant(tiles, grid, labels, [road[:3] for road in streets], local, city, viaduct)
 
     out = Path("tiles")
     out.mkdir(exist_ok=True)

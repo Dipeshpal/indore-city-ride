@@ -9,6 +9,7 @@ with sync_playwright() as p:
  window.cityAreas=cityMap.areas
  window.travel=async(X,Z)=>{await drop(X,Z);return [x,z]}
  window.settled=()=>!waiting.length&&[...streamed].every(([,t])=>t.ready&&t.blocks.every(k=>k.meshes||Math.hypot(x-k.x,z-k.z)-50>CLOSE))
+ window.kerbs=(X,Z)=>{let n=0;for(let i=-60;i<=60;i++)for(let j=-60;j<=60;j++)n+=sides.lift(X+i,Z+j)>0;return n}
  window.audit=()=>{
  const issues=[]
  for(const {x,z,a,d,l,width,name} of allRoads()){
@@ -45,3 +46,4 @@ with sync_playwright() as p:
   r=t.evaluate('audit()')
   print(area[2],len(r),r[:3])
   assert not r, r[:10]
+  if area[2]=='Vijay Nagar':assert t.evaluate('([x,z])=>kerbs(x,z)',area[:2])>200,'no footpaths'

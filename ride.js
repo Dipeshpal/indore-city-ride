@@ -15,6 +15,7 @@ import { STYLES, amend, decode, grove, hang, kit, signboards } from "./kit.js";
 import { contains, corrections, fixForm } from "./fixes.js";
 import { metro } from "./metro.js";
 import { MODELS, cladding } from "./vijaynagar.js";
+import { roadsides } from "./roadsides.js";
 import * as T from "./node_modules/three/build/three.module.js";
 const [city, expansion] = await Promise.all(["city.json","expansion.json"].map(async file => {
   const response = await fetch(file);
@@ -1026,7 +1027,7 @@ scene.children.at(-1).castShadow = scene.children.at(-1).receiveShadow = true;
 // Pigeons in front of the palace, in the courtyard and by the Chhatris.
 const ambient = life(scene, [[34, -28, 14], [36, -64, 12], [-17, -46.4, 10], [296, -100, 12]]);
 const rider = cycle(scene),
-  crowd = traffic(scene, tracks, ground, r);
+  crowd = traffic(scene, tracks, (X, Z) => ground(X, Z) + sides.lift(X, Z), r);
 
 const $ = (id) => document.getElementById(id),
   ctx = $("map").getContext("2d"),
@@ -1369,6 +1370,14 @@ function forgetRoad(road){
   }
 }
 segments.forEach(indexRoad);
+// Two carriageways of one hand-built street that run opposite ways, side by
+// side. The bake marks those of the streamed streets.
+for(const s of segments)
+  s.dual=s.width>=7&&!!s.name&&!/square|flyover|intersection/i.test(s.name)&&segments.some(o=>{
+    if(o.name!==s.name||s.a*o.a+s.d*o.d>-.9*s.l*o.l)return false;
+    const u=s.x+s.a/2-o.x,w=s.z+s.d/2-o.z,t=(u*o.a+w*o.d)/(o.l*o.l),gap=Math.abs(u*o.d-w*o.a)/o.l;
+    return t>=0&&t<=1&&gap>5&&gap<22;
+  });
 function nearest(X, Z) {
   let best = Infinity,
     road;
@@ -1406,7 +1415,7 @@ function rideable(X, Z) {
     if (X > 46.6 && X < 79.4 && Z > -84.4 && Z < -35.6) return false;
     return true;
   }
-  return best < (road.width >= 7 ? 5.25 : 2.4);
+  return best < (road.width >= 6 ? 5.25 : 2.4);
 }
 // The rest of Indore, streamed as the rider moves. Tiles are static files baked
 // from open map data by stream_tiles.py and served from this site; nothing here
@@ -1423,6 +1432,21 @@ const available = new Set(cityMap.tiles), waiting = [],
   yellowLine = cityMap.metro && metro(scene, cityMap.metro, { solid: smooth.solid, quad: smooth.quad, curtain: sheen.quad }),
   // Close-up detail is drawn within this many metres of the rider.
   CLOSE = tier === "low" ? 90 : tier === "med" ? 130 : 190,
+  sides = roadsides(scene, {
+    quad, ring, paint, layers: { ASPHALT, PLASTER }, nearest, wall, indexWalls,
+    roadsAt: (X, Z) => roadsByCell.get(cell(X) * 65536 + cell(Z)) || [],
+    // The flower beds on MG Road outside Treasure Island stand in for a median.
+    planted: (X, Z) => X > 2373 && X < 2442 && Math.abs(Z + 414.7 + (X - 2394.8) * 0.289) < 3,
+    // Parked two-wheelers in one 100 m block.
+    limit: { low: 14, med: 36, high: 70 }[tier],
+  }),
+  // Hand-built streets that get the same roadsides, outside the Rajwada plaza
+  // and the flyover, which have their own.
+  mapped = city.r.concat(expansion.r).filter(([, name, width]) => width >= 7 && name !== "Shastri Flyover").map(([path, name, width]) => ({
+    path, width: name === "Mahatma Gandhi Marg" ? 10 : width,
+    dual: segments.some((s) => s.dual && s.name === name && path.some(([X, Z]) => X === s.x && Z === s.z)),
+  })),
+  modelled = (X, Z) => (X > -110 && X < 120 && Z > -130 && Z < 20) || (X > 1150 && X < 1640 && Math.abs(Z + 186 + (X - 1200) * 0.105) < 23),
   originals = new Map(b.map((building) => [building[2].id, building[2]]));
 // Roads grouped by width as reusable canvas paths in world units.
 function drawing(paths) {
@@ -1492,10 +1516,15 @@ function* buildTile(id, data) {
           face([p[k][0], y, p[k][1]], [p[j][0], y, p[j][1]], [p[i][0], y, p[i][1]], color);
       }
     }));
-  for (const [p, name, width] of data.r || [])
+  tile.paths = [...(data.r || []).map(([path, , width, half]) => ({ path, width, dual: !!half })),
+    ...mapped.filter(({ path }) => path.some(([X, Z], k) => {
+      const [u, v] = path[k + 1] || path[k];
+      return Math.max(X, u) > ox && Math.min(X, u) < x1 && Math.max(Z, v) > oz && Math.min(Z, v) < z1;
+    }))];
+  for (const [p, name, width, half] of data.r || [])
     for (let k = 1; k < p.length; k++) {
       const [x, z] = p[k - 1], [u, v] = p[k], a = u - x, d = v - z, l = Math.hypot(a, d);
-      if (l) tile.roads.push({ x, z, a, d, l, width, name });
+      if (l) tile.roads.push({ x, z, a, d, l, width, name, dual: !!half });
     }
   if (tile.roads.length)
     tile.meshes.push(...emit(id, 2, ASPHALT, () => {
@@ -1506,18 +1535,19 @@ function* buildTile(id, data) {
           quad(pt(start, 1), pt(end, 1), pt(end, -1), pt(start, -1), c);
         };
         strip(width / 2, 0.03, 0xa1a0a1, -0.8, l + 0.8);
-        if (width >= 7) for (let q = 1; q < l - 1; q += 5) strip(0.07, 0.05, 0xffffff, q, q + 2);
+        if (width >= 6) for (let q = 1; q < l - 1; q += 5) strip(0.07, 0.05, 0xffffff, q, q + 2);
       }
     }));
   tile.lanes = drawing((data.r || []).map(([p, , width]) => [p, width]));
   yield;
   // Buildings in 100 m blocks, so each step is short and unseen blocks are culled.
   const blocks = new Map();
-  function blockOf(building) {
-    const [X, Z] = building.points[0], x = Math.floor(X / 100) * 100 + 50, z = Math.floor(Z / 100) * 100 + 50, k = x + "_" + z;
+  function blockAt(X, Z) {
+    const x = Math.floor(X / 100) * 100 + 50, z = Math.floor(Z / 100) * 100 + 50, k = x + "_" + z;
     if (!blocks.has(k)) blocks.set(k, { own: [], base: [], x, z });
     return blocks.get(k);
   }
+  const blockOf = (building) => blockAt(...building.points[0]);
   for (const building of decode(data, ox, oz)) {
     const fix = fixes.find(building.points), done = amend(building, fix);
     if (!fix) done.model = MODELS.find(({ at }) => contains(building.points, ...at));
@@ -1535,6 +1565,15 @@ function* buildTile(id, data) {
     for (const [edge, name] of named.get(i) || []) hang(building, edge, name);
     blockOf(building).base.push(amend(building, fixes.find(building.points)));
   }
+  // Open stretches of main road have kerbs too.
+  for (const { path, width } of tile.paths)
+    for (let k = 1; width >= 6 && k < path.length; k++) {
+      const [X, Z] = path[k - 1], [u, v] = path[k], n = Math.ceil(Math.hypot(u - X, v - Z) / 20) || 1;
+      for (let j = 0; j <= n; j++) {
+        const P = X + ((u - X) * j) / n, Q = Z + ((v - Z) * j) / n;
+        if (tileOf(P, Q) === id) blockAt(P, Q);
+      }
+    }
   for (const block of blocks.values())
     if (block.own.length) {
       const boards = signboards(scene, 60);
@@ -1566,7 +1605,7 @@ function* buildTile(id, data) {
       (X, Z, r) => !wall(X, Z, r) && nearest(X, Z).best > r, boards)), ...added(() => boards.flush()));
   }
   // A long road lies in several tiles. The one holding its start runs its traffic.
-  crowd.join(id, (data.r || []).filter(([p, , width]) => width >= 7 && tileOf(...p[0]) === id &&
+  crowd.join(id, (data.r || []).filter(([p, , width]) => width >= 6 && tileOf(...p[0]) === id &&
     p.slice(1).reduce((sum, q, k) => sum + Math.hypot(q[0] - p[k][0], q[1] - p[k][1]), 0) > 90));
   tile.blocks = [...blocks.values()];
   tile.ready = true;
@@ -1574,12 +1613,21 @@ function* buildTile(id, data) {
 // Balconies, shopfronts, signs and poles of one block, built as a rider nears.
 function dress(id, tile, block) {
   const names = signboards(scene, tier === "high" ? 160 : 80),
+    tag = id + "/" + block.x + "/" + block.z, own = tileOf(block.x, block.z) === id,
     inside = (X, Z) => Math.abs(X - block.x) <= 50 && Math.abs(Z - block.z) <= 50,
+    near = ([X, Z], [u, v]) => Math.max(X, u) > block.x - 51 && Math.min(X, u) < block.x + 51 &&
+      Math.max(Z, v) > block.z - 51 && Math.min(Z, v) < block.z + 51,
     clear = (X, Z) => !wall(X, Z, 0.5) && nearest(X, Z).best > 0.5;
-  block.meshes = emit(id + "/" + block.x + "/" + block.z, 1, PLASTER, () => {
+  // Paving comes first, so that poles and shop steps stand on it.
+  block.meshes = own ? emit(tag, 1, PLASTER, () => {
+    sides.lay(tile.paths, (X, Z) => inside(X, Z) && !modelled(X, Z), tag, near);
+    sides.flush(tag);
+  }) : [];
+  block.meshes.push(...emit(tag, 1, PLASTER, () => {
     builder.poles(tile.roads, inside, clear);
     for (const building of [...block.own, ...block.base]) if (!building.model) builder.detail(building, names);
-  });
+  }));
+  block.meshes.push(...added(() => sides.park([...block.own, ...block.base].flatMap((b) => (b.model ? [] : builder.parking(b))), inside, tag)));
   block.meshes.push(...added(() => names.flush()));
   stale = true;
 }
@@ -1597,7 +1645,9 @@ function discard(meshes) {
 }
 function undress(id, block) {
   discard(block.meshes);
-  forgetWalls(id + "/" + block.x + "/" + block.z);
+  const tag = id + "/" + block.x + "/" + block.z;
+  forgetWalls(tag);
+  sides.forget(tag);
   block.meshes = null;
 }
 function dropTile(id) {
@@ -1647,7 +1697,7 @@ function construct(X, Z, budget) {
 }
 // The low tier keeps a still shadow map. Redraw it once new streets are done,
 // not after every step.
-let trips = 0, away = false, stale = false;
+let kerb = 0, trips = 0, away = false, stale = false;
 function stream(X, Z) {
   // While a far place loads, the rider still stands at the old one.
   if (away) return;
@@ -2070,7 +2120,8 @@ function frame(now) {
     tilt *= Math.exp(-elapsed * 5);
   }
   const heading = yaw + look + (mode === 1 ? 0.29 : 0),
-    height = ground(x, z),
+    // Ease the wheels up a kerb instead of jumping it.
+    height = ground(x, z) + (kerb += (sides.lift(x, z) - kerb) * (1 - Math.exp(-dt * 16))),
     chase = mode === 1;
   // Aerial view follows from high behind the bike, looking down its heading.
   const angle = air
@@ -2142,7 +2193,7 @@ function frame(now) {
   }
 
   if (walking) {
-    rider(parked.x, ground(parked.x, parked.z), parked.z, parked.yaw, 0, dt, true, false);
+    rider(parked.x, ground(parked.x, parked.z) + sides.lift(parked.x, parked.z), parked.z, parked.yaw, 0, dt, true, false);
     visitor.visible = chase || air;
     visitor.position.set(x, height, z);
     visitor.rotation.y = -yaw;

@@ -191,7 +191,7 @@ export function decorate({
     }
   }
 
-  // Street lighting, painted kerbs and signals along the main road.
+  // Street lighting and signals along the main road.
   let spacing = 0;
   const east = tracks[2];
   for (let i = 1; i < east.length; i++) {
@@ -211,17 +211,6 @@ export function decorate({
         block(0, -4, 0.15, 2.4, 7.15, 0.13, 0x515558);
         block(0, -2.77, 0.55, 1.16, 7.07, 0.18, 0x464847);
         block(0, -2.77, 0.5, 1.07, 7.02, 0.055, 0xfff3bf);
-        if (X > 1700 && X < 3220)
-          for (let j = 0; j < 12; j++)
-            block(
-              (j - 6) * 0.85,
-              4.77,
-              0.85,
-              0.38,
-              0,
-              0.28,
-              j % 2 ? 0xffffff : 0x151515,
-            );
       });
     }
     spacing -= l;

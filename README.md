@@ -51,6 +51,8 @@ No building outside the hand-built 2 km around Rajwada is modelled by hand. `pyt
 
 What is real and what is not: positions, outlines, roads, trees and names come from the data. Heights are satellite estimates, close for tall buildings and within about a storey for most low ones. Wall colours, windows and balconies are invented, because no open dataset records how Indore's walls look. Names can be out of date or on the wrong face of a building.
 
+`roadsides.js` adds kerbs, footpaths, medians with railings and parked two-wheelers along the main roads of the whole city. They follow rules, not surveys.
+
 Vijay Nagar has modelled landmarks (`vijaynagar.js`: C21, Malhar and Orbit malls, Mangal City, Radisson Blu, Apollo Premier). `metro.js` runs trains on the elevated Yellow Line across the city. See [sources and limits](RAJWADA-DATA.md).
 
 ### Correcting a building

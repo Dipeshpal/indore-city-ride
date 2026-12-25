@@ -368,7 +368,14 @@ export function traffic(scene, tracks, ground, roads) {
   const joined = new Map();
   crowd.join = (tag, streets) => {
     const first = actors.length;
-    for (const [points, , width] of streets) {
+    for (const [points, , width, half] of streets) {
+      if (half) {
+        // One carriageway: everyone the same way, and the footpath on its left.
+        lane(points, width / 4, 8.4, 56);
+        lane(points, -width / 4, 9.6, 70);
+        lane(points, width / 2 + 0.7, 1.15, 62, true);
+        continue;
+      }
       both(points, width / 4, 8.4, 70);
       both(points, width / 2 + 0.7, 1.15, 62, true);
     }
