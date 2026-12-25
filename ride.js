@@ -1648,10 +1648,14 @@ async function arrive(X, Z) {
   away = false;
   if (handBuilt(X, Z) || loaded()) return true;
   away = true;
-  note("Loading streets…", 20000);
-  for (const start = performance.now(); performance.now() - start < 20000; ) {
+  note("Loading streets…", 60000);
+  // Give up only when nothing has arrived for a while. A slow device draws few
+  // frames, so spend as long building as the last frame took.
+  for (let last = performance.now(), before = last; performance.now() - last < 20000; ) {
     request(X, Z);
-    construct(X, Z, 24);
+    const now = performance.now();
+    if (construct(X, Z, Math.max(24, Math.min(400, now - before)))) last = performance.now();
+    before = performance.now();
     if (loaded()) {
       away = false;
       return true;
