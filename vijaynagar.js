@@ -62,6 +62,7 @@ export function tools({ solid, quad, glass, curtain }, signs) {
     return {
       L,
       flat,
+      at: p,
       panel: (u0, u1, y0, y1, out, c) => quad(p(u0, y0, out), p(u1, y0, out), p(u1, y1, out), p(u0, y1, out), c),
       sheet: (u0, u1, y0, y1, out, c) => curtain(p(u0, y0, out), p(u1, y0, out), p(u1, y1, out), p(u0, y1, out), c),
       box: (u0, u1, y, h, out, depth, c) => solid([flat(u0, out), flat(u1, out), flat(u1, out + depth), flat(u0, out + depth)], h, c, y),

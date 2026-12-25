@@ -10,6 +10,7 @@ for (const name of [
   "vijaynagar.js",
   "khajrana.js",
   "citadel.js",
+  "lalbagh.js",
   "flyovers.js",
   "roadsides.js",
   "install.js",

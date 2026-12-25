@@ -69,6 +69,19 @@ Bridges raised as flyovers are listed in `FLYOVERS` in `stream_tiles.py`: 46 dec
 
 The east and north sides were not seen from the street and are plain. The mall cannot be entered.
 
+## Lal Bagh Palace
+
+`lalbagh.js` draws the palace, its forecourt, the south garden, the gate and the avenue. Viewed on 26 December 2026; no imagery is stored.
+
+| Subject | Source and date | Read from the photo | Uncertain |
+|---|---|---|---|
+| North front | Commons `Lalbagh palace, Indore.jpg` (2018), `Lalbagh Palace, Indore.jpg` (2016) | Cream walls on a brown plinth, brown window awnings, dark curved canopy, three dark windows above, stepped attic, red paving with yellow lines | Heights (11.8 m to the parapet) are scaled from the photo |
+| Side and portico | Commons `Nehru Kendra Lalbagh Palace ... 2.jpg` (2016) | Pilasters, pillared verandas, steps with balustrades, columned portico | Position of the verandas along the side; the east side repeats the west |
+| Roof and south garden | Aerial photo | Raised rooms, long glazed ridge, round pool with eight paths | Heights, look of the fountain |
+| Gate | 22.70534, 75.84683 (November 2025) | Two tall and two lower stone pillars with urns, lions before the tall ones | Heights, how far back it stands (about 60 m), pattern of the ironwork |
+
+The rooms inside are not modelled.
+
 ## Roadsides
 
 `roadsides.js` generates kerbs, footpaths, medians and parked two-wheelers beside every main road, in the hand-built map and the tiles. Black and yellow kerb stones, slanted steel railings and parking in front of shops follow Street View of October 2025 around Vijay Nagar and AB Road; no imagery is stored. Their positions, widths, median openings and planting are rules, so an individual street may differ.
