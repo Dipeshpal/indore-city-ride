@@ -66,6 +66,18 @@ export function tools({ solid, quad, glass, curtain }, signs) {
       panel: (u0, u1, y0, y1, out, c) => quad(p(u0, y0, out), p(u1, y0, out), p(u1, y1, out), p(u0, y1, out), c),
       sheet: (u0, u1, y0, y1, out, c) => curtain(p(u0, y0, out), p(u1, y0, out), p(u1, y1, out), p(u0, y1, out), c),
       box: (u0, u1, y, h, out, depth, c) => solid([flat(u0, out), flat(u1, out), flat(u1, out + depth), flat(u0, out + depth)], h, c, y),
+      // Wall above an arched opening, from its spring line up to `top`, with
+      // `cusps` scallops and an optional moulding round the opening.
+      arch(u0, u1, spring, crown, top, out, depth, c, cusps = 0, trim) {
+        const n = 14, y = (t) => spring + (crown - spring) * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) - (cusps && t > 0 && t < 1 ? 0.09 * (u1 - u0) * Math.abs(Math.cos(t * Math.PI * cusps)) * (cusps > 3 ? 0.7 : 1) : 0),
+          at = (t, o, up = 0) => p(u0 + (u1 - u0) * t, Math.max(spring, y(t)) + up, o);
+        for (let i = 0; i < n; i++) {
+          const s = i / n, t = (i + 1) / n, a = u0 + (u1 - u0) * s, b = u0 + (u1 - u0) * t;
+          for (const o of [out, out - depth]) quad(at(s, o), at(t, o), p(b, top, o), p(a, top, o), c);
+          quad(at(s, out - depth), at(t, out - depth), at(t, out), at(s, out), c);
+          if (trim) quad(at(s, out + 0.03), at(t, out + 0.03), at(t, out + 0.03, 0.14), at(s, out + 0.03, 0.14), trim);
+        }
+      },
       windows(u0, u1, y0, y1, pitch, storey, half = 0.8, high = 1.4) {
         const n = Math.max(1, Math.round((u1 - u0) / pitch));
         for (let i = 0; i < n; i++)

@@ -94,6 +94,18 @@ The rooms inside are not modelled.
 
 The older shrine that stood here until the marble temple opened is not drawn. Stall names only say what is sold.
 
+## Gandhi Hall, Holkar Stadium, Chappan Dukan, Bada Ganpati and Kanch Mandir
+
+These stand on the hand-built map; `REPLACES` in each module names the mapped outlines they stand in for. Viewed on 26 December 2026; no imagery is stored.
+
+| Subject | Source and date | Read from the photo | Uncertain |
+|---|---|---|---|
+| Gandhi Hall (`gandhihall.js`) | Commons `Gandhi hall indore.jpg` (2022), `Image 0217 (Indore).png` and `Image 0216 (Indore).jpg` (2016) | Red sandstone, scalloped arcade with a terrace, four domed corner towers, clock tower with turrets, open porch | Heights; the north side was not seen. The clock shows the current time in Indore |
+| Holkar Stadium (`stadium.js`) | Aerial photo, Commons `Maharani Usha Raje Cricket Stadium Indore - panoramio.jpg` (2010) | Four blocks of stands with different roofs, yellow, blue and white seats, floodlight masts | Heights, seat pattern, number and place of masts. The match and the score are invented |
+| Chappan Dukan (`chappan.js`) | Aerial photo; 22.72350, 75.88476 (November 2025) and 22.72474, 75.88436 (December 2022) | Two rows, blue sails over the walk, planters, letters and bollards at the MG Road end | Which unit each eatery has, the menus and the gate |
+| Bada Ganpati (`shrines.js`) | 22.72070, 75.84178 (December 2026), Commons `BadaGanpatiMandir Indore.jpg` (2016) | Red front with blue murals and the name, pink spire with coloured ribs, orange idol with yellow robes and a silver crown | The front is drawn open so that the idol can be seen from the road; the real one is largely closed. Idol about 7 m |
+| Kanch Mandir (`shrines.js`) | 22.71636, 75.84906 (December 2026), Commons `Kanch Mandir, Indore.jpg` (2013) | Three fan arches, arched balconies, curved eave, triple kiosk on the roof | Heights; the mirrored rooms inside are not modelled |
+
 ## Roadsides
 
 `roadsides.js` generates kerbs, footpaths, medians and parked two-wheelers beside every main road, in the hand-built map and the tiles. Black and yellow kerb stones, slanted steel railings and parking in front of shops follow Street View of October 2025 around Vijay Nagar and AB Road; no imagery is stored. Their positions, widths, median openings and planting are rules, so an individual street may differ.
