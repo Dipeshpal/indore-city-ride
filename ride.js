@@ -15,7 +15,10 @@ import { STYLES, amend, decode, grove, hang, kit, signboards } from "./kit.js";
 import { contains, corrections } from "./fixes.js";
 import { metro } from "./metro.js";
 import { MODELS as MALLS, cladding } from "./vijaynagar.js";
-import { MODELS as SHRINES, SCENES, mandir } from "./khajrana.js";
+import * as khajrana from "./khajrana.js";
+import * as citadel from "./citadel.js";
+import * as lalbagh from "./lalbagh.js";
+import * as annapurna from "./annapurna.js";
 import { flyovers } from "./flyovers.js";
 import { roadsides } from "./roadsides.js";
 import { install } from "./install.js";
@@ -1185,6 +1188,9 @@ cityMap.areas.forEach(([, , name], i) => across.append(new Option(name, "area-" 
 const VIEWS = {
   "Khajrana Ganesh Temple": [5480, -1415, -0.5],
   "Bengali Square": [5207, -227, 1.75],
+  "Phoenix Citadel": [8196, -3132, 1.57],
+  "Lal Bagh Palace": [-806, 1893, 3.03],
+  "Annapurna Temple": [-1789, 3087, 2.1],
 };
 const destinations = document.createElement("optgroup");
 destinations.label = "Mapped shops";
@@ -1437,6 +1443,9 @@ function safeCrossing(X,Z) {
   }
   return true;
 }
+// Places with models of their own, and the temple floors kept for walkers.
+const PLACES = [khajrana, citadel, lalbagh, annapurna],
+  mandir = (X, Z) => PLACES.some((place) => place.mandir?.(X, Z));
 // The rider's place on the flyover they are on, while they are on it.
 const onDeck = (X, Z) => aloft && overpass.at(aloft, X, Z);
 // Another deck that joins theirs there.
@@ -1482,7 +1491,8 @@ const available = new Set(cityMap.tiles), waiting = [],
   sheen = cladding(scene, { roughness: 0.16, metalness: 0.25, envMapIntensity: 1.3 }),
   smooth = cladding(scene, { roughness: 0.62 }, (list) => indexWalls(list, streaming)),
   overpass = flyovers(cityMap.flyovers || []),
-  MODELS = [...MALLS, ...SHRINES],
+  MODELS = [...MALLS, ...PLACES.flatMap((place) => place.MODELS)],
+  SCENES = PLACES.flatMap((place) => place.SCENES),
   yellowLine = cityMap.metro && metro(scene, cityMap.metro, { solid: smooth.solid, quad: smooth.quad, curtain: sheen.quad }),
   // Close-up detail is drawn within this many metres of the rider.
   CLOSE = tier === "low" ? 90 : tier === "med" ? 130 : 190,
@@ -1562,6 +1572,8 @@ function* buildTile(id, data) {
     tile.meshes.push(...emit(id, 0, PLASTER, () => {
       for (const [a, c, e, f] of pieces) quad([a, 0, f], [e, 0, f], [e, 0, c], [a, 0, c], 0xc4b69f);
     }));
+  const scenes = SCENES.filter(({ at }) => tileOf(...at) === id);
+  for (const { lawns } of scenes) for (const lawn of lawns || []) (data.g ||= []).push(lawn.flatMap(([X, Z]) => [(X - ox) * 10, (Z - oz) * 10]));
   // Parks and playing fields, then lakes, just above the ground and under the roads.
   for (const [list, material, y, color] of [[data.g, PLASTER, 0.012, 0x6f8450], [data.w, WATER, 0.018, 0x488b95]])
     if (list) tile.meshes.push(...emit(id, 0, material, () => {
@@ -1642,7 +1654,6 @@ function* buildTile(id, data) {
       }), ...added(() => boards.flush()));
       yield;
     }
-  const scenes = SCENES.filter(({ at }) => tileOf(...at) === id);
   for (const { trees } of scenes) for (const [X, Z, high] of trees || []) (data.t ||= []).push((X - ox) * 10, (Z - oz) * 10, high);
   if (data.t) {
     const trees = plantTrees(data.t, ox, oz);

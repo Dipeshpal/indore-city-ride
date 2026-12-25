@@ -56,6 +56,44 @@ The statue of Madhavrao Scindia stands at its mapped point; no close photo was f
 
 Bridges raised as flyovers are listed in `FLYOVERS` in `stream_tiles.py`: 46 decks at 24 places, chosen because OpenStreetMap shows a road or railway passing below. Names come from the map; where it has none, the crossing road or "Railway Overbridge" is used. Each deck is cut where it parts from the street beside it. A lane crossing close to the foot moves the foot, or makes a short ramp steeper. Lanes mapped inside a ramp are shifted beside it. Apart from Khajrana and Bengali Square all decks share one plain concrete design, which is not taken from photos. Widths are fitted to the space between the mapped lines. River bridges, the Manik Bagh side arm and the Shastri side arm are still level.
 
+## Phoenix Citadel
+
+`citadel.js` draws the mall on its OpenStreetMap outline. Viewed on 26 December 2026; no imagery is stored.
+
+| Subject | Viewpoint and date | Read from the photo | Uncertain |
+|---|---|---|---|
+| West front | 22.74625, 75.93442 and 22.74697, 75.93445 (December 2022) | Vaulted porch with a fan window, palm-relief panels, higher round corner towers, column pairs with balconies, INOX boards | Heights (12.5 m walls, 16.8 m towers) are scaled from the photo |
+| South front | 22.74454, 75.93595 (December 2025) | Framed bays with carved screens, pillared porch, shop boards on the corner tower | Which shop has which board |
+| Roof | Aerial photo | Three domes, vaulted hall, ring of barrel skylights, parking deck to the north | Dome height |
+| Garden | Aerial photo | Two long pools, three red courts, drop-off lane below the porch | Planting, pots and lamps are placed freely |
+
+The east and north sides were not seen from the street and are plain. The mall cannot be entered.
+
+## Lal Bagh Palace
+
+`lalbagh.js` draws the palace, its forecourt, the south garden, the gate and the avenue. Viewed on 26 December 2026; no imagery is stored.
+
+| Subject | Source and date | Read from the photo | Uncertain |
+|---|---|---|---|
+| North front | Commons `Lalbagh palace, Indore.jpg` (2018), `Lalbagh Palace, Indore.jpg` (2016) | Cream walls on a brown plinth, brown window awnings, dark curved canopy, three dark windows above, stepped attic, red paving with yellow lines | Heights (11.8 m to the parapet) are scaled from the photo |
+| Side and portico | Commons `Nehru Kendra Lalbagh Palace ... 2.jpg` (2016) | Pilasters, pillared verandas, steps with balustrades, columned portico | Position of the verandas along the side; the east side repeats the west |
+| Roof and south garden | Aerial photo | Raised rooms, long glazed ridge, round pool with eight paths | Heights, look of the fountain |
+| Gate | 22.70534, 75.84683 (November 2025) | Two tall and two lower stone pillars with urns, lions before the tall ones | Heights, how far back it stands (about 60 m), pattern of the ironwork |
+
+The rooms inside are not modelled.
+
+## Annapurna Temple
+
+`annapurna.js` draws the gate on Annapurna Road, the marble temple and the Ved Mandir. Viewed on 26 December 2026; no imagery is stored.
+
+| Subject | Source and date | Read from the photo | Uncertain |
+|---|---|---|---|
+| Gate | Commons `010272 Annapurna Temple Indore MP 01.jpg` (2021), `Annapurna temple (42238).jpg` (2025); 22.69029, 75.83756 (October 2025) | Four grey elephants with green caparisons, deep slab, three stepped towers full of figures, painted middle strip, wings with coloured figures above yellow-roofed stalls | Heights (about 14 m), number and identity of the figures |
+| Marble temple | Aerial photo; panorama at 22.69017, 75.83818 (April 2024) | Pillared hall with cusped arches, inlaid floor and jali railing; eight-sided stepped roof; round pool to the west | Spire height (81 ft in the [Free Press Journal](https://www.freepressjournal.in/indore/indore-40000-cubic-ft-of-white-marble-being-used-to-construct-new-annapurna-temple)), layout of the shrine, look of the idols |
+| Ved Mandir | Commons `... 03.jpg` (2021) and a panorama of 2018 | Three storeys, niches with painted figures, three small towers | Number of windows |
+
+The older shrine that stood here until the marble temple opened is not drawn. Stall names only say what is sold.
+
 ## Roadsides
 
 `roadsides.js` generates kerbs, footpaths, medians and parked two-wheelers beside every main road, in the hand-built map and the tiles. Black and yellow kerb stones, slanted steel railings and parking in front of shops follow Street View of October 2025 around Vijay Nagar and AB Road; no imagery is stored. Their positions, widths, median openings and planting are rules, so an individual street may differ.

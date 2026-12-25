@@ -98,7 +98,7 @@ FAMOUS = {
     "Bengali Square": "^bengali square$",
     "Chappan Dukan": "chappan|56 (dukan|shops)",
     "Bada Ganpati": "bada ganpati",
-    "Annapurna Temple": "annapurna (mandir|temple)",
+    "Annapurna Temple": "^annapurna mandir$",
     "Lal Bagh Palace": "lal ?bagh palace",
     "Indore Junction": "indore (junction|railway)",
     "Indore Airport": "ahilya.*airport|indore airport",
