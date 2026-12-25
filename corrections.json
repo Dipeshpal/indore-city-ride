@@ -1,1 +1,20 @@
-[]
+[
+ {
+  "x": 3517,
+  "z": -3707,
+  "color": "#f1efe8",
+  "name": "Sayaji Hotel"
+ },
+ {
+  "x": 3985,
+  "z": -3416,
+  "color": "#e6ddcc",
+  "name": "WOW Crest"
+ },
+ {
+  "x": 4168,
+  "z": -3456,
+  "color": "#dfe5e8",
+  "name": "Medanta Hospital"
+ }
+]

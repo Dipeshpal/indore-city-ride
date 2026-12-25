@@ -13,6 +13,8 @@ import { quality, pipeline } from "./post.js";
 import { haze } from "./atmosphere.js";
 import { STYLES, amend, decode, grove, hang, kit, signboards } from "./kit.js";
 import { contains, corrections, fixForm } from "./fixes.js";
+import { metro } from "./metro.js";
+import { MODELS, cladding } from "./vijaynagar.js";
 import * as T from "./node_modules/three/build/three.module.js";
 const [city, expansion] = await Promise.all(["city.json","expansion.json"].map(async file => {
   const response = await fetch(file);
@@ -1416,6 +1418,9 @@ const available = new Set(cityMap.tiles), waiting = [],
   around = (k, low, high) => [Math.min(low, ...cityMap.areas.map((a) => a[k])) - 700, Math.max(high, ...cityMap.areas.map((a) => a[k])) + 700],
   CITY = { x: span(0, -1985, 4170), z: span(1, -2046, 1953), places: [around(0, -400, 3300), around(1, -800, 800)] },
   plantTrees = grove(wind),
+  sheen = cladding(scene, { roughness: 0.16, metalness: 0.25, envMapIntensity: 1.3 }),
+  smooth = cladding(scene, { roughness: 0.62 }, (list) => indexWalls(list, streaming)),
+  yellowLine = cityMap.metro && metro(scene, cityMap.metro, { solid: smooth.solid, quad: smooth.quad, curtain: sheen.quad }),
   // Close-up detail is drawn within this many metres of the rider.
   CLOSE = tier === "low" ? 90 : tier === "med" ? 130 : 190,
   originals = new Map(b.map((building) => [building[2].id, building[2]]));
@@ -1430,6 +1435,8 @@ function drawing(paths) {
 }
 const cityLines = drawing(cityMap.roads.map(([flat, width]) =>
   [Array.from({ length: flat.length / 2 }, (_, i) => [flat[i * 2], flat[i * 2 + 1]]), width]));
+const metroPath = drawing(cityMap.metro ? [[Array.from({ length: cityMap.metro.path.length / 2 },
+  (_, i) => [cityMap.metro.path[i * 2], cityMap.metro.path[i * 2 + 1]]), 9]] : []);
 function* allRoads() {
   yield* segments;
   for (const tile of streamed.values()) if (tile.ready) yield* tile.roads;
@@ -1454,6 +1461,8 @@ function emit(tag, kind, material, work) {
     paint(material);
     work();
     glass.flush();
+    sheen.flush();
+    smooth.flush();
     flush();
     [surface, stoneAuto] = saved;
     streaming = undefined;
@@ -1510,7 +1519,8 @@ function* buildTile(id, data) {
     return blocks.get(k);
   }
   for (const building of decode(data, ox, oz)) {
-    const done = amend(building, fixes.find(building.points));
+    const fix = fixes.find(building.points), done = amend(building, fix);
+    if (!fix) done.model = MODELS.find(({ at }) => contains(building.points, ...at));
     blockOf(done).own.push(done);
     tile.buildings.push(done);
   }
@@ -1527,7 +1537,12 @@ function* buildTile(id, data) {
   }
   for (const block of blocks.values())
     if (block.own.length) {
-      tile.meshes.push(...emit(id, 1, PLASTER, () => block.own.forEach(builder.shell)));
+      const boards = signboards(scene, 60);
+      tile.meshes.push(...emit(id, 1, PLASTER, () => {
+        for (const building of block.own)
+          if (building.model) building.model.draw({ solid: smooth.solid, quad: smooth.quad, glass, curtain: sheen.quad }, boards);
+          else builder.shell(building);
+      }), ...added(() => boards.flush()));
       yield;
     }
   if (data.t) {
@@ -1545,6 +1560,11 @@ function* buildTile(id, data) {
     yield;
   }
   tile.roads.forEach(indexRoad);
+  if (yellowLine) {
+    const boards = signboards(scene, 8);
+    tile.meshes.push(...emit(id, 1, PLASTER, () => yellowLine.build((X, Z) => tileOf(X, Z) === id,
+      (X, Z, r) => !wall(X, Z, r) && nearest(X, Z).best > r, boards)), ...added(() => boards.flush()));
+  }
   // A long road lies in several tiles. The one holding its start runs its traffic.
   crowd.join(id, (data.r || []).filter(([p, , width]) => width >= 7 && tileOf(...p[0]) === id &&
     p.slice(1).reduce((sum, q, k) => sum + Math.hypot(q[0] - p[k][0], q[1] - p[k][1]), 0) > 90));
@@ -1558,7 +1578,7 @@ function dress(id, tile, block) {
     clear = (X, Z) => !wall(X, Z, 0.5) && nearest(X, Z).best > 0.5;
   block.meshes = emit(id + "/" + block.x + "/" + block.z, 1, PLASTER, () => {
     builder.poles(tile.roads, inside, clear);
-    for (const building of [...block.own, ...block.base]) builder.detail(building, names);
+    for (const building of [...block.own, ...block.base]) if (!building.model) builder.detail(building, names);
   });
   block.meshes.push(...added(() => names.flush()));
   stale = true;
@@ -1700,6 +1720,7 @@ function pickBuilding(px, py) {
     for (const list of lists)
       for (const building of list)
         if (contains(building.points, X, Z)) {
+          if (building.model) return note("That one is hand-modelled and cannot be changed here", 4000);
           aim(false);
           releaseControls();
           return form.edit({ ...building, at: [X, Z] }, (fix) => fix !== undefined && applyFix(building, fix));
@@ -1796,6 +1817,7 @@ function map() {
   ctx.setTransform(scale, 0, 0, scale, W / 2 - cx * scale, H / 2 - cz * scale);
   const sets = [["#456560", 1.6, cityLines]];
   for (const tile of streamed.values()) if (tile.lanes) sets.push(["#536d69", 1, tile.lanes]);
+  sets.push(["#e3b63a", 2.4, metroPath]);
   for (const [color, thin, lines] of sets) {
     ctx.strokeStyle = color;
     for (const [width, line] of lines) {
@@ -2133,6 +2155,7 @@ function frame(now) {
 
   fronts(x, z);
   stream(x, z);
+  yellowLine?.run(x, z, clock);
   if (now - previousMap > 80) {
     map();
     previousMap = now;

@@ -16,7 +16,8 @@ Output
     t  trees x, z and height in metres, flattened
     f  [index, fronts] and n  [index, edge, name] for ordinary buildings of
        the hand-built map, whose outlines are in city.json and expansion.json
-- tiles/index.json: tile names, plus "roads" and "areas" for the city map.
+- tiles/index.json: tile names, "roads" and "areas" for the city map, and
+  "metro", the centre line of the elevated metro with its stations.
 - base.json: storeys, styles and roofs for the hand-built map's buildings, and
   "moved", the ones that tiles draw instead.
 
@@ -32,6 +33,8 @@ from pathlib import Path
 import numpy as np
 from shapely import LineString, Point, Polygon, STRtree, from_wkb, get_parts, make_valid, transform, union_all
 from shapely import box as square
+from shapely import line_merge
+from shapely.ops import nearest_points, substring
 
 from open_data import EAST, NORTH, SOUTH, WEST, Grid, overpass, overture, project, roofs, trees, unproject
 
@@ -265,11 +268,13 @@ def edge_roads(ring, index, lines, widths):
     return out
 
 
-def clip(shapes, lines, widths):
+def clip(shapes, lines, widths, viaduct):
     """Cut footprints off the carriageways so every mapped road is rideable."""
     reserved = [line.buffer(w / 2 + 0.4, quad_segs=4) for line, w in zip(lines, widths)]
     index = STRtree(reserved)
     for i, shape in enumerate(shapes):
+        if shape.intersects(viaduct):
+            shape = shape.difference(viaduct)
         hits = index.query(shape, predicate="intersects")
         if len(hits):
             shape = shape.difference(union_all([reserved[h] for h in hits]))
@@ -331,7 +336,7 @@ def modelled(point, route, margin):
     )
 
 
-def plant(tiles, grid, labels, streets, local, city):
+def plant(tiles, grid, labels, streets, local, city, viaduct):
     """Keep mapped crowns that stand clear of roofs, roads, water and the route."""
     x, z, h = trees()
     row, col = grid.index(x, z)
@@ -350,6 +355,8 @@ def plant(tiles, grid, labels, streets, local, city):
         if cell in taken:
             continue
         point = Point(X, Z)
+        if viaduct.distance(point) < 3:
+            continue
         if any(paths[j].distance(point) < widths[j] / 2 + 1.3 for j in roads.query(point.buffer(9))):
             continue
         if covered(X, Z) and (any(w.distance(point) < 19 for w in water) or modelled(point, route, 26)):
@@ -406,6 +413,39 @@ def ground(tiles, local, city):
                     tiles[f"{i}_{j}"].setdefault(kind, []).append(flat)
                     count[kind] += 1
     return count
+
+
+def read_metro():
+    """Centre line of the open Yellow Line viaduct and its stations along it."""
+    box = f"{SOUTH},{WEST},{NORTH},{EAST}"
+    found = overpass(
+        "metro.json",
+        f'[out:json][timeout:120];(way["railway"="subway"]["bridge"][!"service"][!"construction"]({box});'
+        f'node["railway"="stop"]["name"]({box}););out tags geom;',
+    )
+    ways = [LineString([project(p["lon"], p["lat"]) for p in e["geometry"]]) for e in found if e["type"] == "way"]
+    tracks = sorted(get_parts(line_merge(union_all(ways))), key=lambda g: -g.length)
+    # Walk one track and take the middle between it and the other.
+    first, rest = tracks[0], union_all(tracks[1:])
+    middle = []
+    for s in np.arange(0, first.length, 9):
+        p = first.interpolate(s)
+        q = rest.interpolate(rest.project(p)) if rest.geom_type == "LineString" else nearest_points(rest, p)[0]
+        near = p.distance(q) < 14
+        middle.append(((p.x + q.x) / 2, (p.y + q.y) / 2) if near else (p.x, p.y))
+    line = LineString(middle)
+    stops = {}
+    for e in found:
+        if e["type"] == "node":
+            p = Point(project(e["lon"], e["lat"]))
+            if line.distance(p) < 15:
+                stops.setdefault(e["tags"]["name"], []).append(line.project(p))
+    stations = sorted((round(float(np.mean(v)), 1), name) for name, v in stops.items())
+    # A renamed station may still have a stop under its old working name.
+    stations = [s for s in stations if not (
+        re.fullmatch(r"Super Corridor \d", s[1]) and any(o != s and abs(o[0] - s[0]) < 100 for o in stations))]
+    print("metro", round(line.length), "m,", len(tracks), "tracks", [round(g.length) for g in tracks[:4]], stations)
+    return line, stations
 
 
 def areas(places):
@@ -479,8 +519,10 @@ def build():
     both = streets + local
     all_lines, all_widths = [LineString(p) for p, _, _ in both], [w for _, _, w in both]
     all_index = STRtree(all_lines)
+    metro, stations = read_metro()
+    viaduct = union_all([metro.buffer(5.5)] + [substring(metro, s - 70, s + 70).buffer(12, cap_style="flat") for s, _ in stations])
     source = list(range(n)) + [n + i for i in moved]
-    for i, part in clip([everything[i] for i in source], all_lines, all_widths):
+    for i, part in clip([everything[i] for i in source], all_lines, all_widths, viaduct):
         i = source[i]
         k = key(part.centroid.x, part.centroid.y)
         ox, oz = corner(k)
@@ -539,7 +581,7 @@ def build():
                 if line.distance(square(i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE)) < 12:
                     tiles[f"{i}_{j}"].setdefault("r", []).append([path, name, width])
     print("parks and water", ground(tiles, local, city))
-    planted = plant(tiles, grid, labels, streets, local, city)
+    planted = plant(tiles, grid, labels, streets, local, city, viaduct)
 
     out = Path("tiles")
     out.mkdir(exist_ok=True)
@@ -549,7 +591,8 @@ def build():
         save(out / f"{k}.json", data)
     # Main roads for the city map, simplified to about 4 m.
     roads = [[[round(v) for p in LineString(path).simplify(4).coords for v in p], width] for path, _, width in main]
-    save(out / "index.json", {"tiles": sorted(tiles), "roads": roads, "areas": areas(places)})
+    save(out / "index.json", {"tiles": sorted(tiles), "roads": roads, "areas": areas(places), "metro": {
+        "path": [round(v, 1) for p in metro.coords for v in p], "stations": stations}})
     print(len(tiles), "tiles,", len(parts), "buildings,", names, "names,", planted, "trees,", len(streets), "roads")
     print("styles", dict(zip(STYLES, np.bincount(style, minlength=9).tolist())), "roofs", np.bincount(roof).tolist())
     print("storeys", np.bincount(storeys).tolist(), "unmeasured", int((~known).sum()))
