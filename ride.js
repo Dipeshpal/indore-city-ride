@@ -1561,7 +1561,7 @@ function dress(id, tile, block) {
     for (const building of [...block.own, ...block.base]) builder.detail(building, names);
   });
   block.meshes.push(...added(() => names.flush()));
-  gl.shadowMap.needsUpdate = true;
+  stale = true;
 }
 function discard(meshes) {
   for (const mesh of meshes) {
@@ -1622,10 +1622,12 @@ function construct(X, Z, budget) {
     const { id, tile, steps } = waiting[0];
     if (streamed.get(id) !== tile || steps.next().done) waiting.shift();
   } while (waiting.length && performance.now() < until);
-  gl.shadowMap.needsUpdate = true;
+  stale = true;
   return true;
 }
-let trips = 0, away = false;
+// The low tier keeps a still shadow map. Redraw it once new streets are done,
+// not after every step.
+let trips = 0, away = false, stale = false;
 function stream(X, Z) {
   // While a far place loads, the rider still stands at the old one.
   if (away) return;
@@ -1642,6 +1644,10 @@ function stream(X, Z) {
       } else if (far < best) (best = far), (next = [id, tile, block]);
     }
   if (next) dress(...next);
+  else if (stale) {
+    gl.shadowMap.needsUpdate = true;
+    stale = false;
+  }
 }
 // Load the streets around a chosen place before putting the rider there.
 async function arrive(X, Z) {
