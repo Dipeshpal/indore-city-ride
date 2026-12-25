@@ -1,28 +1,28 @@
-// Raised carriageways over Khajrana Square and Bengali Square, along their
-// mapped lines. Parapets, piers and colours follow street photos of December
-// 2022 to December 2025. Deck height and ramp length are estimates.
-const TOP = 6.6, RAMP = 150, LIP = 0.92,
+// The city's flyovers and railway overbridges, along their mapped lines. At
+// Khajrana and Bengali Square the parapets, piers and colours follow street
+// photos of December 2022 to December 2025; the others share a plain concrete
+// finish. Deck height and ramp length are estimates.
+const TOP = 6.6, LIP = 0.92,
   // Below this height the ramp stands on solid walls instead of piers.
   SOLID = 3.3,
   CONCRETE = 0xb9b0a0, BEIGE = 0xd8cbb0, BROWN = 0xa98663, YELLOW = 0xe0a318, BLACK = 0x26241f, STEEL = 0x8f979b,
   PAINTED = [0xd9622c, 0xe3b02c, 0x2f6fa8, 0x3b8a63];
 
 export function flyovers(list) {
-  const decks = list.map(({ name, width, path }) => {
+  const decks = list.map(({ name, width, path, ramps, feet, two }) => {
     const points = [], marks = [0];
     for (let i = 0; i < path.length; i += 2) points.push([path[i], path[i + 1]]);
     for (let i = 1; i < points.length; i++) marks.push(marks[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
     const xs = points.map((p) => p[0]), zs = points.map((p) => p[1]);
     return {
-      name, width, points, marks, total: marks.at(-1), festive: name.startsWith("Bengali"),
+      name, width, points, marks, ramps, feet, two, total: marks.at(-1), festive: name.startsWith("Bengali"), wavy: name.startsWith("Khajrana"),
       box: [Math.min(...xs) - width, Math.max(...xs) + width, Math.min(...zs) - width, Math.max(...zs) + width],
     };
   });
-  // Deck height at a distance along it: an eased ramp at both ends.
-  const rise = (deck, s) => {
-    const t = Math.max(0, Math.min(1, Math.min(s, deck.total - s) / RAMP));
-    return (TOP * (1 - Math.cos(Math.PI * t))) / 2;
-  };
+  // Deck height at a distance along it: an eased ramp at both ends, from the
+  // ground or from the deck that an arm leaves.
+  const climb = (foot, t) => foot + ((TOP - foot) * (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, t))))) / 2,
+    rise = ({ feet, ramps, total }, s) => Math.min(climb(feet[0], s / ramps[0]), climb(feet[1], (total - s) / ramps[1]));
   function centre(deck, s) {
     s = Math.max(0, Math.min(deck.total, s));
     let k = 1;
@@ -53,12 +53,18 @@ export function flyovers(list) {
     if (found) found.h = rise(deck, found.s);
     return found;
   }
-  function find(X, Z) {
+  // The deck at a point, at about height `level` if given, other than `not`.
+  function find(X, Z, level, not) {
     for (const deck of decks) {
-      const on = at(deck, X, Z);
-      if (on) return { deck, ...on };
+      const on = deck !== not && at(deck, X, Z);
+      if (on && (level === undefined || Math.abs(on.h - level) < 0.45)) return { deck, ...on };
     }
     return null;
+  }
+  // Where an arm meets a deck there is no parapet between them.
+  function open(deck, s, w) {
+    const [x, , z] = spot(deck, s, w, 0), h = rise(deck, s);
+    return h > 1 && find(x, z, h, deck);
   }
 
   function each(deck, step, inside, work) {
@@ -84,7 +90,7 @@ export function flyovers(list) {
   // Walls, girders, piers and lamps. `quad` and `solid` stop riders below.
   function build(inside, clear, { quad, solid, light }) {
     for (const deck of decks) {
-      const edge = deck.width / 2, { festive } = deck, floor = (s) => rise(deck, s), foot = () => 0;
+      const edge = deck.width / 2, { festive, wavy } = deck, floor = (s) => rise(deck, s), foot = () => 0;
       function face(s, e, w, low, high, color) {
         quad(spot(deck, s, w, low(s)), spot(deck, e, w, low(e)), spot(deck, e, w, high(e)), spot(deck, s, w, high(s)), color);
       }
@@ -92,14 +98,16 @@ export function flyovers(list) {
         const raised = Math.min(floor(s), floor(e)) >= SOLID;
         for (const side of [-1, 1]) {
           const w = side * edge, out = side * (edge + 0.28), belly = side * edge * 0.48;
+          if (open(deck, (s + e) / 2, w)) continue;
           // Parapet: outer face, coping, then the inner face.
           face(s, e, out, raised ? (t) => floor(t) - 0.5 : foot, (t) => floor(t) + LIP, BEIGE);
           quad(spot(deck, s, w, floor(s) + LIP), spot(deck, s, out, floor(s) + LIP), spot(deck, e, out, floor(e) + LIP), spot(deck, e, w, floor(e) + LIP), BEIGE);
-          if (festive) {
+          if (!wavy) {
+            const steel = festive ? 0x2b5c9c : STEEL;
             face(s, e, w, floor, (t) => floor(t) + LIP, BEIGE);
             const rail = side * (edge + 0.14);
-            for (const y of [LIP + 0.2, LIP + 0.4]) face(s, e, rail, (t) => floor(t) + y, (t) => floor(t) + y + 0.07, 0x2b5c9c);
-            for (let t = s; t < e; t += 2) face(t, t + 0.1, rail, (q) => floor(q) + LIP, (q) => floor(q) + LIP + 0.47, 0x2b5c9c);
+            for (const y of [LIP + 0.2, LIP + 0.4]) face(s, e, rail, (t) => floor(t) + y, (t) => floor(t) + y + 0.07, steel);
+            for (let t = s; t < e; t += 2) face(t, t + 0.1, rail, (q) => floor(q) + LIP, (q) => floor(q) + LIP + 0.47, steel);
           } else {
             for (let t = s, i = 0; t < e - 0.01; t += 1.2, i++) face(t, Math.min(e, t + 1.2), w, floor, (q) => floor(q) + LIP, i % 2 ? BLACK : YELLOW);
             // Ribbed brown wave along the outside.
@@ -123,7 +131,7 @@ export function flyovers(list) {
         const shift = [0, 3, -3, 6, -6, 9, -9].find((d) => floor(s + d) > SOLID + 0.8 && clear(...centre(deck, s + d), 1.9));
         if (shift !== undefined && inside(...centre(deck, s + shift))) pier(deck, s + shift, i, clear, quad, solid);
         const pole = spot(deck, s, edge + 0.14, floor(s) + LIP);
-        if (i % 2 || !inside(pole[0], pole[2])) continue;
+        if (i % 2 || !inside(pole[0], pole[2]) || open(deck, s, edge)) continue;
         const arm = spot(deck, s, edge - 1.9, pole[1] + 6.2), top = arm[1] + 0.09;
         post(solid, pole[0], pole[2], pole[1], 6.2, 0.08, STEEL);
         quad([pole[0], arm[1], pole[2]], arm, [arm[0], top, arm[2]], [pole[0], top, pole[2]], STEEL);

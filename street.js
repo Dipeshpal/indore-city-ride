@@ -380,7 +380,8 @@ export function traffic(scene, tracks, ground, roads) {
     const first = actors.length;
     for (const [points, , width, half, deck] of streets) {
       if (deck) {
-        for (const [side, speed] of [[1, 9.4], [-1, 11]]) lane(points, (side * width) / 4, speed, 80, false, deck);
+        if (deck.two) for (const line of [points, points.slice().reverse()]) lane(line, width / 4, 9.4, 80, false, deck);
+        else for (const [side, speed] of [[1, 9.4], [-1, 11]]) lane(points, (side * width) / 4, speed, 80, false, deck);
         continue;
       }
       if (half) {

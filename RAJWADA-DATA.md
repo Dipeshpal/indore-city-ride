@@ -54,7 +54,7 @@ Sayaji Hotel, WOW Crest and Medanta Hospital use the ordinary generator with a c
 
 The statue of Madhavrao Scindia stands at its mapped point; no close photo was found, so its shape is generic. Signals, masts and crossings follow the junction layout, not a survey. The ring road metro line is only proposed in OpenStreetMap and is not drawn.
 
-Bridges raised as flyovers are listed in `FLYOVERS` in `stream_tiles.py`. Each is cut where it parts from the street beside it, and where a lane crosses the foot of a ramp. Other bridges in the city are still level.
+Bridges raised as flyovers are listed in `FLYOVERS` in `stream_tiles.py`: 46 decks at 24 places, chosen because OpenStreetMap shows a road or railway passing below. Names come from the map; where it has none, the crossing road or "Railway Overbridge" is used. Each deck is cut where it parts from the street beside it. A lane crossing close to the foot moves the foot, or makes a short ramp steeper. Lanes mapped inside a ramp are shifted beside it. Apart from Khajrana and Bengali Square all decks share one plain concrete design, which is not taken from photos. Widths are fitted to the space between the mapped lines. River bridges, the Manik Bagh side arm and the Shastri side arm are still level.
 
 ## Roadsides
 

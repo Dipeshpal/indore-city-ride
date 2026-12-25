@@ -64,10 +64,10 @@ with sync_playwright() as p:
  // Sunrise and sunset in Indore on 21 June 2026 are near 05:42 and 19:13.
  for(const [h,up] of [[5.5,false],[6,true],[19,true],[19.5,false]])
  assert(sunAt(Date.UTC(2026,5,21)+(h-5.5)*36e5).height>-.83===up,'sun at '+h)
- // Flyovers: level at both feet, high over the squares, kept apart from below.
+ // Flyovers: level at both feet or with the deck an arm leaves, high over the squares, kept apart from below.
  for(const deck of overpass.decks){
  const [a,b]=[deck.points[0],deck.points.at(-1)].map(p=>overpass.at(deck,...p)?.h??0)
- assert(a<.1&&b<.1&&deck.total>300,'ramp feet '+deck.name)
+ assert(Math.abs(a-deck.feet[0])<.1&&Math.abs(b-deck.feet[1])<.1&&deck.total>200,'ramp feet '+deck.name)
  }
  const over=[5248.7,-210.4],up=overpass.find(...over)
  assert(up.h>6,'height over Bengali Square')
