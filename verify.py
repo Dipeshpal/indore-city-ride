@@ -39,6 +39,29 @@ with sync_playwright() as p:
  assert(speed*3.6===100,'top speed')
  for(let i=0;i<180;i++)speed=velocity(speed,0,true,100/3.6,1/60)
  assert(speed===0,'braking')
+ // Someone in the lane is passed without contact, and a knock is survived.
+ const ahead=(o,k)=>[o.x+o.dx*k,o.z+o.dz*k]
+ const lane=crowd(1905,-308,4,0).find(o=>!o.walk&&!o.parked)
+ const [px,pz]=ahead(lane,14)
+ let touched=0,past=0,was=14
+ for(let i=0;i<900;i++){
+ const o=crowd(px,pz,5+i/30,1/30).find(o=>o.model===lane.model)
+ if(!o)break
+ const u=(px-o.x)*o.dx+(pz-o.z)*o.dz,s=Math.abs((px-o.x)*o.dz-(pz-o.z)*o.dx)
+ if(Math.abs(u)<o.length&&s<o.width)touched++
+ if(was>0&&u<=0)past++
+ was=u
+ }
+ assert(!touched&&past,'traffic goes round the rider')
+ for(const walk of [true,false]){
+ const o=crowd(1905,-308,40,0).find(o=>!o.parked&&o.walk===walk)
+ assert(strike(o.x+.1,o.z,[o])?.body===o,'strike')
+ crowd.struck(o,o.dz,-o.dx,5)
+ assert(crowd.events.at(-1).kind===(walk?'shout':'horn'),'reaction')
+ }
+ // Sunrise and sunset in Indore on 21 June 2026 are near 05:42 and 19:13.
+ for(const [h,up] of [[5.5,false],[6,true],[19,true],[19.5,false]])
+ assert(sunAt(Date.UTC(2026,5,21)+(h-5.5)*36e5).height>-.83===up,'sun at '+h)
  $('gear').value='27.777778';$('tour').click()
  let frames=0,pause=0
  while(tour&&frames++<12000){

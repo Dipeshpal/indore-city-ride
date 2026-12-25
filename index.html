@@ -328,7 +328,10 @@ body>canvas.cursorIdle:last-child{cursor:none}
 #fix button{padding:11px 8px;border-radius:12px}
 #fix [type=submit]{background:#ffc35d;color:#112c27}
 #install{position:fixed;z-index:14;left:50%;top:50%;transform:translate(-50%,-50%);width:min(330px,88vw);box-sizing:border-box;padding:16px;background:#102625f7;border-radius:18px;text-align:center;box-shadow:0 8px 28px #0008}
-#install[hidden],#installOpen[hidden],#landscape[hidden],#installPlay[hidden]{display:none}
+#install[hidden],#installOpen[hidden],#landscape[hidden],#installPlay[hidden],nav [hidden]{display:none}
+#radio[aria-pressed=true]{background:#ffc35d;color:#112c27}
+#station{max-width:180px}
+@media(min-width:971px){nav{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 270px)}nav button{white-space:nowrap}}
 #install img{width:52px;height:52px;border-radius:13px;display:block;margin:0 auto 8px}
 #install h2{margin:0 0 4px;font-size:17px}
 #install p{margin:0 0 12px;font-weight:500;line-height:1.4;opacity:.88}
@@ -383,7 +386,17 @@ body>canvas.cursorIdle:last-child{cursor:none}
       <option value="12.5">45 km/h</option>
       <option value="16.666667" selected>60 km/h</option>
     </select>
+    <select id="time" aria-label="Time of day">
+      <option value="live">Live: Indore time</option>
+      <option value="morning">Morning</option>
+      <option value="afternoon">Afternoon</option>
+      <option value="sunset">Sunset</option>
+      <option value="night">Night</option>
+    </select>
     <button id="audio" aria-pressed="true">Sound on</button>
+    <button id="radio" aria-pressed="false" title="Live Indian radio (T)">Radio off</button>
+    <select id="station" aria-label="Radio station" hidden></select>
+    <button id="nextStation" title="Next station (N)" hidden>Next station</button>
     <button id="landscape" >Full screen</button>
     <button id="installOpen" hidden>Install app</button>
   </nav>
@@ -431,6 +444,7 @@ body>canvas.cursorIdle:last-child{cursor:none}
     <dt><kbd>F</kbd></dt><dd>Park the bike and walk (Rajwada: walk inside)</dd>
     <dt><kbd>E</kbd></dt><dd>Fix a building that looks wrong</dd>
     <dt><kbd>B</kbd></dt><dd>Bell</dd>
+    <dt><kbd>T</kbd><kbd>N</kbd></dt><dd>Radio, next station</dd>
     <dt><kbd>V</kbd></dt><dd>Camera view</dd>
     <dt><kbd>M</kbd></dt><dd>Map and Go to</dd>
     <dt><kbd>R</kbd></dt><dd>Reset</dd>

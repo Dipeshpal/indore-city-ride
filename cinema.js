@@ -1,4 +1,5 @@
 import * as T from "./node_modules/three/build/three.module.js";
+import { glow } from "./daylight.js";
 
 // Bake eight elevations once. A single atlas keeps the number of draws
 // proportional to visible city sectors, independent of the window count.
@@ -50,7 +51,8 @@ export function glazing(scene) {
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;
   map.anisotropy=4;
-  const material=new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.18,metalness:0,envMapIntensity:1.35});
+  const material=new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.18,metalness:0,envMapIntensity:1.35,emissive:0xffffff,emissiveMap:lit()});
+  glow(material,0,.95);
   const points=[],uv=[];
   return {
     pane(x,y,z,dx,dz,high=1.35){
@@ -72,4 +74,32 @@ export function glazing(scene) {
       points.length=uv.length=0;
     }
   };
+}
+
+// The same eight elevations at night: some rooms lit, some dark.
+function lit(){
+  const canvas=document.createElement("canvas");
+  canvas.width=512;
+  canvas.height=256;
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle="#000";
+  ctx.fillRect(0,0,512,256);
+  for(const [i,tint] of [[0,"#ffcf8a"],[2,"#ffe0b0"],[5,"#f4f0e2"],[7,"#ffb866"]]){
+    ctx.save();
+    ctx.translate(i%4*128,Math.floor(i/4)*128);
+    const room=ctx.createLinearGradient(0,20,0,124);
+    room.addColorStop(0,tint);
+    room.addColorStop(1,"#5a3a1c");
+    ctx.fillStyle=room;
+    ctx.fillRect(6,32,115,89);
+    ctx.fillStyle="#1a0f08";
+    for(const x of [2,61,120])ctx.fillRect(x,2,6,124);
+    ctx.fillStyle="#3b2413bb";
+    ctx.fillRect(8+i*6,70,16,51);
+    ctx.fillRect(86-i*3,58,13,63);
+    ctx.restore();
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  return map;
 }

@@ -1,7 +1,7 @@
 import { glazing } from "./cinema.js";
 import {mapControls} from "./map.js";
 import { sound } from "./audio.js";
-import { indexWalls, forgetWalls, wall, contact, velocity } from "./physics.js";
+import { indexWalls, forgetWalls, wall, contact, strike, velocity } from "./physics.js";
 import { HDRLoader } from "./node_modules/three/examples/jsm/loaders/HDRLoader.js";
 import { cycle, traffic, shading, pedestrian } from "./street.js";
 import { courtyard, insidePalace } from "./palace.js";
@@ -17,6 +17,8 @@ import { metro } from "./metro.js";
 import { MODELS, cladding } from "./vijaynagar.js";
 import { roadsides } from "./roadsides.js";
 import { install } from "./install.js";
+import { daylight, sunAt, glow, lamp, forgetLamps } from "./daylight.js";
+import { radio } from "./radio.js";
 import * as T from "./node_modules/three/build/three.module.js";
 const [city, expansion] = await Promise.all(["city.json","expansion.json"].map(async file => {
   const response = await fetch(file);
@@ -109,18 +111,23 @@ scene.background = new T.Color(0x9fb4c8);
 // Late-afternoon sky (Poly Haven kloppenheim_06_puresky, CC0). Its sun sits
 // south-east of the city like the directional light. Clamp the disc so bloom
 // stays a glow, then prefilter it once as the image-based light.
-new HDRLoader().load("assets/sky.hdr", (tex) => {
+const skyFile = new HDRLoader().loadAsync("assets/sky.hdr");
+function showSky(tex) {
   const data = tex.image.data, cap = T.DataUtils.toHalfFloat(48);
+  // The middle of the brightest pixels is the photographed sun.
+  let peak = 0, across = 0, down = 0, count = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i] < 0x7c00) peak = Math.max(peak, data[i]);
+  const { width, height } = tex.image;
+  for (let i = 0; i < data.length; i += 4)
+    if (data[i] >= Math.min(peak, cap) && data[i] <= 0x7c00) (across += (i / 4) % width), (down += Math.floor(i / 4 / width)), count++;
   for (let i = 0; i < data.length; i++) if (data[i] > cap && data[i] < 0x8000) data[i] = cap;
+  const rise = ((down / count + 0.5) / height - 0.5) * (tex.flipY ? -180 : 180), around = ((across / count + 0.5) / width) * 360 - 180;
   tex.mapping = T.EquirectangularReflectionMapping;
   const pmrem = new T.PMREMGenerator(gl);
   scene.environment = pmrem.fromEquirectangular(tex).texture;
   pmrem.dispose();
-  scene.background = tex;
-  scene.backgroundIntensity = 0.85;
-  scene.environmentIntensity = 0.6;
-  gl.shadowMap.needsUpdate = true;
-});
+  day.photograph(tex, rise, around + 90);
+}
 // Poly Haven CC0 PBR sets: [file, metres per repeat, tint gain, grime].
 // Indices 0-2 match the ground, building and road surfaces.
 const wind = { value: 0 };
@@ -216,7 +223,7 @@ function paint(next) {
   layer = next;
 }
 const sunOffset = new T.Vector3(98, 74, 84);
-haze(sunOffset, 0xffc58a);
+const moveHaze = haze();
 scene.fog = new T.FogExp2(0xd2c6b4, 0.005);
 const sun = new T.DirectionalLight(0xffc68a, 5.4);
 gl.shadowMap.enabled = true;
@@ -238,7 +245,8 @@ sun.shadow.normalBias = 0.035;
 scene.add(sun.target);
 let lightX = Infinity,
   lightZ = Infinity;
-scene.add(sun, new T.HemisphereLight(0xcfe0ff, 0x8a6a4e, 0.22));
+const hemi = new T.HemisphereLight(0xcfe0ff, 0x8a6a4e, 0.22);
+scene.add(sun, hemi);
 const vertices = [],
   colors = [],
   segments = [];
@@ -1019,7 +1027,7 @@ function sign(text,x,y,z,angle,w,h,color){
   const ctx=canvas.getContext("2d");ctx.fillStyle="#"+color.toString(16).padStart(6,"0");ctx.fillRect(0,0,512,96);
   ctx.fillStyle="#fff2c7";ctx.font="bold 38px Nirmala UI, Arial";ctx.textAlign="center";ctx.fillText(text,256,64,486);
   const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
-  const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:texture,roughness:.7}));
+  const panel=new T.Mesh(new T.PlaneGeometry(w,h),glow(new T.MeshStandardMaterial({map:texture,roughness:.7,emissive:0xffffff,emissiveMap:texture}),0,.6));
   panel.position.set(x,y,z);panel.rotation.y=-angle;scene.add(panel);
 }
 monuments({face,block,ring,sign});
@@ -1133,6 +1141,8 @@ function stop() {
 let offer = false,
   walking = false,
   stride = 0;
+// Forget any fall; filled in once the ride loop exists.
+let stand = () => {};
 function spawn(X = 42.25, Z = -45.54, A = -1.535) {
   stop();
   if (walking) {
@@ -1141,6 +1151,7 @@ function spawn(X = 42.25, Z = -45.54, A = -1.535) {
     $("bike").style.display = mode ? "none" : "";
   }
   look = tilt = 0;
+  stand();
   x = X;
   z = Z;
   yaw = A;
@@ -1336,6 +1347,8 @@ onkeydown = (e) => {
   if (k === "r") spawn();
   if (k === "f" && !e.repeat) toggleWalk();
   if (k === "e" && !e.repeat) aim(!aiming);
+  if (k === "t" && !e.repeat) tuner.toggle();
+  if (k === "n" && !e.repeat) tuner.next();
   if (k === "c") look = tilt = 0;
   if (k === " ") e.preventDefault();
 };
@@ -1642,7 +1655,7 @@ function dress(id, tile, block) {
     sides.flush(tag);
   }) : [];
   block.meshes.push(...emit(tag, 1, PLASTER, () => {
-    builder.poles(tile.roads, inside, clear);
+    builder.poles(tile.roads, inside, clear, (X, Y, Z) => lamp(tag, X, Y, Z));
     for (const building of [...block.own, ...block.base]) if (!building.model) builder.detail(building, names);
   }));
   block.meshes.push(...added(() => sides.park([...block.own, ...block.base].flatMap((b) => (b.model ? [] : builder.parking(b))), inside, tag)));
@@ -1665,6 +1678,7 @@ function undress(id, block) {
   discard(block.meshes);
   const tag = id + "/" + block.x + "/" + block.z;
   forgetWalls(tag);
+  forgetLamps(tag);
   sides.forget(tag);
   block.meshes = null;
 }
@@ -1951,7 +1965,23 @@ function map() {
   ctx.stroke();
   ctx.restore();
 }
-const audio = sound($("audio"));
+const audio = sound($("audio")),
+  tuner = radio({ button: $("radio"), select: $("station"), next: $("nextStation"), note }),
+  day = daylight({
+    scene, sun, hemi, haze: moveHaze, offset: sunOffset, select: $("time"), pool: { low: 0, med: 2, high: 4 }[tier],
+    changed() {
+      lightX = Infinity;
+      gl.shadowMap.needsUpdate = true;
+    },
+  });
+skyFile.then(showSky);
+// Shops and homes light the old streets; two floodlights face the palace.
+for (const [X, Z] of [[25, -57], [25, -36]]) lamp("main", X, 6, Z, false, 0.25);
+for (const { x: X, z: Z, a, d, l, width } of segments)
+  if (width >= 4) for (let t = 9; t < l; t += 38) lamp("main", X + (a * t) / l, 5 + ground(X + (a * t) / l, Z + (d * t) / l), Z + (d * t) / l, false);
+// Where walkers may step and vehicles may swerve to make room for the rider.
+crowd.open = (X, Z, width, walk, slack = 0) => !wall(X, Z, width + 0.12) &&
+  (walk ? inBounds(X, Z) && safeCrossing(X, Z) : nearest(X, Z).best < slack - width * 0.6);
 $("landscape").onclick = async () => {
   try {
     if (document.fullscreenElement) return await document.exitFullscreen();
@@ -1970,8 +2000,29 @@ document.addEventListener("fullscreenchange", () => {
   $("landscape").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
 });
 let steering = 0,
-  impact = false;
+  impact = 0, soft = false, flock = 0;
+// After a knock: camera shake left, and a fall as seconds left and which side.
+let jolt = 0, fallen = 0, side = 1, knocked = -1;
+stand = () => (jolt = fallen = steering = 0);
+const calm = matchMedia("(prefers-reduced-motion:reduce)"), FALL = 1.9;
+// Run into something at `speed` metres a second, straight on.
+function knock(hit, speed) {
+  if (speed < 0.8 || clock - knocked < 0.3) return;
+  knocked = clock;
+  impact = speed;
+  soft = !!hit?.body?.walk;
+  jolt = Math.min(1, speed / 9);
+  if (hit?.body) crowd.struck(hit.body, -hit.nx, -hit.nz, speed);
+  else if (!hit) note(inBounds(x + Math.sin(yaw) * 2, z - Math.cos(yaw) * 2) ? "Not this way: water or a walled edge" : "Edge of the map");
+  navigator.vibrate?.(Math.round(30 + 110 * jolt));
+  if (speed > 8 && !walking) {
+    fallen = FALL;
+    side = steering < 0 ? -1 : 1;
+    note("Crash! Getting back up…");
+  }
+}
 let clock = 0,
+  turned = "0.0",
   previousMap = -1;
 let last = performance.now();
 function frame(now) {
@@ -2002,8 +2053,9 @@ function frame(now) {
   )
     stop();
   clock += dt;
-  const actors = crowd(x, z, clock, dt);
-  impact = false;
+  const actors = crowd(x, z, clock, dt, { x: Math.sin(yaw) * v, z: -Math.cos(yaw) * v });
+  impact = 0;
+  soft = false;
   if (tour && keys[" "]) stop();
   if (tour) guide(dt);
   else if (walking) stroll(dt, actors);
@@ -2016,12 +2068,13 @@ function frame(now) {
       $("walk").textContent = near ? "Park at Rajwada" : "Park & walk";
       if (near) note("Rajwada: press F or tap Park at Rajwada to walk inside");
     }
-    const pedal = (touchBoost ? 1 : held("w", "arrowup")) - held("s", "arrowdown");
+    fallen = Math.max(0, fallen - dt);
+    const up = fallen ? 0 : 1, pedal = ((touchBoost ? 1 : held("w", "arrowup")) - held("s", "arrowdown")) * up;
     steering +=
-      (held("d", "arrowright") - held("a", "arrowleft") - steering) *
+      ((held("d", "arrowright") - held("a", "arrowleft")) * up - steering) *
       (1 - Math.exp(-14 * dt));
     const cap = keys.shift ? 100 / 3.6 : cruiseSpeed();
-    v = velocity(v, pedal, keys[" "], cap, dt);
+    v = velocity(v, pedal, keys[" "] || fallen, cap, dt);
     const steps = Math.max(1, Math.ceil((Math.abs(v) * dt) / 0.14));
     for (let i = 0; i < steps; i++) {
       yaw +=
@@ -2047,8 +2100,32 @@ function frame(now) {
         );
       };
       if (blocked(X, Z)) {
-        // Glance along the obstacle on whichever axis is still clear and
-        // scrub speed; a head-on hit rebounds a little instead of freezing.
+        // How squarely the bike meets the surface decides the rest: a glancing
+        // hit scrapes along it and turns the bars, a square one throws it back.
+        const way = Math.sign(v), mx = dx * way, mz = dz * way,
+          hit = strike(X + dx * ahead, Z + dz * ahead, actors) || strike(X, Z, actors),
+          into = hit ? -(mx * hit.nx + mz * hit.nz) : 1,
+          other = hit?.body?.speed || 0,
+          closing = hit ? Math.max(0, Math.abs(v) * into + other * ((hit.body?.dx ?? 0) * hit.nx + (hit.body?.dz ?? 0) * hit.nz)) : Math.abs(v);
+        // Already touching, but on the way out: let the bike go.
+        if (into < -0.05 && !wall(X, Z, 0.2) && rideable(X, Z)) {
+          x = X;
+          z = Z;
+          continue;
+        }
+        knock(hit, closing);
+        if (hit && into > -0.2 && into < 0.85) {
+          const tx = mx + hit.nx * into, tz = mz + hit.nz * into, go = (Math.abs(v) * dt) / steps,
+            px = x + tx * go + hit.nx * 0.012, pz = z + tz * go + hit.nz * 0.012;
+          yaw += Math.atan2(mx * tz - mz * tx, mx * tx + mz * tz) * Math.min(1, (dt / steps) * 6);
+          v *= Math.max(0, 1 - ((1 + 6 * Math.max(0, into)) * dt) / steps);
+          if (!blocked(px, pz)) {
+            x = px;
+            z = pz;
+            continue;
+          }
+        }
+        // In a corner, or beside water, try whichever axis is still clear.
         const slide = [[X, z, Math.abs(dx)], [x, Z, Math.abs(dz)]]
           .filter(([px, pz, share]) => share > 0.3 && !blocked(px, pz))
           .sort((a, b) => b[2] - a[2])[0];
@@ -2058,8 +2135,7 @@ function frame(now) {
           v *= Math.max(0, 1 - (5 * dt) / steps);
           continue;
         }
-        impact = Math.abs(v) > 1.5;
-        v = -Math.sign(v) * Math.min(1.2, Math.abs(v) * 0.18);
+        v = -way * Math.min(2.6, Math.abs(v) * (soft ? 0.08 : 0.24));
         break;
       }
       x = X;
@@ -2067,17 +2143,9 @@ function frame(now) {
     }
   }
   audio(
-    walking ? 0 : v,
+    { x, z, yaw: yaw + look, speed: v, walking, braking: keys[" "] || keys.s },
     dt,
-    actors.reduce(
-      (a, o) =>
-        o.walk || o.parked
-          ? a
-          : Math.max(a, 1 - Math.hypot(x - o.x, z - o.z) / 18),
-      0,
-    ),
-    impact,
-    keys[" "] || keys.s,
+    { actors, events: crowd.events.splice(0), hit: impact, soft, wings: flock, dark: day.dark },
   );
   // The aerial camera turns with the bike, so the marker points up the screen.
   $("locator").style.display = air ? "block" : "none";
@@ -2175,7 +2243,17 @@ function frame(now) {
     z + Math.cos(heading) * back,
   );
   // Lean the view into turns, more at speed.
-  const roll = air ? 0 : -steering * Math.min(1, Math.abs(v) / 12) * (chase ? 0.035 : 0.06);
+  let roll = air ? 0 : -steering * Math.min(1, Math.abs(v) / 12) * (chase ? 0.035 : 0.06);
+  // Down quickly, a moment on the ground, then up again.
+  const down = side * T.MathUtils.smoothstep(FALL - fallen, 0, 0.35) * T.MathUtils.smoothstep(fallen, 0, 0.6);
+  jolt *= Math.exp(-dt * 5);
+  if (!air) {
+    const shake = calm.matches ? 0 : jolt;
+    cam.position.y += 0.05 * shake * Math.sin(clock * 71) - (chase ? 0.2 : 0.95) * Math.abs(down);
+    roll += 0.035 * shake * Math.sin(clock * 53) - (chase ? 0 : 0.55) * down;
+  }
+  const bars = (steering * 5 + jolt * 9 * Math.sin(clock * 40) + down * 38).toFixed(1);
+  if (bars !== turned) $("bike").style.transform = `translateX(-50%) rotate(${(turned = bars)}deg)`;
   cam.rotation.set(angle, -heading, roll, "YXZ");
   scene.fog.density = air ? 0.0016 : 0.0049;
   // Widen the lens with speed so boosts read as motion.
@@ -2220,7 +2298,7 @@ function frame(now) {
     visitor.userData.walk(Math.abs(v) > 0.1 ? stride : 0, clock);
   } else {
     visitor.visible = false;
-    rider(x, height, z, yaw, v, dt, chase || air);
+    rider(x, height, z, yaw, v, dt, chase || air, true, 1.25 * down);
   }
 
   fronts(x, z);
@@ -2232,7 +2310,8 @@ function frame(now) {
   }
   layers[WATER].material.normalMap.offset.set(clock * 0.012, clock * 0.007);
   wind.value = clock;
-  ambient(cam.position.x, cam.position.y, cam.position.z, x, z, Math.abs(v), clock, dt);
+  day.update(x, height, z, yaw, now, !walking);
+  flock = ambient(cam.position.x, cam.position.y, cam.position.z, x, z, Math.abs(v), clock, dt, day.dark);
   post.render(dt);
   requestAnimationFrame(frame);
 }

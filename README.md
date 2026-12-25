@@ -9,9 +9,14 @@ Run `npm ci` and `npm start` with Node and Python 3 installed. Open http://127.0
 Start tour takes you from Sarafa to Palasia via Rajwada, Krishnapura Chhatris, Mahatma Gandhi Marg, Shastri Flyover and Regal. The speed selector sets the tour pace and manual top speed. Use Go to for individual stops.
 
 - WASD or arrows to ride. Space brakes, The default limit is 60 km/h. Hold W or the up arrow to accelerate. Shift boosts to 100 km/h. Steering or pedalling takes over from the tour.
-- Drag to look around. On touch screens the scene follows your finger. Release for automatic centering or press C. V cycles through full bike, aerial and first person. R returns to Rajwada.
+- Drag to look around. On touch screens a sideways swipe drags the scene, and the view follows your finger up and down. Release for automatic centering or press C. V cycles through full bike, aerial and first person. R returns to Rajwada.
 - Click the map or press M for the full route. North is up. Gold indicates the tour and mint marks your heading.
-- Press B for the bicycle bell. Sound starts on interaction and can be muted.
+- Press B for the bicycle bell. Engines, horns, voices and birds sound from where they are. Sound starts on interaction and can be muted.
+- Press T for live Indian radio and N for the next station. The list comes from the free Radio Browser directory. Nothing is requested until the radio is turned on; then your browser contacts the directory and the station.
+- The time menu follows the real sun in Indore (Indian time) or stays at morning, afternoon, sunset or night. Add `?time=night` to a link to share one.
+- People and vehicles make room for you, brake or honk. Glancing off a wall scrapes along it; a fast square hit throws you off the bike for two seconds.
+- You can ride on any open ground. Buildings, walls, water and the flyover sides stop the bike, and the palace is for walking.
+- On a phone, Install app adds the ride to the home screen, where it opens full screen and sideways.
 - Press F (or Park & walk) to park the bike and continue on foot; Shift jogs. Near the Rajwada gate the button becomes Park at Rajwada: the bike goes into the marked two-wheeler bay and you start at the gate, free to walk through the passage into the courtyard. Walk back to the bike and press F again to ride.
 - On desktop a keyboard controls panel opens on load; any key closes it and H shows it again.
 - Use the Street View link near selected landmarks for a visual comparison. Elsewhere Google Maps opens the approximate rider location.
@@ -30,7 +35,7 @@ Use **Go to** for Gopal Mandir Road, Bakshi Gali, East market or North market. S
 
 The palace, garden, several shopfronts, Regal and Treasure Island were modelled using local references. Frontage widths, signs and tenant positions are approximate. Commercial names reflect visible historical signage, not a current business directory. Buildings outside these areas are procedural.
 
-The tour uses a scripted path. Manual riding checks nearby walls, moving vehicles, people and parked scooters, and allows riding on paved areas. Traffic uses scripted lanes, with simplified stopping and no full intersection simulation. The game is for exploration, not navigation.
+The tour uses a scripted path. Manual riding checks nearby walls, moving vehicles, people and parked scooters, and allows riding on open ground. Traffic follows scripted lanes and swerves or stops for the rider and no full intersection simulation. The game is for exploration, not navigation.
 
 ## Streaming the rest of Indore
 

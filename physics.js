@@ -65,6 +65,27 @@ export function contact(X, Z, actors) {
   }
   return false;
 }
+// The surface a rider at X, Z runs into: its outward normal and, for a person
+// or vehicle, which one.
+export function strike(X, Z, actors, r = 0.4) {
+  for (const body of actors) {
+    const u = X - body.x, w = Z - body.z, along = u * body.dx + w * body.dz, across = u * body.dz - w * body.dx,
+      a = body.length + 0.38 - Math.abs(along), b = body.width + 0.38 - Math.abs(across);
+    if (a <= 0 || b <= 0) continue;
+    if (body.walk) {
+      const far = Math.hypot(u, w) || 1;
+      return { nx: u / far, nz: w / far, body };
+    }
+    const side = Math.sign(a < b ? along : across) || 1;
+    return a < b ? { nx: body.dx * side, nz: body.dz * side, body } : { nx: body.dz * side, nz: -body.dx * side, body };
+  }
+  let best = r, hit = null;
+  for (const { x, z, dx, dz, len } of grid.get(key(X, Z)) || []) {
+    const t = Math.max(0, Math.min(1, ((X - x) * dx + (Z - z) * dz) / len)), u = X - x - t * dx, w = Z - z - t * dz, far = Math.hypot(u, w);
+    if (far < best) (best = far), (hit = { nx: u / (far || 1), nz: w / (far || 1) });
+  }
+  return hit;
+}
 export function velocity(v, pedal, brake, cap, dt) {
   const slow = brake ? 10 : pedal === 0 ? 0.48 + 0.012 * v * v : 0;
   if (slow) return Math.sign(v) * Math.max(0, Math.abs(v) - slow * dt);

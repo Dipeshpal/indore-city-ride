@@ -1,4 +1,5 @@
 import * as T from "./node_modules/three/build/three.module.js";
+import { glow } from "./daylight.js";
 import { contains } from "./fixes.js";
 
 // Indore building kit. stream_tiles.py gives each building an outline, storeys,
@@ -263,7 +264,8 @@ export function kit({ solid, quad, face, ring, paint, glass, PLASTER, BRICK, WOR
   }
 
   // Street poles with sagging wires along one side of the wider lanes.
-  function poles(roads, inside, clear) {
+  // Each carries a street lamp, reported through `lamp`.
+  function poles(roads, inside, clear, lamp) {
     paint(PLASTER);
     for (const { x, z, a, d, l, width, dual } of roads) {
       if (width < 5 || l < 12) continue;
@@ -278,6 +280,8 @@ export function kit({ solid, quad, face, ring, paint, glass, PLASTER, BRICK, WOR
         }
         box(X, Z, 0.16, 0.16, a / l, d / l, 0, 7.4, 0x8f8b82);
         box(X, Z, 0.08, 1.3, a / l, d / l, 6.7, 0.08, 0x55524c);
+        box(X - nx * 0.6, Z - nz * 0.6, 1.2, 0.06, nx, nz, 6.25, 0.06, 0x55524c);
+        lamp(X - nx * 1.2, 6.25, Z - nz * 1.2);
         if (last)
           for (const s of [-0.55, 0.55])
             for (let k = 0; k < 4; k++) {
@@ -339,7 +343,7 @@ export function signboards(scene, limit) {
       g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
       g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
       g.computeVertexNormals();
-      const mesh = new T.Mesh(g, new T.MeshStandardMaterial({ map, roughness: 0.7 }));
+      const mesh = new T.Mesh(g, glow(new T.MeshStandardMaterial({ map, roughness: 0.7, emissive: 0xffffff, emissiveMap: map }), 0, 0.6));
       mesh.userData.board = true;
       scene.add(mesh);
       list.length = 0;
