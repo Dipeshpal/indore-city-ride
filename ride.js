@@ -1412,7 +1412,9 @@ function rideable(X, Z) {
 const available = new Set(cityMap.tiles), waiting = [],
   corners = cityMap.tiles.map((id) => id.split("_").map((n) => n * TILE)),
   span = (k, low, high) => [Math.min(low, ...corners.map((c) => c[k])), Math.max(high, ...corners.map((c) => c[k] + TILE))],
-  CITY = { x: span(0, -1985, 4170), z: span(1, -2046, 1953) },
+  // Limits of the map, and a frame around the places offered in "Go to".
+  around = (k, low, high) => [Math.min(low, ...cityMap.areas.map((a) => a[k])) - 700, Math.max(high, ...cityMap.areas.map((a) => a[k])) + 700],
+  CITY = { x: span(0, -1985, 4170), z: span(1, -2046, 1953), places: [around(0, -400, 3300), around(1, -800, 800)] },
   plantTrees = grove(wind),
   // Close-up detail is drawn within this many metres of the rider.
   CLOSE = tier === "low" ? 90 : tier === "med" ? 130 : 190,

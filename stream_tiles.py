@@ -83,11 +83,12 @@ LANDMARKS = [
     (2105, -330, 60),
 ]
 
-# Well-known places to jump to. Positions come from the data, never typed in.
+# Well-known places to jump to, most important first: the map labels earlier
+# ones when space is short. Positions come from the data, never typed in.
 FAMOUS = {
+    "Vijay Nagar": "^vijay nagar( square)?$",
     "Khajrana Ganesh Temple": "khajrana ganesh",
     "Chappan Dukan": "chappan|56 (dukan|shops)",
-    "Vijay Nagar": "^vijay nagar( square)?$",
     "Bada Ganpati": "bada ganpati",
     "Annapurna Temple": "annapurna (mandir|temple)",
     "Lal Bagh Palace": "lal ?bagh palace",
@@ -390,6 +391,9 @@ def ground(tiles, local, city):
         x0, z0, x1, z1 = shape.bounds
         for i in range(math.floor(x0 / TILE), math.floor(x1 / TILE) + 1):
             for j in range(math.floor(z0 / TILE), math.floor(z1 / TILE) + 1):
+                # Rivers arrive whole; keep the stretch beside mapped streets.
+                if f"{i}_{j}" not in tiles:
+                    continue
                 cell = square(i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE)
                 for part in get_parts(shape.intersection(cell)):
                     c = part.centroid
@@ -425,7 +429,7 @@ def areas(places):
         lon, lat = unproject(x, z)
         print(f"{label}: {name!r}, one of {len(hits)}, at {lat:.4f}, {lon:.4f}")
         out.append([round(x), round(z), label])
-    return sorted(out, key=lambda a: a[2])
+    return out
 
 
 def compact(ring, ox, oz):
