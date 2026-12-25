@@ -298,6 +298,20 @@
 #credits{color:#ffda93;font-size:13px;text-decoration:none}
 body>#credits{position:fixed;left:20px;top:128px;background:#102927de;border-radius:18px;padding:6px 14px}
 body>canvas.cursorIdle:last-child{cursor:none}
+#fixOpen[aria-pressed=true]{background:#ffc35d;color:#112c27}
+#fix{position:fixed;z-index:14;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,92vw);max-height:92dvh;overflow:auto;box-sizing:border-box;background:#102625f7;border-radius:18px;padding:16px;font-size:13px;touch-action:pan-y;user-select:auto;box-shadow:0 8px 28px #0008}
+#fix[hidden],#fixUndo[hidden]{display:none}
+#fix h2{margin:0 0 4px;font-size:16px}
+#fix p{margin:0 0 10px;opacity:.8;font-weight:500}
+#fix .row{display:grid;gap:4px;margin-bottom:10px}
+#fix input:not([type=radio]),#fix select{font:inherit;font-size:16px;color:#102625;background:#fff7e6;border:0;border-radius:10px;padding:9px 11px;width:100%;box-sizing:border-box}
+#fixColours{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;border:0;padding:0;margin:0 0 12px}
+#fixColours legend{padding:0;margin-bottom:4px}
+#fixColours label{height:36px;border-radius:9px;display:grid;place-items:center;cursor:pointer}
+#fixColours input{accent-color:#102625;width:18px;height:18px;margin:0}
+#fix .actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#fix button{padding:11px 8px;border-radius:12px}
+#fix [type=submit]{background:#ffc35d;color:#112c27}
 </style>
   <script type="importmap">
     { "imports": {
@@ -334,7 +348,7 @@ body>canvas.cursorIdle:last-child{cursor:none}
       <option value="regal">Regal</option>
       <option value="palasia">Palasia</option>
     </select>
-    <button id="tour">Start tour</button><button id="view">Full bike</button><button id="walk" title="Park the bike and walk (F)">Park &amp; walk</button>
+    <button id="tour">Start tour</button><button id="view">Full bike</button><button id="walk" title="Park the bike and walk (F)">Park &amp; walk</button><button id="fixOpen" aria-pressed="false" title="Correct a building that looks wrong (E)">Fix a building</button>
     <select id="gear" aria-label="Speed limit">
       <option value="7">25 km/h</option>
       <option value="12.5">45 km/h</option>
@@ -385,6 +399,7 @@ body>canvas.cursorIdle:last-child{cursor:none}
     <dt><kbd>Shift</kbd></dt><dd>Boost to 100 km/h</dd>
     <dt><kbd>Space</kbd></dt><dd>Brake</dd>
     <dt><kbd>F</kbd></dt><dd>Park the bike and walk (Rajwada: walk inside)</dd>
+    <dt><kbd>E</kbd></dt><dd>Fix a building that looks wrong</dd>
     <dt><kbd>B</kbd></dt><dd>Bell</dd>
     <dt><kbd>V</kbd></dt><dd>Camera view</dd>
     <dt><kbd>M</kbd></dt><dd>Map and Go to</dd>
@@ -393,13 +408,25 @@ body>canvas.cursorIdle:last-child{cursor:none}
   </dl>
   <p>Press any key to start · <kbd>H</kbd> shows this again</p>
 </aside>
+<form id="fix" role="dialog" aria-labelledby="fixTitle" hidden>
+  <h2 id="fixTitle">Fix this building</h2>
+  <p>Describe the real one. It is saved on this device.</p>
+  <label class="row">Floors<input id="fixStoreys" name="storeys" type="number" min="1" max="40" required /></label>
+  <label class="row">Type<select id="fixStyle" name="style"></select></label>
+  <label class="row">Name on the board (optional)<input id="fixName" name="name" maxlength="34" autocomplete="off" /></label>
+  <fieldset id="fixColours"><legend>Wall colour (optional)</legend></fieldset>
+  <div class="actions">
+    <button type="submit">Save</button><button type="button" id="fixCancel">Cancel</button>
+    <button type="button" id="fixSend" title="Opens a GitHub issue for the map owner">Suggest for everyone</button><button type="button" id="fixUndo">Remove my fix</button>
+  </div>
+</form>
 <div id="dropnote" role="status"></div>
 <div id="rotateTip" role="status">Rotate your phone sideways for landscape riding · Touch controls are on screen</div>
   <footer>
     <a href="https://www.openstreetmap.org/copyright"
-      >© OpenStreetMap contributors · ODbL</a
+      >© OpenStreetMap contributors, Overture Maps · ODbL</a
     ><span
-      >WASD ride · Shift boost to 100 · B bell · Space brake · F walk · Drag to look · V camera ·
+      >WASD ride · Shift boost to 100 · B bell · Space brake · F walk · E fix building · Drag to look · V camera ·
       M map · R reset · H keys</span
     >
   </footer>

@@ -53,10 +53,10 @@ export function glazing(scene) {
   const material=new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.18,metalness:0,envMapIntensity:1.35});
   const points=[],uv=[];
   return {
-    pane(x,y,z,dx,dz){
+    pane(x,y,z,dx,dz,high=1.35){
       const i=Math.abs(Math.floor(x*11+z*17+y*13))%8;
       for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
-        points.push(x+(a*2-1)*dx,y+1.35*b,z+(a*2-1)*dz);
+        points.push(x+(a*2-1)*dx,y+high*b,z+(a*2-1)*dz);
         uv.push((i%4+.015+a*.97)/4,(1-Math.floor(i/4)+.015+b*.97)/2);
       }
     },

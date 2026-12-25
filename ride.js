@@ -11,24 +11,32 @@ import { verifiedStoreys } from "./storefronts.js";
 import { monuments } from "./monuments.js";
 import { quality, pipeline } from "./post.js";
 import { haze } from "./atmosphere.js";
+import { STYLES, amend, decode, grove, hang, kit, signboards } from "./kit.js";
+import { contains, corrections, fixForm } from "./fixes.js";
 import * as T from "./node_modules/three/build/three.module.js";
 const [city, expansion] = await Promise.all(["city.json","expansion.json"].map(async file => {
   const response = await fetch(file);
   if (!response.ok) throw new Error("Cannot load " + file);
   return response.json();
 }));
-// Measured storeys on a ~90 m grid (DLR WSF3D, see heights.py).
-const heights = await fetch("heights.json").then((res) => (res.ok ? res.json() : null)).catch(() => null);
-function measured(x, z) {
-  if (!heights) return 0;
-  const col = Math.floor((x / 102700 + 75.855 - heights.west) / heights.step),
-    row = Math.floor((heights.north - (22.718 - z / 111000)) / heights.step);
-  if (col < 0 || row < 0 || col >= heights.cols || row >= heights.rows) return 0;
-  return parseInt(heights.storeys[row * heights.cols + col], 36);
-}
+// Storeys, style and roof of each mapped building, sampled from open data by
+// stream_tiles.py, and corrections by riders who know the street.
+const [sampled, fixes] = await Promise.all([
+  fetch("base.json").then((res) => (res.ok ? res.json() : null)).catch(() => null),
+  corrections(),
+]);
 const {water,east}=city;
 const replaced=new Set(expansion.remove);
 const b=city.b.filter((_,i)=>!replaced.has(i)).concat(expansion.b);
+// Add the sampled record to each building. It keeps a copy of the outline
+// because the widening below moves some walls.
+b.forEach((building, i) => (building[2] = {
+  id: i,
+  points: building[0].map((p) => [...p]),
+  storeys: parseInt(sampled?.storeys[i] || 0, 36),
+  style: STYLES[sampled?.styles[i] || 0],
+  roof: Number(sampled?.roofs[i] || 0),
+}));
 // MG Marg is wider on the ground than the generic primary-road estimate.
 // Landmarks built hard against the old kerb keep the narrower carriageway.
 const tight=[[3198,-649],[95,-94],[217,-146],[2378,-411],[2401,-417],[2436,-427],[312,-194]];
@@ -70,8 +78,9 @@ const r=city.r.concat(expansion.r).flatMap(([p,name,width])=>{
 }
 // The hand-built world, plus any streamed OSM tile currently loaded.
 const TILE = 400, streamed = new Map(), tileOf = (x, z) => Math.floor(x / TILE) + "_" + Math.floor(z / TILE);
-const inBounds=(x,z)=>(x>=-600 && x<=4170 && z>=-1250 && z<=435) ||
-  (x-15)**2+(z+46.4)**2<=2000**2 || streamed.get(tileOf(x, z))?.ready;
+const handBuilt=(x,z)=>(x>=-600 && x<=4170 && z>=-1250 && z<=435) ||
+  (x-15)**2+(z+46.4)**2<=2000**2;
+const inBounds=(x,z)=>handBuilt(x,z) || streamed.get(tileOf(x, z))?.ready;
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.08, 1400),
   gl = new T.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
@@ -299,9 +308,6 @@ const banks = riverRuns.map((run) => {
 }
 let seed = 987;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const palette = [
-  0xe4aa78, 0xffdfa7, 0xe98b65, 0xf9cd90, 0xb7d6ce, 0xf3e2c8, 0xf8bda0,
-];
 function flush() {
   if (!vertices.length) return;
   batch(0, vertices.length);
@@ -314,63 +320,22 @@ surface = 1;
 paint(PLASTER);
 const sectorStart = scene.children.length;
 const glass = glazing(scene);
+const builder = kit({ solid, quad, face, ring, paint, glass, PLASTER, BRICK, WORN });
 const sectorOf = p => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
 let sector;
-for (const [points, levels] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
+const moved = new Set(sampled?.moved);
+for (const [points, levels, record] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
   const key = sectorOf(points);
   if (key !== sector) {
     flush();
     glass.flush();
     sector = key;
   }
-  house(points, levels, false);
+  house(points, levels, record);
 }
-// What a streamed building is used for, read from the map around it since
-// almost every Indore footprint in OSM is tagged only building=yes. A named
-// place inside the outline decides the kind. Edges facing a road at least
-// 7 m wide get ground-floor shops, as along most Indore main roads. Very
-// large outlines away from main roads become industrial sheds.
-const WORSHIP = new Set(["place_of_worship"]),
-  CIVIC = new Set(["school", "college", "university", "hospital", "clinic", "townhall", "library", "courthouse", "police"]);
-function use(points, places, roads) {
-  const p = points.slice(0, -1);
-  let area = 0, kind = "";
-  for (let i = 0; i < p.length; i++) {
-    const [x, z] = p[i], [u, v] = p[(i + 1) % p.length];
-    area += x * v - u * z;
-  }
-  for (const [x, z, , type] of places) {
-    let inside = false;
-    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-      const [a, b] = p[i], [c, d] = p[j];
-      if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) inside = !inside;
-    }
-    if (inside) kind = WORSHIP.has(type) ? "r" : CIVIC.has(type) ? "c" : "s";
-  }
-  const fronts = new Set();
-  if (kind !== "r" && kind !== "c")
-    for (let i = 0; i < p.length; i++) {
-      const [x, z] = p[i], [u, v] = p[(i + 1) % p.length], mx = (x + u) / 2, mz = (z + v) / 2;
-      if (Math.hypot(u - x, v - z) < 3) continue;
-      for (const r of roads) {
-        if (r.width < 7) continue;
-        const t = T.MathUtils.clamp(((mx - r.x) * r.a + (mz - r.z) * r.d) / (r.l * r.l), 0, 1);
-        if (Math.hypot(mx - r.x - t * r.a, mz - r.z - t * r.d) < r.width / 2 + 8) {
-          fronts.add(i);
-          break;
-        }
-      }
-    }
-  if (!kind && !fronts.size && Math.abs(area) / 2 > 2500) kind = "i";
-  return { kind, fronts };
-}
-const SHUTTERS = [0x8b9197, 0x6f8a9a, 0x5d7f6a, 0x9a8f80],
-  BOARDS = [0xc62a2a, 0x1f4fa0, 0xf2c230, 0x1f7a5a, 0xe86a1c, 0x7d382b, 0xf4f1ea];
-// One mapped footprint with its windows, sunshades, parapet and tanks.
-// Streamed buildings pass `far` so every one gets the full detail, and
-// `style` from use() for shopfronts and the building's kind.
-function house(points, levels, far, style) {
-  const kind = style?.kind || "";
+// One footprint of the hand-built map. Buildings beside the ride route get
+// their sunshades and rooftops now; the rest gain theirs when a rider is near.
+function house(points, levels, record) {
   const p = points.slice(0, -1);
   const cx = p.reduce((a, v) => a + v[0], 0) / p.length,
     cz = p.reduce((a, v) => a + v[1], 0) / p.length;
@@ -380,111 +345,22 @@ function house(points, levels, far, style) {
   )
     return;
   if (p.length < 3) return;
-  // Hash the centre instead of drawing from rand() so later scenery stays put.
-  const pick = Math.abs(Math.sin(cx * 12.9898 + cz * 78.233) * 43758.5453) % 1;
-  // Storeys: a photo beats OSM tags, which beat the measured cell average
-  // (varied by one storey either way so a block is not flat-topped), which
-  // beats a random guess. rand() is still drawn so colours stay put.
-  const fallback = levels || Math.floor(1.5 + rand() * 3),
-    cell = levels ? 0 : measured(cx, cz),
-    near = cell > 1 ? cell + (pick < 0.25 ? -1 : pick > 0.75 ? 1 : 0) : cell,
-    guess = 3.2 * (levels || near || fallback),
-    drawn = palette[Math.floor(rand() * palette.length)];
-  // Sheds are one tall storey of grey sheeting; temples whitewash or
-  // saffron; schools and hospitals the cream of public buildings.
-  const h = kind === "i" ? 7.5 : 3.2 * verifiedStoreys(p) || guess,
-    c = kind === "i" ? 0xa9acaa : kind === "r" ? (pick < 0.5 ? 0xf4efe6 : 0xe9a54d) : kind === "c" ? 0xe8dcc0 : drawn,
-    brick = pick < 0.16 && !kind;
-  paint(kind === "i" ? WORN : brick ? BRICK : pick < 0.38 ? WORN : PLASTER);
-  solid(p, h, brick ? 0xf2e2d4 : c);
-  const sign = T.ShapeUtils.isClockWise(p.map((v) => new T.Vector2(...v))) ? -1 : 1;
-  for (let i = 0; i < p.length; i++) {
-    const [x, z] = p[i],
-      [u, v] = p[(i + 1) % p.length],
-      l = Math.hypot(x - u, z - v);
-    if (l < 2) continue;
-    const detailed = far || Math.hypot(x,z)<510 || Math.abs(z+Math.max(205,x*.28-265))<100;
-    const shop = style?.fronts.has(i) && h > 3,
-      count = kind === "i" ? 0 : Math.min(20, Math.ceil(l / (detailed ? 3.3 : 5)));
-    for (let j = 0; j < count; j++) {
-      const X = x + ((u - x) * (j + 0.5)) / count,
-        Z = z + ((v - z) * (j + 0.5)) / count;
-      const dx = (0.26 * (u - x)) / count,
-        dz = (0.26 * (v - z)) / count;
-      for (let y = shop ? 4.4 : 1.2; y < Math.min(h - 1, 32); y += 3.2) {
-        const start = vertices.length;
-        if (
-          l > 3 &&
-          Math.abs(Z + Math.max(56, X * 0.266 - 247)) < 95 &&
-          X > -400
-        ) {
-          const point = (u, h) => [X + dx * u, h, Z + dz * u];
-          quad(
-            point(-1.13, y - 0.12),
-            point(1.13, y - 0.12),
-            point(1.13, y),
-            point(-1.13, y),
-            0xe6d8c2,
-          );
-          quad(
-            point(-1.13, y + 1.35),
-            point(1.13, y + 1.35),
-            point(1.13, y + 1.48),
-            point(-1.13, y + 1.48),
-            0xe6d8c2,
-          );
-          for (const side of [-1, 1])
-            quad(
-              point(side, y),
-              point(1.09 * side, y),
-              point(1.09 * side, y + 1.35),
-              point(side, y + 1.35),
-              0xe7ceb7,
-            );
-        }
-        glass.pane(X + sign*.05*(v-z)/l, y, Z - sign*.05*(u-x)/l, dx, dz);
-        for (let k = start; k < vertices.length; k += 3) {
-          vertices[k] += (sign * 0.045 * (v - z)) / l;
-          vertices[k + 2] -= (sign * 0.045 * (u - x)) / l;
-        }
-      }
-    }
-    if (detailed && l > 3) {
-      // Concrete chhajja sunshades over each window row, and a roof parapet.
-      const nx = (sign * (v - z)) / l, nz = (-sign * (u - x)) / l;
-      const strip = (out, depth, y, height, color) => solid([
-        [x + nx * out, z + nz * out], [u + nx * out, v + nz * out],
-        [u + nx * (out + depth), v + nz * (out + depth)], [x + nx * (out + depth), z + nz * (out + depth)],
-      ], height, color, y);
-      if (kind !== "i")
-        for (let y = shop ? 4.4 : 1.2; y < Math.min(h - 1, 32); y += 3.2) strip(0, 0.48, y + 1.62, 0.07, 0xd9cfc0);
-      strip(-0.16, 0.16, h, 0.85, brick ? 0xf2e2d4 : c);
-    }
-    if (shop) {
-      // Ground-floor shops: a rolling shutter per bay between plastered
-      // piers, a painted signboard and a concrete awning above.
-      const nx = (sign * (v - z)) / l, nz = (-sign * (u - x)) / l,
-        bays = Math.max(1, Math.round(l / 4)),
-        slab = (t0, t1, out, depth, y, height, color) => {
-          const a = [x + (u - x) * t0, z + (v - z) * t0], b = [x + (u - x) * t1, z + (v - z) * t1];
-          solid([
-            [a[0] + nx * out, a[1] + nz * out], [b[0] + nx * out, b[1] + nz * out],
-            [b[0] + nx * (out + depth), b[1] + nz * (out + depth)], [a[0] + nx * (out + depth), a[1] + nz * (out + depth)],
-          ], height, color, y);
-        };
-      for (let k = 0; k < bays; k++) {
-        const t0 = k / bays, t1 = (k + 1) / bays, seed = (pick * 7.13 + k * 0.618 + i * 0.331) % 1,
-          pier = Math.min(0.12, 0.3 / l);
-        slab(t0 + pier, t1 - pier, 0, 0.05, 0, 2.7, SHUTTERS[Math.floor(seed * SHUTTERS.length)]);
-        slab(t0, t0 + pier, 0, 0.18, 0, 2.9, 0xd8cfbc);
-        slab(t0 + pier, t1 - pier, 0.05, 0.08, 2.9, 0.75, BOARDS[Math.floor(seed * 9.7) % BOARDS.length]);
-      }
-      slab(0, 1, 0, 1.1, 2.75, 0.1, 0xcfc6b4);
-    }
-  }
-  if (pick > 0.6 && h > 5 && kind !== "r" && kind !== "i" && (far || Math.hypot(cx, cz) < 510 || Math.abs(cz + Math.max(205, cx * 0.28 - 265)) < 100))
-    // Black plastic water tanks, a fixture of Indore rooftops.
-    ring(cx, cz, h, 0.62, [[0, 1], [1.05, 1], [1.18, 0.75], [1.25, 0]], 0x1c1c1c, 10);
+  // Later scenery draws from the same sequence, so keep these two draws.
+  const fallback = levels || Math.floor(1.5 + rand() * 3);
+  rand();
+  if (moved.has(record.id)) return;
+  // A photo beats an OSM tag, which beats the measured height.
+  const storeys = verifiedStoreys(p) || levels || record.storeys || fallback;
+  record.routed = Math.hypot(cx, cz) < 510 || Math.abs(cz + Math.max(205, cx * 0.28 - 265)) < 100;
+  Object.assign(record, amend({ ...record, points, storeys, fronts: 0, names: new Map() }, fixes.find(points)), {
+    outline: record.points,
+    seed: [cx, cz],
+    plain: record.routed,
+    far: !record.routed,
+    framed: Math.abs(cz + Math.max(56, cx * 0.266 - 247)) < 95 && cx > -400,
+  });
+  builder.shell(record);
+  if (record.routed) builder.detail(record);
 }
 glass.flush();
 flush();
@@ -1083,10 +959,11 @@ function batch(start, end) {
   const order = [...owner.keys()].sort((a, b) => owner[a] - owner[b] || a - b),
     pos = new Float32Array(end - start),
     col = new Float32Array(end - start);
-  order.forEach((t, i) => {
-    pos.set(vertices.slice(start + t * 9, start + t * 9 + 9), i * 9);
-    col.set(colors.slice(start + t * 9, start + t * 9 + 9), i * 9);
-  });
+  for (let i = 0; i < tris; i++)
+    for (let k = 0, from = start + order[i] * 9, to = i * 9; k < 9; k++) {
+      pos[to + k] = vertices[from + k];
+      col[to + k] = colors[from + k];
+    }
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.BufferAttribute(pos, 3));
   g.setAttribute("color", new T.BufferAttribute(col, 3));
@@ -1172,14 +1049,23 @@ function showCursor(){
 for(const event of ["pointerenter","pointermove","pointerdown","pointerup"])
   canvas.addEventListener(event,showCursor);
 showCursor();
+let pressed;
 canvas.onpointerdown = (e) => {
   canvas.setPointerCapture(e.pointerId);
   drag = e.pointerId;
+  pressed = [e.clientX, e.clientY];
+};
+// A tap without a drag picks a building while "Fix a building" is on.
+canvas.onpointerup = (e) => {
+  if (aiming && e.pointerId === drag && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) < 8)
+    pickBuilding(e.clientX, e.clientY);
 };
 canvas.onpointermove = (e) => {
   if (e.pointerId === drag) {
-    look += e.movementX * 0.005;
-    tilt = T.MathUtils.clamp(tilt - e.movementY * 0.004, -1, 0.85);
+    // A finger drags the scene itself, as in Street View. A mouse turns the head.
+    const way = e.pointerType === "touch" ? -1 : 1;
+    look += way * e.movementX * 0.005;
+    tilt = T.MathUtils.clamp(tilt - way * e.movementY * 0.004, -1, 0.85);
   }
 };
 canvas.onlostpointercapture = () => {
@@ -1263,15 +1149,24 @@ const starts = {
   regal: [1664, -244, 2.09],
   palasia: [3221.8, -647.8, 1.76],
 };
+// Tile names, main roads and well-known places for the whole city.
+const cityMap = await fetch("tiles/index.json").then((res) => (res.ok ? res.json() : null)).catch(() => null) ||
+  { tiles: [], roads: [], areas: [] };
+const across = document.createElement("optgroup");
+across.label = "Across Indore";
+cityMap.areas.forEach(([, , name], i) => across.append(new Option(name, "area-" + i)));
 const destinations = document.createElement("optgroup");
 destinations.label = "Mapped shops";
 const shopStops = [...expansion.shops].sort((a,b)=>a[2].localeCompare(b[2],"en-IN"));
 shopStops.forEach(([, , name],i)=>destinations.append(new Option(name, "shop-"+i)));
-$("jump").append(destinations);
+$("jump").append(across, destinations);
 $("jump").onchange = (e) => {
   const id=e.target.value;
   if (id.startsWith("shop-")) {
     const [X,Z]=shopStops[Number(id.slice(5))];
+    drop(X,Z);
+  } else if (id.startsWith("area-")) {
+    const [X,Z]=cityMap.areas[Number(id.slice(5))];
     drop(X,Z);
   } else if (id) spawn(...starts[id]);
   e.target.value = "";
@@ -1308,10 +1203,10 @@ const parked = { x: 0, z: 0, yaw: 0 },
   visitor = pedestrian(4);
 visitor.visible = false;
 scene.add(visitor);
-function note(text) {
+function note(text, time = 2200) {
   $("dropnote").textContent = text;
   clearTimeout(noteTimer);
-  noteTimer = setTimeout(() => ($("dropnote").textContent = ""), 2200);
+  noteTimer = setTimeout(() => ($("dropnote").textContent = ""), time);
 }
 function walkable(X, Z) {
   if (!inBounds(X, Z) || !safeCrossing(X, Z) || wall(X, Z, 0.26)) return false;
@@ -1408,7 +1303,7 @@ mobile.addEventListener("change", layoutControls);
 $("menu").onclick = () => setMenu(true);
 $("shade").onclick = $("dismiss").onclick = () => setMenu(false);
 $("settings").addEventListener("click", e => {
-  if (mobile.matches && e.target.matches("#view,#walk,#tour,#bell,#landscape")) setMenu(false);
+  if (mobile.matches && e.target.matches("#fixOpen,#view,#walk,#tour,#bell,#landscape")) setMenu(false);
 });
 $("jump").addEventListener("change", () => { if (mobile.matches) setMenu(false); });
 $("goto").onclick = () => {
@@ -1421,13 +1316,14 @@ onkeydown = (e) => {
     if (k === "escape" || k === "m") setMenu(false);
     return;
   }
-  if (atlas.open) return;
+  if (atlas.open || form.open) return;
   if (k === "h" && !e.repeat) return ($("keys").hidden = !$("keys").hidden);
   $("keys").hidden = true;
   keys[k] = true;
   if (k === "v" && !e.repeat) $("view").click();
   if (k === "r") spawn();
   if (k === "f" && !e.repeat) toggleWalk();
+  if (k === "e" && !e.repeat) aim(!aiming);
   if (k === "c") look = tilt = 0;
   if (k === " ") e.preventDefault();
 };
@@ -1452,15 +1348,25 @@ for (const el of controls) {
 // Keep an 18 m margin around each road, wider than the rideable verge.
 const roadsByCell=new Map();
 const cell=n=>Math.floor(n/48);
-for(const road of segments){
-  const {x,z,a,d}=road;
+function* cellsOf({x,z,a,d}){
   for(let i=cell(Math.min(x,x+a)-18);i<=cell(Math.max(x,x+a)+18);i++)
-    for(let j=cell(Math.min(z,z+d)-18);j<=cell(Math.max(z,z+d)+18);j++){
-      const id=i*65536+j;
-      if(!roadsByCell.has(id))roadsByCell.set(id,[]);
-      roadsByCell.get(id).push(road);
-    }
+    for(let j=cell(Math.min(z,z+d)-18);j<=cell(Math.max(z,z+d)+18);j++)
+      yield i*65536+j;
 }
+function indexRoad(road){
+  for(const id of cellsOf(road)){
+    if(!roadsByCell.has(id))roadsByCell.set(id,[]);
+    roadsByCell.get(id).push(road);
+  }
+}
+function forgetRoad(road){
+  for(const id of cellsOf(road)){
+    const list=roadsByCell.get(id),k=list?.indexOf(road)??-1;
+    if(k>=0)list.splice(k,1);
+    if(list&&!list.length)roadsByCell.delete(id);
+  }
+}
+segments.forEach(indexRoad);
 function nearest(X, Z) {
   let best = Infinity,
     road;
@@ -1500,136 +1406,328 @@ function rideable(X, Z) {
   }
   return best < (road.width >= 7 ? 5.25 : 2.4);
 }
-// Rest of Indore, streamed as the rider moves. Tiles are static files cut
-// from OpenStreetMap and Microsoft footprints by stream_tiles.py, served
-// from this site; nothing here calls a map API.
-const tileIndex = await fetch("tiles/index.json").then((res) => (res.ok ? res.json() : [])).catch(() => []);
-const available = new Set(tileIndex), building = [];
-function buildTile(id, data) {
-  const [i, j] = id.split("_").map(Number), before = scene.children.length,
-    saved = [surface, stoneAuto];
-  streaming = id;
-  stoneAuto = false;
-  // Ground under tiles beyond the base plane.
-  const x0 = i * TILE, z0 = j * TILE;
-  // Only the part outside the base plane, so the two never overlap and flicker.
-  const x1 = x0 + TILE, z1 = z0 + TILE, pieces = [];
-  const cx0 = Math.max(x0, -2450), cx1 = Math.min(x1, 4550);
-  if (z0 < -2400) pieces.push([x0, z0, x1, Math.min(z1, -2400)]);
-  if (z1 > 2200) pieces.push([x0, Math.max(z0, 2200), x1, z1]);
-  const mz0 = Math.max(z0, -2400), mz1 = Math.min(z1, 2200);
-  if (mz0 < mz1) {
-    if (x0 < -2450) pieces.push([x0, mz0, Math.min(x1, -2450), mz1]);
-    if (x1 > 4550) pieces.push([Math.max(x0, 4550), mz0, x1, mz1]);
+// The rest of Indore, streamed as the rider moves. Tiles are static files baked
+// from open map data by stream_tiles.py and served from this site; nothing here
+// calls a map API. Tiles over the hand-built map carry its trees and shopfronts.
+const available = new Set(cityMap.tiles), waiting = [],
+  corners = cityMap.tiles.map((id) => id.split("_").map((n) => n * TILE)),
+  span = (k, low, high) => [Math.min(low, ...corners.map((c) => c[k])), Math.max(high, ...corners.map((c) => c[k] + TILE))],
+  CITY = { x: span(0, -1985, 4170), z: span(1, -2046, 1953) },
+  plantTrees = grove(wind),
+  // Close-up detail is drawn within this many metres of the rider.
+  CLOSE = tier === "low" ? 90 : tier === "med" ? 130 : 190,
+  originals = new Map(b.map((building) => [building[2].id, building[2]]));
+// Roads grouped by width as reusable canvas paths in world units.
+function drawing(paths) {
+  const lines = new Map();
+  for (const [points, width] of paths) {
+    if (!lines.has(width)) lines.set(width, new Path2D());
+    points.forEach(([X, Z], i) => lines.get(width)[i ? "lineTo" : "moveTo"](X, Z));
   }
-  if (cx0 > cx1 || pieces.length) {
-    surface = 0;
-    paint(PLASTER);
-    for (const [a, c, e, f] of pieces) quad([a, 0, f], [e, 0, f], [e, 0, c], [a, 0, c], 0xddd2c5);
-    flush();
-  }
-  surface = 2;
-  paint(ASPHALT);
-  const roads = [];
-  for (const [p, name, width] of data.r)
-    for (let k = 1; k < p.length; k++) {
-      const [x, z] = p[k - 1], [u, v] = p[k], a = u - x, d = v - z, l = Math.hypot(a, d);
-      if (!l) continue;
-      roads.push({ x, z, a, d, l, width, name });
-      const strip = (w, y, c, start, end) => {
-        const X = (d * w) / l, Z = (-a * w) / l,
-          pt = (t, s) => [x + (a * t) / l + s * X, y, z + (d * t) / l + s * Z];
-        quad(pt(start, 1), pt(end, 1), pt(end, -1), pt(start, -1), c);
-      };
-      strip(width / 2, 0.03, 0xa1a0a1, -0.8, l + 0.8);
-      if (width >= 7) for (let q = 1; q < l - 1; q += 5) strip(0.07, 0.05, 0xffffff, q, q + 2);
-    }
-  flush();
-  surface = 1;
-  paint(PLASTER);
-  for (const [points, levels] of data.b) house(points, levels, true, use(points, data.s || [], roads));
-  glass.flush();
-  flush();
-  for (const road of roads) {
-    const id = cell(road.x) * 65536 + cell(road.z);
-    if (!roadsByCell.has(id)) roadsByCell.set(id, []);
-    roadsByCell.get(id).push(road);
-  }
+  return [...lines];
+}
+const cityLines = drawing(cityMap.roads.map(([flat, width]) =>
+  [Array.from({ length: flat.length / 2 }, (_, i) => [flat[i * 2], flat[i * 2 + 1]]), width]));
+function* allRoads() {
+  yield* segments;
+  for (const tile of streamed.values()) if (tile.ready) yield* tile.roads;
+}
+// Collect the meshes a step adds to the scene.
+function added(work) {
+  const before = scene.children.length;
+  work();
   const meshes = scene.children.slice(before);
   for (const mesh of meshes) {
     mesh.castShadow = mesh.receiveShadow = true;
-    mesh.geometry?.computeBoundingSphere();
+    mesh.geometry.computeBoundingSphere();
   }
-  // Real names from OSM on the facade nearest each shop.
-  for (const [x, z, name] of data.s || []) {
-    let best = Infinity, spot;
-    for (const [points] of data.b)
-      for (let k = 1; k < points.length; k++) {
-        const [a, b] = points[k - 1], [c, d] = points[k], dx = c - a, dz = d - b, len = dx * dx + dz * dz;
-        if (len < 9) continue;
-        const t = T.MathUtils.clamp(((x - a) * dx + (z - b) * dz) / len, 0.2, 0.8),
-          px = a + t * dx, pz = b + t * dz, dist = Math.hypot(x - px, z - pz);
-        if (dist < best) best = dist, spot = { px, pz, dx, dz, len: Math.sqrt(len), points };
+  return meshes;
+}
+// Emit geometry between frames without disturbing the material and collision
+// tag in use elsewhere.
+function emit(tag, kind, material, work) {
+  return added(() => {
+    const saved = [surface, stoneAuto];
+    [surface, stoneAuto, streaming] = [kind, false, tag];
+    paint(material);
+    work();
+    glass.flush();
+    flush();
+    [surface, stoneAuto] = saved;
+    streaming = undefined;
+  });
+}
+// Build one tile a step at a time; construct() spreads the steps over frames.
+function* buildTile(id, data) {
+  const tile = streamed.get(id), [ox, oz] = id.split("_").map((n) => n * TILE), x1 = ox + TILE, z1 = oz + TILE;
+  // Ground outside the base plane only, so the two never overlap and flicker.
+  const pieces = [], top = Math.max(oz, -2400), end = Math.min(z1, 2200);
+  if (oz < -2400) pieces.push([ox, oz, x1, Math.min(z1, -2400)]);
+  if (z1 > 2200) pieces.push([ox, Math.max(oz, 2200), x1, z1]);
+  if (top < end) {
+    if (ox < -2450) pieces.push([ox, top, Math.min(x1, -2450), end]);
+    if (x1 > 4550) pieces.push([Math.max(ox, 4550), top, x1, end]);
+  }
+  if (pieces.length)
+    tile.meshes.push(...emit(id, 0, PLASTER, () => {
+      for (const [a, c, e, f] of pieces) quad([a, 0, f], [e, 0, f], [e, 0, c], [a, 0, c], 0xc4b69f);
+    }));
+  // Parks and playing fields, then lakes, just above the ground and under the roads.
+  for (const [list, material, y, color] of [[data.g, PLASTER, 0.012, 0x6f8450], [data.w, WATER, 0.018, 0x488b95]])
+    if (list) tile.meshes.push(...emit(id, 0, material, () => {
+      for (const flat of list) {
+        const p = Array.from({ length: flat.length / 2 }, (_, i) => [ox + flat[i * 2] / 10, oz + flat[i * 2 + 1] / 10]);
+        for (const [i, j, k] of T.ShapeUtils.triangulateShape(p.map((v) => new T.Vector2(...v)), []))
+          face([p[k][0], y, p[k][1]], [p[j][0], y, p[j][1]], [p[i][0], y, p[i][1]], color);
       }
-    if (!spot || best > 25) continue;
-    // Face the board away from the footprint, towards the street.
-    const cw = T.ShapeUtils.isClockWise(spot.points.map((v) => new T.Vector2(...v))) ? -1 : 1,
-      nx = (cw * spot.dz) / spot.len, nz = (-cw * spot.dx) / spot.len;
-    sign(name, spot.px + nx * 0.62, 3.6, spot.pz + nz * 0.62, Math.atan2(-nx, nz) + Math.PI, Math.min(6, spot.len * 0.8), 0.8, 0x7d382b);
+    }));
+  for (const [p, name, width] of data.r || [])
+    for (let k = 1; k < p.length; k++) {
+      const [x, z] = p[k - 1], [u, v] = p[k], a = u - x, d = v - z, l = Math.hypot(a, d);
+      if (l) tile.roads.push({ x, z, a, d, l, width, name });
+    }
+  if (tile.roads.length)
+    tile.meshes.push(...emit(id, 2, ASPHALT, () => {
+      for (const { x, z, a, d, l, width } of tile.roads) {
+        const strip = (w, y, c, start, end) => {
+          const X = (d * w) / l, Z = (-a * w) / l,
+            pt = (t, s) => [x + (a * t) / l + s * X, y, z + (d * t) / l + s * Z];
+          quad(pt(start, 1), pt(end, 1), pt(end, -1), pt(start, -1), c);
+        };
+        strip(width / 2, 0.03, 0xa1a0a1, -0.8, l + 0.8);
+        if (width >= 7) for (let q = 1; q < l - 1; q += 5) strip(0.07, 0.05, 0xffffff, q, q + 2);
+      }
+    }));
+  tile.lanes = drawing((data.r || []).map(([p, , width]) => [p, width]));
+  yield;
+  // Buildings in 100 m blocks, so each step is short and unseen blocks are culled.
+  const blocks = new Map();
+  function blockOf(building) {
+    const [X, Z] = building.points[0], x = Math.floor(X / 100) * 100 + 50, z = Math.floor(Z / 100) * 100 + 50, k = x + "_" + z;
+    if (!blocks.has(k)) blocks.set(k, { own: [], base: [], x, z });
+    return blocks.get(k);
   }
-  streamed.set(id, { ready: true, meshes: scene.children.slice(before), roads });
-  [surface, stoneAuto] = saved;
-  streaming = undefined;
+  for (const building of decode(data, ox, oz)) {
+    const done = amend(building, fixes.find(building.points));
+    blockOf(done).own.push(done);
+    tile.buildings.push(done);
+  }
+  // Ordinary buildings of the hand-built map: their walls stand already, and
+  // the bake knows which edges face a street and who trades there.
+  const named = new Map();
+  for (const [i, edge, name] of data.n || []) named.set(i, [...(named.get(i) || []), [edge, name]]);
+  for (const [i, fronts] of data.f || []) {
+    const record = originals.get(i);
+    if (!record?.outline || record.routed) continue;
+    const building = { ...record, points: record.outline, fronts, names: new Map() };
+    for (const [edge, name] of named.get(i) || []) hang(building, edge, name);
+    blockOf(building).base.push(amend(building, fixes.find(building.points)));
+  }
+  for (const block of blocks.values())
+    if (block.own.length) {
+      tile.meshes.push(...emit(id, 1, PLASTER, () => block.own.forEach(builder.shell)));
+      yield;
+    }
+  if (data.t) {
+    const trees = plantTrees(data.t, ox, oz);
+    for (const mesh of trees) mesh.castShadow = mesh.receiveShadow = true;
+    if (trees.length) scene.add(...trees);
+    tile.meshes.push(...trees);
+    // Trunks stop a rider like any other post.
+    const trunks = [];
+    for (let k = 0; k < data.t.length; k += 3) {
+      const X = ox + data.t[k] / 10, Z = oz + data.t[k + 1] / 10;
+      trunks.push(X - 0.15, 0, Z, X + 0.15, 0, Z, X, 1, Z);
+    }
+    indexWalls(trunks, id);
+    yield;
+  }
+  tile.roads.forEach(indexRoad);
+  // A long road lies in several tiles. The one holding its start runs its traffic.
+  crowd.join(id, (data.r || []).filter(([p, , width]) => width >= 7 && tileOf(...p[0]) === id &&
+    p.slice(1).reduce((sum, q, k) => sum + Math.hypot(q[0] - p[k][0], q[1] - p[k][1]), 0) > 90));
+  tile.blocks = [...blocks.values()];
+  tile.ready = true;
+}
+// Balconies, shopfronts, signs and poles of one block, built as a rider nears.
+function dress(id, tile, block) {
+  const names = signboards(scene, tier === "high" ? 160 : 80),
+    inside = (X, Z) => Math.abs(X - block.x) <= 50 && Math.abs(Z - block.z) <= 50,
+    clear = (X, Z) => !wall(X, Z, 0.5) && nearest(X, Z).best > 0.5;
+  block.meshes = emit(id + "/" + block.x + "/" + block.z, 1, PLASTER, () => {
+    builder.poles(tile.roads, inside, clear);
+    for (const building of [...block.own, ...block.base]) builder.detail(building, names);
+  });
+  block.meshes.push(...added(() => names.flush()));
+  gl.shadowMap.needsUpdate = true;
+}
+function discard(meshes) {
+  for (const mesh of meshes) {
+    scene.remove(mesh);
+    // Trees share their geometry, and walls their materials, between tiles.
+    if (mesh.isInstancedMesh) mesh.dispose();
+    else mesh.geometry.dispose();
+    if (mesh.userData.board) {
+      mesh.material.map.dispose();
+      mesh.material.dispose();
+    }
+  }
+}
+function undress(id, block) {
+  discard(block.meshes);
+  forgetWalls(id + "/" + block.x + "/" + block.z);
+  block.meshes = null;
 }
 function dropTile(id) {
   const tile = streamed.get(id);
-  if (!tile?.ready) return;
-  for (const mesh of tile.meshes) {
-    scene.remove(mesh);
-    mesh.geometry?.dispose();
-    mesh.material?.map?.dispose?.();
-  }
-  for (const road of tile.roads) {
-    const list = roadsByCell.get(cell(road.x) * 65536 + cell(road.z)), k = list?.indexOf(road);
-    if (k >= 0) list.splice(k, 1);
+  if (!tile) return;
+  for (const block of tile.blocks || []) if (block.meshes) undress(id, block);
+  discard(tile.meshes);
+  if (tile.ready) {
+    tile.roads.forEach(forgetRoad);
+    crowd.leave(id);
   }
   forgetWalls(id);
   streamed.delete(id);
 }
-function stream(X, Z) {
+// Squared distance to a tile's centre, in tiles.
+function gap2(id, X, Z) {
+  const [i, j] = id.split("_").map(Number);
+  return (i - X / TILE + 0.5) ** 2 + (j - Z / TILE + 0.5) ** 2;
+}
+function request(X, Z) {
   const [ci, cj] = [Math.floor(X / TILE), Math.floor(Z / TILE)];
   for (let i = ci - 2; i <= ci + 2; i++)
     for (let j = cj - 2; j <= cj + 2; j++) {
       const id = i + "_" + j;
-      if (!available.has(id) || streamed.has(id) || (i - X / TILE + 0.5) ** 2 + (j - Z / TILE + 0.5) ** 2 > 3.6) continue;
-      streamed.set(id, { ready: false });
-      fetch("tiles/" + id + ".json").then((res) => res.json()).then((data) => building.push([id, data]))
-        .catch(() => streamed.delete(id));
+      if (!available.has(id) || streamed.has(id) || gap2(id, X, Z) > 3.6) continue;
+      const tile = { ready: false, meshes: [], buildings: [], roads: [] };
+      streamed.set(id, tile);
+      fetch("tiles/" + id + ".json").then((res) => {
+        if (!res.ok) throw new Error("Cannot load tile " + id);
+        return res.json();
+      }).then((data) => {
+        if (streamed.get(id) === tile) waiting.push({ id, tile, steps: buildTile(id, data) });
+      }).catch(() => streamed.get(id) === tile && streamed.delete(id));
     }
-  for (const id of streamed.keys()) {
-    const [i, j] = id.split("_").map(Number);
-    if ((i - X / TILE + 0.5) ** 2 + (j - Z / TILE + 0.5) ** 2 > 9) dropTile(id);
-  }
-  // Build one fetched tile per frame to keep the ride smooth.
-  const next = building.shift();
-  if (next && streamed.has(next[0])) {
-    buildTile(...next);
-    gl.shadowMap.needsUpdate = true;
-  }
 }
+// Spend up to `budget` milliseconds on the nearest unfinished tile.
+function construct(X, Z, budget) {
+  if (!waiting.length) return false;
+  const until = performance.now() + budget;
+  waiting.sort((a, b) => gap2(a.id, X, Z) - gap2(b.id, X, Z));
+  do {
+    const { id, tile, steps } = waiting[0];
+    if (streamed.get(id) !== tile || steps.next().done) waiting.shift();
+  } while (waiting.length && performance.now() < until);
+  gl.shadowMap.needsUpdate = true;
+  return true;
+}
+let trips = 0, away = false;
+function stream(X, Z) {
+  // While a far place loads, the rider still stands at the old one.
+  if (away) return;
+  request(X, Z);
+  for (const id of [...streamed.keys()]) if (gap2(id, X, Z) > 9) dropTile(id);
+  if (construct(X, Z, 4)) return;
+  // Dress the nearest bare block in range, and undress those left behind.
+  let next, best = CLOSE;
+  for (const [id, tile] of streamed)
+    for (const block of tile.blocks || []) {
+      const far = Math.max(0, Math.hypot(X - block.x, Z - block.z) - 50);
+      if (block.meshes) {
+        if (far > CLOSE + 60) undress(id, block);
+      } else if (far < best) (best = far), (next = [id, tile, block]);
+    }
+  if (next) dress(...next);
+}
+// Load the streets around a chosen place before putting the rider there.
+async function arrive(X, Z) {
+  const trip = ++trips, loaded = () => near.every((id) => streamed.get(id)?.ready),
+    near = [...available].filter((id) => gap2(id, X, Z) < 1.2);
+  away = false;
+  if (handBuilt(X, Z) || loaded()) return true;
+  away = true;
+  note("Loading streets…", 20000);
+  for (const start = performance.now(); performance.now() - start < 20000; ) {
+    request(X, Z);
+    construct(X, Z, 24);
+    if (loaded()) {
+      away = false;
+      return true;
+    }
+    await new Promise((next) => setTimeout(next, 16));
+    if (trip !== trips) return false;
+  }
+  away = false;
+  note("Could not load the streets there. Try again");
+  return false;
+}
+
+// Fix a building: choose one on screen, then describe the real one.
+const form = fixForm(fixes);
+let aiming = false;
+function aim(on) {
+  aiming = on;
+  $("fixOpen").setAttribute("aria-pressed", String(on));
+  if (on) note("Tap a building that looks wrong", 6000);
+}
+$("fixOpen").onclick = () => aim(!aiming);
+function pickBuilding(px, py) {
+  const ray = new T.Raycaster();
+  ray.setFromCamera(new T.Vector2((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2), cam);
+  ray.far = 320;
+  const hit = ray.intersectObjects(scene.children.filter((o) => o.isMesh && !o.isInstancedMesh && o.visible), false)[0];
+  if (!hit || hit.point.y < 0.15) return note("Tap the wall of a building");
+  // Look a little past the wall for the outline around it; signs and
+  // balconies stand up to about 2 m in front.
+  const along = ray.ray.direction.clone().setY(0).normalize(),
+    lists = [[...originals.values()].filter((record) => record.outline), ...[...streamed.values()].map((tile) => tile.buildings)];
+  for (const reach of [0.2, 0.8, 1.6, 2.4]) {
+    const X = hit.point.x + along.x * reach, Z = hit.point.z + along.z * reach;
+    for (const list of lists)
+      for (const building of list)
+        if (contains(building.points, X, Z)) {
+          aim(false);
+          releaseControls();
+          return form.edit({ ...building, at: [X, Z] }, (fix) => fix !== undefined && applyFix(building, fix));
+        }
+  }
+  note("That one is hand-modelled and cannot be changed here", 4000);
+}
+function applyFix(building, fix) {
+  const kept = fixes.save(building.points, fix);
+  if (building.outline) {
+    // Walls of the hand-built map are made once, at load.
+    if (!kept) return note("This browser would not save the fix", 4000);
+    sessionStorage.setItem("indore-return", JSON.stringify([x, z, yaw]));
+    return location.reload();
+  }
+  for (const [id, tile] of [...streamed]) if (tile.buildings.includes(building)) dropTile(id);
+  note(!kept ? "Shown now, but this browser would not save it" : fix ? "Building fixed on this device" : "Your fix was removed", 4000);
+}
+// Return to the same spot after a fix reloaded the page.
+try {
+  const back = JSON.parse(sessionStorage.getItem("indore-return"));
+  sessionStorage.removeItem("indore-return");
+  if (back?.length === 3 && back.every(Number.isFinite)) arrive(back[0], back[1]).then((ok) => ok && spawn(...back));
+} catch {}
 const board = $("map");
 let noteTimer
-function drop(X,Z){
- X=T.MathUtils.clamp(X,-1985,4170)
- Z=T.MathUtils.clamp(Z,-2046.4,1953.6)
+async function drop(X,Z){
+ X=T.MathUtils.clamp(X,...CITY.x)
+ Z=T.MathUtils.clamp(Z,...CITY.z)
+ if(!await arrive(X,Z))return
  const candidates=[]
- for(const road of segments){
+ for(const road of allRoads()){
   const t=T.MathUtils.clamp(((X-road.x)*road.a+(Z-road.z)*road.d)/(road.l*road.l),0,1)
   const u=road.x+t*road.a,w=road.z+t*road.d
   if(!inBounds(u,w))continue
-  candidates.push({u,w,road,dist:Math.hypot(X-u,Z-w)})
+  // A back lane has to be much closer than a street to be chosen.
+  candidates.push({u,w,road,dist:Math.hypot(X-u,Z-w)+(road.width<5?45:0)})
  }
  candidates.sort((a,b)=>a.dist-b.dist)
+ if(!candidates.length||candidates[0].dist>1500)return note('No mapped street near there')
  const {u,w}=candidates[0]
  const bodies=crowd(u,w,clock,0)
  const clear=(a,b)=>!wall(a,b,.56)&&!contact(a,b,bodies)&&rideable(a,b)
@@ -1647,7 +1745,7 @@ function drop(X,Z){
   }
  }
 }
-const atlas=mapControls(board,()=>[x,z],drop,map,releaseControls);
+const atlas=mapControls(board,()=>[x,z],drop,map,releaseControls,CITY);
 function map() {
   const big = board.classList.contains("large"),
     W = big ? board.clientWidth*2 : 480,
@@ -1680,6 +1778,20 @@ function map() {
     }
   }
   for(const p of water)stroke(p,30*scale,"#286688")
+  // Main roads of the whole city, then every lane near the rider, in world
+  // units so the same paths serve any zoom.
+  ctx.save();
+  ctx.setTransform(scale, 0, 0, scale, W / 2 - cx * scale, H / 2 - cz * scale);
+  const sets = [["#456560", 1.6, cityLines]];
+  for (const tile of streamed.values()) if (tile.lanes) sets.push(["#536d69", 1, tile.lanes]);
+  for (const [color, thin, lines] of sets) {
+    ctx.strokeStyle = color;
+    for (const [width, line] of lines) {
+      ctx.lineWidth = Math.max(thin / scale, width);
+      ctx.stroke(line);
+    }
+  }
+  ctx.restore();
   for (const [p, , width] of r) {
     if (!big && Math.abs(p[0][0] - x) > 550 && Math.abs(p.at(-1)[0] - x) > 550)
       continue;
@@ -1692,7 +1804,7 @@ function map() {
   const labels=[];
   const shops=big && scale>1.1 ? expansion.shops : [];
   atlas.pins = [];
-  for (const [i, pt] of [...places,...zoomNames,...shops].entries()) {
+  for (const [i, pt] of [...places,...cityMap.areas,...zoomNames,...shops].entries()) {
     const [a, b] = point(pt);
     if (a < 0 || a > W || b < 0 || b > H) continue;
     atlas.pins.push([a - W / 2, b - H / 2, pt[0], pt[1]]);
@@ -1878,7 +1990,7 @@ function frame(now) {
         ? "Regal Square"
         : Math.hypot(x - 3257, z + 635) < 47
           ? "Palasia Square"
-          : road.name || (x > 500 ? "Indore" : "Old Indore");
+          : road.name || (x > 500 || !handBuilt(x, z) ? "Indore" : "Old Indore");
   $("location").href =
     "https://www.google.com/maps/search/?api=1&query=" +
     (22.718 - z / 111000).toFixed(6) +
