@@ -58,11 +58,11 @@ What is real and what is not: positions, outlines, roads, trees and names come f
 
 `roadsides.js` adds kerbs, footpaths, medians with railings and parked two-wheelers along the main roads of the whole city. They follow rules, not surveys.
 
-Vijay Nagar has modelled landmarks (`vijaynagar.js`: C21, Malhar and Orbit malls, Mangal City, Radisson Blu, Apollo Premier). `metro.js` runs trains on the elevated Yellow Line across the city. See [sources and limits](RAJWADA-DATA.md).
+Vijay Nagar has modelled landmarks (`vijaynagar.js`: C21, Malhar and Orbit malls, Mangal City, Radisson Blu, Apollo Premier). `metro.js` runs trains on the elevated Yellow Line across the city. `khajrana.js` models Khajrana Ganesh Temple with its court, prasad stalls and gates, and the surroundings of Bengali Square. Park the bike and walk into the temple hall. `flyovers.js` raises the flyovers at Khajrana Square and Bengali Square: ride over them, or pass below. See [sources and limits](RAJWADA-DATA.md).
 
 ### Correcting a building
 
-Choose **Fix a building** (or press E) and tap one to set its floors, type, name and wall colour. The fix is saved in that browser. **Suggest for everyone** opens a GitHub issue with the record. To approve it, add the record to `corrections.json`:
+Buildings cannot be edited on the site. To correct one, open a pull request that adds a record to `corrections.json`; it goes live once the owner merges it:
 
 ```json
 [{ "x": -2445.7, "z": 2592, "storeys": 6, "style": "market", "color": "#a9c6dd", "name": "Example Store" }]

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Explore central Indore on a bicycle in your browser",
   "scripts": {
-    "start": "python -m http.server 5185 --bind 127.0.0.1",
+    "start": "python -c \"import http.server as h; h.ThreadingHTTPServer.request_queue_size=64; h.test(h.SimpleHTTPRequestHandler, h.ThreadingHTTPServer, port=5185, bind='127.0.0.1')\"",
     "build": "node build.cjs"
   },
   "keywords": [],

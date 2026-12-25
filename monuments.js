@@ -1,7 +1,7 @@
 import * as T from './node_modules/three/build/three.module.js'
 // Static sculptures. Local +Z faces the street. Emit triangles into the city batch.
-export function monuments({face,block,ring,sign}){
- const stone=0xe9e1cd,shade=0xbeb8aa,ochre=0xdd8124,bronze=0x734329
+// Rounded figures in a frame of their own: ellipsoids, rods and garlands.
+export function sculptor(face){
  const sphere=new T.SphereGeometry(1,16,10).toNonIndexed()
  const shaft=new T.CylinderGeometry(1,1,1,12).toNonIndexed()
  const axis=new T.Vector3(0,1,0)
@@ -25,6 +25,11 @@ export function monuments({face,block,ring,sign}){
  }
  return {oval,rod,garland}
  }
+ return model
+}
+export function monuments({face,block,ring,sign}){
+ const stone=0xe9e1cd,shade=0xbeb8aa,ochre=0xdd8124,bronze=0x734329
+ const model=sculptor(face)
  // Devi Ahilyabai Holkar, seated beneath the carved chhatri.
  const X=54,Z=-56
  block(X,Z,3.95,3.95,.32,.34,shade)

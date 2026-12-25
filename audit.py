@@ -39,7 +39,7 @@ with sync_playwright() as p:
 
  assert not r, r[:10]
  # The same check with balconies, shops, poles and trees of streamed districts.
- for area in t.evaluate('cityAreas')[::1 if os.getenv('AUDIT_ALL') else 3]:
+ for area in (lambda a:a if os.getenv('AUDIT_ALL') else a[:3]+a[3::3])(t.evaluate('cityAreas')):
   x,z=t.evaluate('([x,z])=>travel(x,z)',area[:2])
   assert abs(x-area[0])+abs(z-area[1])<600,(area,x,z)
   t.wait_for_function('settled()',timeout=120000)

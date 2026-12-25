@@ -62,6 +62,16 @@ with sync_playwright() as p:
  // Sunrise and sunset in Indore on 21 June 2026 are near 05:42 and 19:13.
  for(const [h,up] of [[5.5,false],[6,true],[19,true],[19.5,false]])
  assert(sunAt(Date.UTC(2026,5,21)+(h-5.5)*36e5).height>-.83===up,'sun at '+h)
+ // Flyovers: level at both feet, high over the squares, kept apart from below.
+ for(const deck of overpass.decks){
+ const [a,b]=[deck.points[0],deck.points.at(-1)].map(p=>overpass.at(deck,...p)?.h??0)
+ assert(a<.1&&b<.1&&deck.total>300,'ramp feet '+deck.name)
+ }
+ const over=[5248.7,-210.4],up=overpass.find(...over)
+ assert(up.h>6,'height over Bengali Square')
+ aloft=up.deck
+ assert(rideable(...over)&&!rideable(over[0]-5.2,over[1]),'parapet')
+ aloft=null
  $('gear').value='27.777778';$('tour').click()
  let frames=0,pause=0
  while(tour&&frames++<12000){
@@ -72,11 +82,27 @@ with sync_playwright() as p:
  assert(!tour&&Math.abs(x-3254.4)<.01&&pause>200,'tour')
  return [a.length,c.length,cars.length,length,pause]
  }
+ // The same places once their streets have loaded.
+ window.testAcross=async()=>{
+ const assert=(ok,label)=>{if(!ok)throw Error(label)}
+ assert(await arrive(5250,-215),'Bengali Square loads')
+ assert(rideable(5262,-209)&&!wall(5262,-209),'under the flyover')
+ let above=0
+ for(const o of crowd(5248,-210,clock,0))if(o.deck){above++;assert(Math.abs(overpass.at(o.deck,o.x,o.z).off)<5,'traffic on the deck')}
+ assert(above,'traffic uses the flyover')
+ assert(await arrive(5480,-1415),'temple loads')
+ assert(rideable(5480,-1415)&&!rideable(5456,-1472)&&walkable(5455,-1470.5),'temple hall is walk-only')
+ assert(sides.lift(5455,-1470.5)===.48,'temple floor')
+ spawn()
+ return above
+ }
  """
  t.route('**/ride.js',lambda r:r.fulfill(body=js,content_type='application/javascript'))
  t.goto('http://127.0.0.1:5185')
  t.wait_for_function('!!window.testRide')
  print(t.evaluate('testRide()'))
+ print(t.evaluate('testAcross()'))
+ assert not t.locator('text=Fix a building').count()
  t.select_option('#jump','market')
  t.keyboard.press('v')
  t.mouse.move(456,330);t.mouse.down();t.mouse.move(557,356,steps=4)

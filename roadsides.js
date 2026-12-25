@@ -240,7 +240,7 @@ export function roadsides(scene, { quad, ring, paint, layers, nearest, wall, ind
     paving.flush();
     bars.flush((list) => indexWalls(list, tag));
   }
-  return { lay, park, flush, lift, forget };
+  return { lay, park, flush, lift, raise, forget };
 }
 
 // Quads that share one repeating texture.

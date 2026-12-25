@@ -21,6 +21,13 @@ export function cladding(scene, finish, collide) {
   }
   return {
     quad,
+    face,
+    // A turned shape about an upright axis: [height, share of radius] steps.
+    ring(x, z, y, radius, profile, hex, n = 16) {
+      const p = (i, [h, r]) => [x + radius * r * Math.cos((i * 2 * Math.PI) / n), y + h, z + radius * r * Math.sin((i * 2 * Math.PI) / n)];
+      for (let k = 1; k < profile.length; k++)
+        for (let i = 0; i < n; i++) quad(p(i, profile[k - 1]), p(i + 1, profile[k - 1]), p(i + 1, profile[k]), p(i, profile[k]), hex);
+    },
     // An upright prism: outline, height, colour, foot.
     solid(p, h, hex, y = 0) {
       p.forEach(([x, z], i) => {
@@ -45,7 +52,7 @@ export function cladding(scene, finish, collide) {
 
 const TAN = 0xcfbc9e, GREY = 0x8d9296, WHITE = 0xeeeee8, BLUE = 0x35566e, DEEP = 0x274354, DARK = 0x2a2e31, YELLOW = 0xe3b02c, RED = 0xc22f35;
 
-function tools({ solid, quad, glass, curtain }, signs) {
+export function tools({ solid, quad, glass, curtain }, signs) {
   // A front from a to b as seen from the street, left to right. u runs along
   // it in metres, y is up and `out` is towards the viewer.
   function front(a, b) {
