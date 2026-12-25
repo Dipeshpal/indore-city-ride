@@ -430,23 +430,6 @@ export function landmarks({ block, ring, face, sign, place, rand, planting }) {
         0xdb4034,
       );
   }
-  // North-south railway tracks below Lal Bahadur Shastri Railway Overbridge.
-  // Coordinates follow the mapped crossing near x=1399; the flyover deck stays above.
-  block(1399, -205, 13.6, 340, 0, 0.08, 0x5d574f);
-  for (const track of [-3.2, 3.2]) {
-    for (let z = -374; z <= -34; z += 2.55)
-      block(1399 + track, z, 2.75, 0.22, 0.08, 0.13, 0x564338);
-    for (const rail of [-0.72, 0.72])
-      block(1399 + track + rail, -204, 0.12, 340, 0.2, 0.16, 0x999b98);
-  }
-  for (const side of [-1, 1]) {
-    const x=1399+side*3.2+0.72;
-    for (let z=-374;z<-34;z+=5.5) {
-      const y=5.24-0.18*Math.sin(Math.PI*(z+374)/340);
-      face([x-0.02,y,z],[x+0.02,y,z],[x+0.02,y,z+5.5],0x484842);
-      face([x-0.02,y,z],[x+0.02,y,z+5.5],[x-0.02,y,z+5.5],0x484842);
-    }
-  }
   // Regal traffic island
   ring(
     1681,

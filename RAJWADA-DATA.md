@@ -106,6 +106,18 @@ These stand on the hand-built map; `REPLACES` in each module names the mapped ou
 | Bada Ganpati (`shrines.js`) | 22.72070, 75.84178 (December 2026), Commons `BadaGanpatiMandir Indore.jpg` (2016) | Red front with blue murals and the name, pink spire with coloured ribs, orange idol with yellow robes and a silver crown | The front is drawn open so that the idol can be seen from the road; the real one is largely closed. Idol about 7 m |
 | Kanch Mandir (`shrines.js`) | 22.71636, 75.84906 (December 2026), Commons `Kanch Mandir, Indore.jpg` (2013) | Three fan arches, arched balconies, curved eave, triple kiosk on the roof | Heights; the mirrored rooms inside are not modelled |
 
+## Railway and Indore Junction
+
+`railway.js` draws 95 km of broad-gauge track, five stations and nine level crossings from OpenStreetMap; `junction.js` draws Indore Junction. Viewed on 26 December 2026; no imagery is stored.
+
+| Subject | Source and date | Read from the photo | Uncertain |
+|---|---|---|---|
+| Entrance block | Commons `Indore Railway Station.jpg` (2019), `Indore Junction entrance (2).jpg` (2012) | Cream walls with maroon lines, glass corners, three-part window, ribbed canopy, clock between the Hindi and English names | Heights and the length of the wings. The station is being rebuilt, so today's front may differ |
+| Platforms and footbridges | Mapped platforms 1 to 4; aerial photo | Sheet roofs, two covered footbridges | Drawn 0.5 m high so that visitors can step up; stalls and benches are placed freely |
+| Name boards | Commons `Indore Junction - Stationboard.jpg` (2012) | Yellow boards with black letters | |
+
+The timetable is invented: a train every five minutes each way, towards Khandwa and from Mhow to Dewas or Ujjain. Offsets were chosen so that no two trains meet on single track. Engines, coaches, masts and gates are typical shapes. Roads that pass below or above the line in the map get no gate.
+
 ## Roadsides
 
 `roadsides.js` generates kerbs, footpaths, medians and parked two-wheelers beside every main road, in the hand-built map and the tiles. Black and yellow kerb stones, slanted steel railings and parking in front of shops follow Street View of October 2025 around Vijay Nagar and AB Road; no imagery is stored. Their positions, widths, median openings and planting are rules, so an individual street may differ.

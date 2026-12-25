@@ -16,6 +16,8 @@ for (const name of [
   "stadium.js",
   "chappan.js",
   "shrines.js",
+  "junction.js",
+  "railway.js",
   "flyovers.js",
   "roadsides.js",
   "install.js",

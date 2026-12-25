@@ -23,6 +23,8 @@ import * as gandhihall from "./gandhihall.js";
 import * as stadium from "./stadium.js";
 import * as chappan from "./chappan.js";
 import * as shrines from "./shrines.js";
+import * as junction from "./junction.js";
+import { railway } from "./railway.js";
 import { flyovers } from "./flyovers.js";
 import { roadsides } from "./roadsides.js";
 import { install } from "./install.js";
@@ -346,7 +348,7 @@ const sectorOf = p => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
 let sector;
 const moved = new Set(sampled?.moved);
 // Places with models of their own, and the hand-built outlines they replace.
-const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines],
+const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines, junction],
   remade = PLACES.flatMap((place) => place.REPLACES || []);
 for (const [points, levels, record] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
   const key = sectorOf(points);
@@ -1192,6 +1194,17 @@ const across = document.createElement("optgroup");
 across.label = "Across Indore";
 cityMap.areas.forEach(([, , name], i) => across.append(new Option(name, "area-" + i)));
 // Places worth facing the right way on arrival: x, z and heading.
+// Places that give their name to the street sign: x, z, radius.
+const KNOWN = [
+  [5255, -205, 75, "Bengali Square"], [4850, -1515, 34, "Khajrana Square"], [8310, -3130, 135, "Phoenix Citadel"], [-810, 1985, 100, "Lal Bagh Palace"],
+  [-1748, 3090, 42, "Annapurna Temple"], [1220, -240, 42, "Gandhi Hall"], [2535, -700, 92, "Holkar Stadium"], [3045, -690, 50, "Chappan Dukan"],
+  [-1352, -288, 18, "Bada Ganpati"], [-602, 187, 14, "Kanch Mandir"],
+];
+// Time to the next train at the junction, for the street sign.
+function arrival() {
+  const wait = trains?.due(clock) ?? Infinity;
+  return wait === Infinity ? "" : wait < 5 ? " · train at platform" : ` · train in ${Math.floor(wait / 60)}:${String(Math.floor(wait % 60)).padStart(2, "0")}`;
+}
 const VIEWS = {
   "Khajrana Ganesh Temple": [5480, -1415, -0.5],
   "Bengali Square": [5207, -227, 1.75],
@@ -1203,6 +1216,7 @@ const VIEWS = {
   "Holkar Stadium": [2592, -688, -1.77],
   "Gandhi Hall": [1219.8, -215, 0],
   "Kanch Mandir": [-602, 181, 3.14],
+  "Indore Junction": [1424, 134, -1.57],
 };
 const destinations = document.createElement("optgroup");
 destinations.label = "Mapped shops";
@@ -1505,6 +1519,8 @@ const available = new Set(cityMap.tiles), waiting = [],
   MODELS = [...MALLS, ...PLACES.flatMap((place) => place.MODELS)],
   SCENES = PLACES.flatMap((place) => place.SCENES),
   yellowLine = cityMap.metro && metro(scene, cityMap.metro, { solid: smooth.solid, quad: smooth.quad, curtain: sheen.quad }),
+  trains = cityMap.railway && railway(scene, cityMap.railway, tileOf, { solid: smooth.solid, quad: smooth.quad, ring: smooth.ring, glass,
+    warn: (X, Z) => crowd.events.push({ kind: "horn", strong: true, id: 7, x: X, z: Z }) }),
   // Close-up detail is drawn within this many metres of the rider.
   CLOSE = tier === "low" ? 90 : tier === "med" ? 130 : 190,
   sides = roadsides(scene, {
@@ -1534,6 +1550,7 @@ function drawing(paths) {
 }
 const cityLines = drawing(cityMap.roads.map(([flat, width]) =>
   [Array.from({ length: flat.length / 2 }, (_, i) => [flat[i * 2], flat[i * 2 + 1]]), width]));
+const railPath = drawing((cityMap.railway?.tracks || []).filter(([, main]) => main).map(([flat]) => [Array.from({ length: flat.length / 2 }, (_, i) => [flat[i * 2], flat[i * 2 + 1]]), 3]));
 const metroPath = drawing(cityMap.metro ? [[Array.from({ length: cityMap.metro.path.length / 2 },
   (_, i) => [cityMap.metro.path[i * 2], cityMap.metro.path[i * 2 + 1]]), 9]] : []);
 function* allRoads() {
@@ -1690,6 +1707,10 @@ function* buildTile(id, data) {
     tile.meshes.push(...emit(id, 1, PLASTER, () => draw({ ...shapes, clear: free, light, raise: (corners, high) => sides.raise(id, corners, high) }, boards)),
       ...added(() => boards.flush()));
     yield;
+  }
+  if (trains) {
+    const boards = signboards(scene, 8);
+    tile.meshes.push(...emit(id, 1, PLASTER, () => trains.build(id, free, (X, Z) => overpass.find(X, Z), boards, light)), ...added(() => boards.flush()));
   }
   if (yellowLine) {
     const boards = signboards(scene, 8);
@@ -1913,7 +1934,7 @@ function map() {
   ctx.setTransform(scale, 0, 0, scale, W / 2 - cx * scale, H / 2 - cz * scale);
   const sets = [["#456560", 1.6, cityLines]];
   for (const tile of streamed.values()) if (tile.lanes) sets.push(["#536d69", 1, tile.lanes]);
-  sets.push(["#e3b63a", 2.4, metroPath]);
+  sets.push(["#7d8a8c", 1.6, railPath], ["#e3b63a", 2.4, metroPath]);
   for (const [color, thin, lines] of sets) {
     ctx.strokeStyle = color;
     for (const [width, line] of lines) {
@@ -1994,7 +2015,7 @@ for (const [X, Z] of [[25, -57], [25, -36]]) lamp("main", X, 6, Z, false, 0.25);
 for (const { x: X, z: Z, a, d, l, width } of segments)
   if (width >= 4) for (let t = 9; t < l; t += 38) lamp("main", X + (a * t) / l, 5 + ground(X + (a * t) / l, Z + (d * t) / l), Z + (d * t) / l, false);
 // Where walkers may step and vehicles may swerve to make room for the rider.
-crowd.open = (X, Z, width, walk, slack = 0, deck = null) => deck ? Math.abs(overpass.at(deck, X, Z)?.off ?? 99) < deck.width / 2 - width - 0.4 : !wall(X, Z, width + 0.12) &&
+crowd.open = (X, Z, width, walk, slack = 0, deck = null) => deck ? Math.abs(overpass.at(deck, X, Z)?.off ?? 99) < deck.width / 2 - width - 0.4 : !wall(X, Z, width + 0.12) && !(!walk && trains?.held(X, Z)) &&
   (walk ? inBounds(X, Z) && safeCrossing(X, Z) : nearest(X, Z).best < slack - width * 0.6);
 $("landscape").onclick = async () => {
   try {
@@ -2078,8 +2099,18 @@ function frame(now) {
   // Traffic on another level is heard but cannot be hit.
   const everyone = crowd(x, z, clock, dt, { x: Math.sin(yaw) * v, z: -Math.cos(yaw) * v, deck: aloft }),
     actors = everyone.filter((o) => (o.deck || null) === aloft);
+  if (trains && !aloft) actors.push(...trains.bodies);
   impact = 0;
   soft = false;
+  // A moving train throws a rider clear of the track.
+  const train = trains && !aloft && trains.bodies.find((o) => o.speed > 1 && contact(x, z, [o]));
+  if (train) {
+    const side = Math.sign((x - train.x) * train.dz - (z - train.z) * train.dx) || 1, far = train.width + 1.3 - Math.abs((x - train.x) * train.dz - (z - train.z) * train.dx);
+    x += train.dz * side * far;
+    z -= train.dx * side * far;
+    v = 0;
+    knock({ nx: train.dz * side, nz: -train.dx * side, body: train }, 10);
+  }
   if (tour && keys[" "]) stop();
   if (tour) guide(dt);
   else if (walking) stroll(dt, actors);
@@ -2176,9 +2207,9 @@ function frame(now) {
   const { road, best: off } = nearest(x, z);
   $("street").textContent =
     aloft ? aloft.name :
-    x > 5438 && x < 5516 && z > -1486 && z < -1366 ? "Khajrana Ganesh Temple" :
-    Math.hypot(x - 5255, z + 205) < 75 ? "Bengali Square" :
-    Math.hypot(x - 4850, z + 1515) < 34 ? "Khajrana Square" :
+    Math.abs(x - 1365) < 70 && z > -70 && z < 270 ? "Indore Junction" + arrival() :
+    KNOWN.find(([X, Z, r]) => Math.hypot(x - X, z - Z) < r)?.[3] ??
+    (x > 5438 && x < 5516 && z > -1486 && z < -1366 ? "Khajrana Ganesh Temple" :
     insidePalace(x, z, -46.4) ? (x < -3 ? "Rajwada courtyard" : "Rajwada gateway") :
     x > -69 && x < -13 && Math.abs(z+8)<4 ? "Gopal Mandir Road" :
     x > 664 && x < 690 && z > -330 && z < -246 ? "Jail Road" :
@@ -2188,7 +2219,7 @@ function frame(now) {
         ? "Regal Square"
         : Math.hypot(x - 3257, z + 635) < 47
           ? "Palasia Square"
-          : (off < 40 && road.name) || (x > 500 || !handBuilt(x, z) ? "Indore" : "Old Indore");
+          : (off < 40 && road.name) || (x > 500 || !handBuilt(x, z) ? "Indore" : "Old Indore"));
   $("location").href =
     "https://www.google.com/maps/search/?api=1&query=" +
     (22.718 - z / 111000).toFixed(6) +
@@ -2337,6 +2368,7 @@ function frame(now) {
   fronts(x, z);
   stream(x, z);
   yellowLine?.run(x, z, clock);
+  trains?.run(x, z, clock, dt);
   if (now - previousMap > 80) {
     map();
     previousMap = now;
