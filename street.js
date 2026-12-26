@@ -1,7 +1,7 @@
 import * as T from "./node_modules/three/build/three.module.js";
 import { bus, tipper, car, autoRickshaw, twoWheeler } from "./vehicles.js";
 import { sky } from "./weather.js";
-import { dyed, person as figure, rider } from "./people.js";
+import { cab, dyed, person as figure, rider } from "./people.js";
 const V = T.Vector3,
   paint = new Map(),
   cube = new T.BoxGeometry(),
@@ -263,7 +263,7 @@ function vehicle(i) {
     return g;
   }
   if (i % 5 === 2 || i % 5 === 4) return scooter(i);
-  const g = i % 3 === 0 ? autoRickshaw(i, shading.live) : car(i, shading.live);
+  const g = i % 3 === 0 ? autoRickshaw(i, shading.live, (g) => g.add(cab(i, shading.live))) : car(i, shading.live);
   shadow(g, g.userData.w * 1.24, g.userData.l * 1.08);
   return g;
 }

@@ -194,49 +194,51 @@ export function person(i, live) {
   };
 }
 
+// Somebody on a saddle or bench at z, with hands on the grips or in the lap.
+function sit(list, i, z, shirt, trousers, skin, head, grips) {
+  const pick = (from, k) => from[(i * k + (i >> 2)) % from.length], scarf = pick(SILKS, 3);
+  put(list, round, shirt, 0, 1.17, z, 0.195, 0.29, 0.14, -0.1);
+  put(list, round, trousers, 0, 0.93, z + 0.03, 0.175, 0.12, 0.16);
+  put(list, pipe, skin, 0, 1.45, z - 0.02, 0.05, 0.14, 0.05);
+  for (const s of [-1, 1]) {
+    const shoulder = [s * 0.185, 1.36, z], elbow = grips ? [s * 0.27, 1.14, z - 0.18] : [s * 0.25, 1.1, z - 0.06], hand = grips ? [s * 0.27, 1.07, -0.56] : [s * 0.14, 1, z - 0.3];
+    put(list, ball, shirt, s * 0.175, 1.355, z, 0.068, 0.07, 0.07);
+    limb(list, shirt, 0.056, shoulder, elbow);
+    limb(list, i % 4 === 2 ? shirt : skin, 0.041, elbow, hand);
+    put(list, ball, skin, ...hand, 0.04, 0.036, 0.045);
+    limb(list, trousers, 0.083, [s * 0.11, 0.91, z], [s * 0.2, 0.74, z - 0.36]);
+    limb(list, trousers, 0.06, [s * 0.2, 0.74, z - 0.36], [s * 0.2, 0.36, z - 0.24]);
+    put(list, ball, 0x2b2523, s * 0.2, 0.33, z - 0.29, 0.055, 0.045, 0.12);
+  }
+  const y = 1.63, f = z - 0.03;
+  put(list, round, skin, 0, y, f, 0.12, 0.16, 0.13);
+  if (head === "helmet") {
+    const shell = pick([0x1d1f22, 0xe9e7e0, 0xb3261e, 0x23508f, 0x2b2d30], 7);
+    put(list, round, shell, 0, y + 0.045, f + 0.02, 0.158, 0.168, 0.172);
+    put(list, ball, 0x0f1316, 0, y + 0.005, f - 0.075, 0.122, 0.07, 0.09);
+    put(list, ball, shell, 0, y - 0.085, f - 0.075, 0.105, 0.045, 0.075);
+  } else if (head === "scarf") {
+    // Wrapped against dust and sun, with dark glasses.
+    put(list, round, scarf[0], 0, y + 0.005, f + 0.004, 0.138, 0.178, 0.147);
+    put(list, ball, scarf[1], 0, y - 0.13, f, 0.12, 0.06, 0.125);
+    put(list, ball, skin, 0, y + 0.02, f - 0.075, 0.095, 0.042, 0.075);
+    for (const s of [-1, 1]) put(list, ball, 0x14171a, s * 0.045, y + 0.02, f - 0.135, 0.038, 0.026, 0.02);
+    put(list, cube, scarf[0], 0.05, 1.32, z + 0.15, 0.13, 0.34, 0.02, 0.25);
+  } else {
+    put(list, round, pick(HAIRS, 3), 0, y + 0.07, f + 0.022, 0.132, 0.115, 0.135);
+    for (const s of [-1, 1]) {
+      put(list, ball, 0xf4ece0, s * 0.045, y + 0.012, f - 0.112, 0.024, 0.015, 0.014);
+      put(list, ball, 0x1c1411, s * 0.045, y + 0.012, f - 0.121, 0.012, 0.013, 0.008);
+    }
+    put(list, ball, skin, 0, y - 0.022, f - 0.13, 0.018, 0.03, 0.022);
+  }
+}
 // Someone on a two-wheeler, at times with a passenger, as one mesh.
 const riders = new Map();
 export function rider(i, live) {
   if (!riders.has(i)) {
     const list = [], pick = (from, k) => from[(i * k + (i >> 2)) % from.length], woman = i % 3 === 1, scarf = pick(SILKS, 3);
-    const sit = (z, shirt, trousers, skin, head, grips) => {
-      put(list, round, shirt, 0, 1.17, z, 0.195, 0.29, 0.14, -0.1);
-      put(list, round, trousers, 0, 0.93, z + 0.03, 0.175, 0.12, 0.16);
-      put(list, pipe, skin, 0, 1.45, z - 0.02, 0.05, 0.14, 0.05);
-      for (const s of [-1, 1]) {
-        const shoulder = [s * 0.185, 1.36, z], elbow = grips ? [s * 0.27, 1.14, z - 0.18] : [s * 0.25, 1.1, z - 0.06], hand = grips ? [s * 0.27, 1.07, -0.56] : [s * 0.14, 1, z - 0.3];
-        put(list, ball, shirt, s * 0.175, 1.355, z, 0.068, 0.07, 0.07);
-        limb(list, shirt, 0.056, shoulder, elbow);
-        limb(list, i % 4 === 2 ? shirt : skin, 0.041, elbow, hand);
-        put(list, ball, skin, ...hand, 0.04, 0.036, 0.045);
-        limb(list, trousers, 0.083, [s * 0.11, 0.91, z], [s * 0.2, 0.74, z - 0.36]);
-        limb(list, trousers, 0.06, [s * 0.2, 0.74, z - 0.36], [s * 0.2, 0.36, z - 0.24]);
-        put(list, ball, 0x2b2523, s * 0.2, 0.33, z - 0.29, 0.055, 0.045, 0.12);
-      }
-      const y = 1.63, f = z - 0.03;
-      put(list, round, skin, 0, y, f, 0.12, 0.16, 0.13);
-      if (head === "helmet") {
-        const shell = pick([0x1d1f22, 0xe9e7e0, 0xb3261e, 0x23508f, 0x2b2d30], 7);
-        put(list, round, shell, 0, y + 0.045, f + 0.02, 0.158, 0.168, 0.172);
-        put(list, ball, 0x0f1316, 0, y + 0.005, f - 0.075, 0.122, 0.07, 0.09);
-        put(list, ball, shell, 0, y - 0.085, f - 0.075, 0.105, 0.045, 0.075);
-      } else if (head === "scarf") {
-        // Wrapped against dust and sun, with dark glasses.
-        put(list, round, scarf[0], 0, y + 0.005, f + 0.004, 0.138, 0.178, 0.147);
-        put(list, ball, scarf[1], 0, y - 0.13, f, 0.12, 0.06, 0.125);
-        put(list, ball, skin, 0, y + 0.02, f - 0.075, 0.095, 0.042, 0.075);
-        for (const s of [-1, 1]) put(list, ball, 0x14171a, s * 0.045, y + 0.02, f - 0.135, 0.038, 0.026, 0.02);
-        put(list, cube, scarf[0], 0.05, 1.32, z + 0.15, 0.13, 0.34, 0.02, 0.25);
-      } else {
-        put(list, round, pick(HAIRS, 3), 0, y + 0.07, f + 0.022, 0.132, 0.115, 0.135);
-        for (const s of [-1, 1]) {
-          put(list, ball, 0xf4ece0, s * 0.045, y + 0.012, f - 0.112, 0.024, 0.015, 0.014);
-          put(list, ball, 0x1c1411, s * 0.045, y + 0.012, f - 0.121, 0.012, 0.013, 0.008);
-        }
-        put(list, ball, skin, 0, y - 0.022, f - 0.13, 0.018, 0.03, 0.022);
-      }
-    };
-    sit(0.04, woman ? scarf[1] : pick(SHIRTS, 7), woman ? 0x34507a : pick(TROUSERS, 3), pick(SKINS, 5), woman ? "scarf" : i % 5 < 3 ? "helmet" : "hair", true);
+    sit(list, i, 0.04, woman ? scarf[1] : pick(SHIRTS, 7), woman ? 0x34507a : pick(TROUSERS, 3), pick(SKINS, 5), woman ? "scarf" : i % 5 < 3 ? "helmet" : "hair", true);
     if (i % 4 === 0) {
       // Behind, sideways in a saree.
       const [silk, edge] = pick(SILKS, 5), skin = pick(SKINS, 7), z = 0.5;
@@ -252,7 +254,7 @@ export function rider(i, live) {
       put(list, round, skin, 0, 1.6, z, 0.115, 0.155, 0.125);
       put(list, round, pick(HAIRS, 3), 0, 1.665, z + 0.022, 0.127, 0.115, 0.13);
       put(list, ball, pick(HAIRS, 3), 0, 1.57, z + 0.15, 0.07, 0.065, 0.055);
-    } else if (i % 4 === 3) sit(0.48, pick(SHIRTS, 5), pick(TROUSERS, 5), pick(SKINS, 3), i % 8 === 3 ? "helmet" : "hair", false);
+    } else if (i % 4 === 3) sit(list, i, 0.48, pick(SHIRTS, 5), pick(TROUSERS, 5), pick(SKINS, 3), i % 8 === 3 ? "helmet" : "hair", false);
     else if (i % 5 === 1) {
       put(list, ball, [0x2d3236, 0x8a2a2a, 0x27466e][i % 3], 0, 1.18, 0.23, 0.15, 0.22, 0.1);
       put(list, cube, 0x1c1f22, 0, 1.1, 0.32, 0.19, 0.13, 0.03);
@@ -281,4 +283,30 @@ export function dancer(i) {
   const g = new T.BufferGeometry();
   for (const [name, values] of Object.entries(data)) g.setAttribute(name, new T.Float32BufferAttribute(values, 3));
   return g;
+}
+
+// Driver of an auto-rickshaw in khaki, with nobody to three people behind.
+const cabs = new Map();
+export function cab(i, live) {
+  if (!cabs.has(i)) {
+    const all = [], seat = (x, z, k, ...looks) => {
+      const list = [];
+      sit(list, k, z, ...looks);
+      for (const part of list) {
+        part[1].elements[12] = part[1].elements[12] * 0.92 + x;
+        // Down on the bench, with the feet on the floor.
+        part[1].elements[13] = Math.max(0.42, part[1].elements[13] - 0.3);
+      }
+      all.push(...list);
+    };
+    seat(0, -0.16, i, 0xb39a62, 0x9a8450, SKINS[(i * 5 + 1) % 6], "hair", true);
+    [-0.3, 0.3, 0].slice(0, [2, 1, 0, 2, 3][i % 5]).forEach((x, k) => {
+      const j = i * 3 + k, veiled = (j + k) % 3 === 1;
+      seat(x, 0.78 - (k === 2 ? 0.12 : 0), j, veiled ? SILKS[j % 8][0] : SHIRTS[j % 8], veiled ? SILKS[j % 8][1] : TROUSERS[j % 4], SKINS[j % 6], veiled ? "scarf" : "hair", false);
+    });
+    cabs.set(i, fuse(all));
+  }
+  const mesh = new T.Mesh(cabs.get(i), dyed);
+  mesh.castShadow = live;
+  return mesh;
 }
