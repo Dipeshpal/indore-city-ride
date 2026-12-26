@@ -51,6 +51,38 @@ class Kit {
     this.add(new T.CylinderGeometry(r * 0.58, r * 0.58, w + 0.02, 14), hub, x, y, z, 0, 0, Math.PI / 2);
     return this;
   }
+  // A body lofted through rings along z: [z, foot, shoulder, half width, top width].
+  loft(material, rings) {
+    const across = (([z, y0, y1, w, t = w * 0.93]) => {
+      const half = [[w * 0.86, y0], [w * 0.98, y0 + 0.07], [w, y0 + (y1 - y0) * 0.55], [w * 0.985, y1 - 0.09], [t, y1 - 0.015], [t * 0.5, y1 + 0.012]];
+      return [...half, ...half.slice().reverse().map(([x, y]) => [-x, y])].map(([x, y]) => [x, y, z]);
+    }), rows = rings.map(across), n = rows[0].length, g = new T.BufferGeometry(), index = [];
+    for (let i = 1; i < rows.length; i++) for (let j = 0; j < n; j++) {
+      const a = (i - 1) * n + j, b = (i - 1) * n + ((j + 1) % n), c = i * n + ((j + 1) % n), d = i * n + j;
+      index.push(a, b, c, a, c, d);
+    }
+    for (const [row, turn] of [[0, 1], [rows.length - 1, 0]]) for (let j = 1; j < n - 1; j++) index.push(row * n, row * n + (turn ? j + 1 : j), row * n + (turn ? j : j + 1));
+    g.setAttribute("position", new T.Float32BufferAttribute(rows.flat(2), 3));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    return this.add(g, material);
+  }
+  // A block whose top and foot differ: z from and to, height, half width.
+  wedge(material, [z0, z1, y0, w0], [t0, t1, y1, w1]) {
+    const g = new T.BoxGeometry(1, 1, 1), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const top = p.getY(i) > 0, end = p.getZ(i) > 0;
+      p.setXYZ(i, Math.sign(p.getX(i)) * (top ? w1 : w0), top ? y1 : y0, top ? (end ? t1 : t0) : end ? z1 : z0);
+    }
+    g.computeVertexNormals();
+    return this.add(g, material);
+  }
+  // A flat bar from a to b.
+  bar(material, a, b, wide, thick = wide) {
+    const from = new T.Vector3(...a), to = new T.Vector3(...b), l = from.distanceTo(to);
+    return this.add(new T.BoxGeometry(wide, l, thick).applyMatrix4(new T.Matrix4().compose(from.clone().lerp(to, 0.5),
+      new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), to.sub(from).normalize()), new T.Vector3(1, 1, 1))), material);
+  }
   build(live) {
     const g = new T.Group();
     for (const [material, list] of this.parts) {
@@ -74,51 +106,61 @@ class Kit {
   }
 }
 
-const bodies = [0xf2f0ea, 0xb7bcc0, 0x8f1f1b, 0x3c4146, 0x23497a, 0x16181a, 0xe8e4d8];
+const bodies = [0xf2f0ea, 0xb7bcc0, 0x8f1f1b, 0x3c4146, 0x23497a, 0x16181a, 0xe8e4d8, 0x7a5a3a, 0xf4f3ef, 0x8b9196, 0xb5401f];
 
-// Hatchback, sedan or a Magic-style shared van.
+// Everyday cars of an Indian city. Each kind lists the rings of its body, then
+// the foot and the top of its cabin as [front, back, height, half width].
+const CARS = {
+  hatch: { h: 1.88, rings: [[-1.88, 0.42, 0.66, 0.6], [-1.8, 0.3, 0.8, 0.74], [-1.45, 0.24, 0.9, 0.81], [-0.95, 0.22, 0.99, 0.83], [0.6, 0.22, 1.02, 0.835], [1.5, 0.24, 1.04, 0.82], [1.8, 0.3, 1.02, 0.77], [1.87, 0.42, 0.82, 0.68]],
+    foot: [-1.02, 1.74, 1, 0.78], top: [-0.36, 1.34, 1.47, 0.6], posts: [0.32] },
+  sedan: { h: 2.08, rings: [[-2.08, 0.42, 0.64, 0.6], [-2, 0.3, 0.78, 0.75], [-1.55, 0.24, 0.88, 0.82], [-0.95, 0.22, 0.97, 0.84], [0.7, 0.22, 1, 0.845], [1.45, 0.24, 1.02, 0.83], [1.98, 0.3, 0.98, 0.77], [2.07, 0.42, 0.78, 0.68]],
+    foot: [-1.05, 1.42, 0.98, 0.78], top: [-0.4, 0.82, 1.44, 0.6], posts: [0.22] },
+  suv: { h: 2.1, rings: [[-2.1, 0.5, 0.84, 0.68], [-2.03, 0.38, 0.99, 0.82], [-1.6, 0.32, 1.08, 0.88], [-0.95, 0.3, 1.13, 0.9], [0.9, 0.3, 1.15, 0.9], [1.7, 0.32, 1.16, 0.885], [2.02, 0.38, 1.13, 0.84], [2.09, 0.5, 0.9, 0.76]],
+    foot: [-1.05, 1.98, 1.12, 0.85], top: [-0.52, 1.78, 1.72, 0.7], posts: [0.3, 1.18] },
+  van: { h: 1.8, rings: [[-1.8, 0.4, 0.86, 0.62], [-1.75, 0.3, 1.02, 0.7], [-1.45, 0.26, 1.1, 0.735], [0.8, 0.26, 1.12, 0.735], [1.7, 0.28, 1.12, 0.725], [1.79, 0.4, 0.98, 0.68]],
+    foot: [-1.62, 1.77, 1.1, 0.71], top: [-1.12, 1.68, 1.86, 0.63], posts: [-0.45, 0.62] },
+};
 export function car(i, live) {
-  const kind = ["hatch", "sedan", "van", "hatch", "sedan"][i % 5],
-    c = bodies[(i * 3) % bodies.length],
-    w = kind === "van" ? 1.5 : 1.72,
-    L = kind === "sedan" ? 4.3 : kind === "van" ? 3.8 : 3.8,
-    h = L / 2,
-    k = new Kit();
-  const roof = kind === "van" ? 1.95 : 1.45;
-  const line = kind === "sedan"
-    ? [[-h, 0.32], [-h - 0.03, 0.62], [-h + 0.12, 0.8], [-h + 1.05, 0.88], [-0.5, roof - 0.04], [0.75, roof], [1.35, 0.98], [h - 0.05, 0.93], [h + 0.02, 0.55], [h - 0.05, 0.32]]
-    : kind === "van"
-      ? [[-h, 0.34], [-h - 0.02, 0.8], [-h + 0.25, 1.05], [-h + 0.85, roof - 0.05], [h - 0.05, roof], [h + 0.01, 0.4], [h - 0.05, 0.34]]
-      : [[-h, 0.32], [-h - 0.03, 0.64], [-h + 0.12, 0.82], [-h + 0.95, 0.9], [-0.35, roof - 0.03], [h - 0.45, roof], [h - 0.02, 1.0], [h + 0.01, 0.42], [h - 0.06, 0.32]];
-  k.profile(paint(c), line, w);
-  // Greenhouse glass inset just outside the body sides.
-  const top = roof - 0.08, sill = kind === "van" ? 1.12 : 0.95;
-  const front = kind === "sedan" ? -0.42 : kind === "van" ? -h + 0.9 : -0.28,
-    back = kind === "sedan" ? 0.68 : kind === "van" ? h - 0.25 : h - 0.52;
-  for (const s of [-1, 1])
-    k.profile(glass(), [[front + 0.12, sill], [front + 0.42, top], [back - 0.1, top], [back + 0.12, sill]], 0.01, s * (w / 2 + 0.004), 0);
-  // Windscreen and rear glass lie on the body's own pillar lines.
-  const strip = ([az, ay], [bz, by]) => {
-    const l = Math.hypot(bz - az, by - ay), nz = -(by - ay) / l * 0.02, ny = (bz - az) / l * 0.02;
-    const lerp = (t) => [az + (bz - az) * t, ay + (by - ay) * t];
-    const [a, b] = [lerp(0.06), lerp(0.94)];
-    k.profile(glass(), [a, b, [b[0] + nz, b[1] + ny], [a[0] + nz, a[1] + ny]], w - 0.16, 0, 0);
-  };
-  const pillars = { sedan: [[3, 4], [5, 6]], hatch: [[3, 4], [5, 6]], van: [[2, 3]] }[kind];
-  for (const [a, b] of pillars) strip(line[a], line[b]);
-  if (kind === "van") k.box(glass(), 0, 1.5, h + 0.015, w - 0.3, 0.5, 0.02);
+  const taxi = i % 8 === 6, kind = ["hatch", "sedan", "suv", "hatch", "van"][(i >> 1) % 5], { h, rings, foot, top, posts } = CARS[taxi ? "sedan" : kind],
+    c = taxi ? 0xf1efe8 : bodies[(i * 3) % bodies.length], shell = paint(c), trim = plastic(), k = new Kit(), w = Math.max(...rings.map((r) => r[3])), tall = kind === "suv" && !taxi, r = tall ? 0.36 : 0.3,
+    axle = h - (kind === "van" && !taxi ? 0.52 : 0.68);
+  k.loft(shell, rings);
+  // Glass all round, then the painted roof and pillars.
+  k.wedge(glass(), foot, top);
+  const [f0, f1, fy, fw] = foot, [t0, t1, ty, tw] = top, skin = 0.012;
+  k.wedge(shell, [t0 - 0.03, t1 + 0.05, ty - 0.035, tw + 0.025], [t0 + 0.12, t1 - 0.1, ty + 0.045, tw - 0.12]);
   for (const s of [-1, 1]) {
-    for (const q of [-1, 1]) k.wheel(s * (w / 2 - 0.12), 0.31, q * (h - 0.72), 0.31, 0.2, plastic());
-    k.box(lamp(0xfff1c8), s * (w / 2 - 0.25), 0.72, -h - 0.06, 0.32, 0.11, 0.05);
-    k.box(lamp(0xc4160c), s * (w / 2 - 0.2), 0.8, h + 0.06, 0.26, 0.12, 0.05);
-    k.box(plastic(), s * (w / 2 + 0.06), sill + 0.05, front + 0.2, 0.1, 0.09, 0.16);
+    k.bar(shell, [s * fw, fy - 0.02, f0], [s * tw, ty, t0], 0.055, 0.07);
+    k.bar(shell, [s * fw, fy - 0.02, f1 - 0.03], [s * tw, ty - 0.03, t1 - 0.03], 0.055, 0.13);
+    for (const z of posts) k.bar(trim, [s * (fw + skin), fy - 0.02, z], [s * (tw + skin), ty, z], 0.03, 0.075);
+    // Doors: joints, handles and a rubbing strip.
+    for (const z of [f0 + 0.32, posts[0], (posts[1] ?? f1 - 0.45)]) k.box(trim, s * (w + 0.001), fy - 0.32, z, 0.006, 0.5, 0.012);
+    for (const z of [posts[0] - 0.14, posts[0] + 0.72]) if (z < f1 - 0.4) k.box(chrome(), s * (w + 0.004), fy - 0.14, z, 0.02, 0.025, 0.12);
+    k.box(trim, s * (w - 0.004), 0.36, 0, 0.03, 0.09, axle * 2 - 0.75);
+    // Wheels in dark arches.
+    for (const q of [-1, 1]) {
+      k.add(new T.CylinderGeometry(r + 0.075, r + 0.075, 0.03, 22), trim, s * (w - 0.012), r + 0.02, q * axle, 0, 0, Math.PI / 2);
+      k.wheel(s * (w - 0.105), r, q * axle, r, 0.19, paint(0xa9adb1));
+    }
+    k.bar(shell, [s * (fw + 0.02), fy + 0.06, f0 + 0.3], [s * (fw + 0.15), fy + 0.07, f0 + 0.27], 0.05);
+    k.box(shell, s * (fw + 0.16), fy + 0.08, f0 + 0.27, 0.12, 0.11, 0.08);
+    // Lamps wrap round the corners.
+    const [nose, tail] = [rings[1], rings.at(-2)];
+    k.add(new T.SphereGeometry(1, 12, 8).scale(0.15, 0.065, 0.15), lamp(0xfff1c8), s * (nose[3] - 0.13), nose[2] - 0.13, nose[0] + 0.02);
+    k.add(new T.SphereGeometry(1, 12, 8).scale(0.09, tall ? 0.16 : 0.1, 0.09), lamp(0xc4160c), s * (tail[3] - 0.06), tail[2] - 0.17, tail[0] - 0.01);
+    k.box(lamp(0xffd9a0), s * (nose[3] - 0.2), nose[1] + 0.12, nose[0] - 0.03, 0.1, 0.05, 0.05);
+    if (tall) k.box(trim, s * (tw - 0.05), ty + 0.09, (t0 + t1) / 2, 0.03, 0.03, t1 - t0 - 0.3);
   }
-  k.box(plastic(), 0, 0.5, -h - 0.02, w - 0.2, 0.16, 0.06);
-  k.box(plastic(), 0, 0.45, h + 0.01, w - 0.15, 0.14, 0.05);
-  k.box(plate(), 0, 0.5, -h - 0.06, 0.5, 0.12, 0.02);
-  k.box(plate(), 0, 0.62, h + 0.04, 0.5, 0.12, 0.02);
+  const front = rings[0][0], back = rings.at(-1)[0], grille = rings[0][2] - 0.02;
+  k.box(trim, 0, grille - 0.06, front - 0.005, 0.86, 0.13, 0.05);
+  k.box(chrome(), 0, grille - 0.03, front - 0.034, 0.7, 0.018, 0.012);
+  k.box(trim, 0, rings[1][1] + 0.05, rings[1][0] - 0.01, 1.3, 0.12, 0.09);
+  k.box(trim, 0, rings.at(-2)[1] + 0.06, rings.at(-2)[0] + 0.01, 1.35, 0.14, 0.09);
+  k.box(plate(), 0, rings[0][1] + 0.05, front - 0.035, 0.46, 0.1, 0.015);
+  k.box(taxi ? paint(0xf2c21a) : plate(), 0, rings.at(-1)[1] + 0.2, back + 0.02, 0.46, 0.1, 0.02);
+  if (taxi) k.box(lamp(0xffc23a), 0, ty + 0.11, 0.05, 0.42, 0.11, 0.16);
   const g = k.build(live);
-  Object.assign(g.userData, { w: w / 2, l: h, kind: "car" });
+  Object.assign(g.userData, { w: w + 0.02, l: h, kind: "car" });
   return g;
 }
 
