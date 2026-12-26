@@ -84,6 +84,7 @@ with sync_playwright() as p:
  assert(!tour&&Math.abs(x-3254.4)<.01&&pause>200,'tour')
  return [a.length,c.length,cars.length,length,pause]
  }
+ window.testRain=()=>{const m=layers[ASPHALT].material,dry=m.roughness;$('weather').value='rain';for(let k=0;k<400;k++)climate.update(cam.position,0,false,k*.05,.05,0);const wet=m.roughness;$('weather').value='clear';for(let k=0;k<400;k++)climate.update(cam.position,0,false,k*.05,.05,0);if(!(wet<dry*.6&&Math.abs(m.roughness-dry)<1e-6))throw Error('rain '+[dry,wet,m.roughness])}
  window.testStamp=(ride)=>{for(let k=0;k<(ride?30:1);k++)stampBook.visit(1220,-215-k)}
  // The same places once their streets have loaded.
  window.testAcross=async()=>{
@@ -116,6 +117,7 @@ with sync_playwright() as p:
  t.wait_for_function('!!window.testRide')
  print(t.evaluate('testRide()'))
  print(t.evaluate('testAcross()'))
+ t.evaluate('testRain()')
  # A short ride at a landmark earns a stamp, which outlives a reload; a jump does not.
  stamps=lambda:t.locator('#stamps').text_content()
  t.evaluate("localStorage.removeItem('ride-stamps')")
