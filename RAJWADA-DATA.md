@@ -163,6 +163,19 @@ The real airfield is closed to the public; the game leaves it open to riders.
 | Gate and wall | None | | Invented |
 | Shri Datta shrine | Shop directory | Name and outline | Everything else |
 
+## Bijasan Tekri
+
+`bijasan.js` draws the temple of Bijasan Mata, its approach and its lake. Outlines of the temple, the shelter, the deck and the lanes are mapped. Viewed on 26 December 2026; no imagery is stored.
+
+| Subject | Source and date | Read from the photo | Uncertain |
+|---|---|---|---|
+| Temple hall | Panorama at 22.73036, 75.79838 (September 2017) | Pale carved pillars, scalloped arches, orange beams, strings of bulbs, bells, railings of rings, silver counter with a donation box | Number of pillars, the figures of the goddess, the spire |
+| Covered way and stalls | Panorama at 22.73032, 75.79859 (September 2018), street photo at 22.72989, 75.79842 (December 2025) | Curved tin roof on red posts, name in red, striped floor, stalls with red scarves, coloured tarpaulins | Number and order of the stalls |
+| Red-roofed shelter | Same panorama, aerial photo | Hipped red roof, yellow valance, open sides, flag | Heights |
+| Lake | Aerial photo, panorama at 22.72985, 75.79873 (June 2021) | Round shore with a wall, deck, causeway, round platform with a ringed pole | Shore to about 2 m |
+
+The hill itself is not modelled: the ground is flat.
+
 ## Regional Park
 
 `park.js` draws the park on Pipliyapala lake. The lake, paths and buildings are mapped. Viewed on 26 December 2026; no imagery is stored.

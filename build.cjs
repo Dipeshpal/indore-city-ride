@@ -23,6 +23,7 @@ for (const name of [
   "museum.js",
   "park.js",
   "hanuman.js",
+  "bijasan.js",
   "festival.js",
   "postcard.js",
   "officer.js",
