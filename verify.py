@@ -107,6 +107,10 @@ with sync_playwright() as p:
  assert(tiffin.job&&way.line,'delivery starts')
  tiffin.update(.1,0,0);tiffin.update(.1,900,0)
  assert(!tiffin.job&&!way.line,'jump ends delivery')
+ // Boats stay clear of the shore, and the fountain plays after dark.
+ const tune=[];crowd.events.length=0
+ for(let c=0;c<600;c+=.2){lakeside(300,4550,c,1);for(const e of crowd.events.splice(0))if(e.kind==='flute')tune.push(e.hz)}
+ assert(tune.length>900&&new Set(tune).size===6,'fountain tune')
  // Zoo animals and aircraft move without errors.
  animals(2600,1880,5)
  for(let c=0;c<60;c+=.5)assert(dancer(2070,-327,c,.05),'officer dances')

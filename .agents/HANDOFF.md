@@ -24,6 +24,7 @@ CONTRIBUTING.md and RAJWADA-DATA.md first. Verify local and remote state before 
    - `MODELS`: `{ at, draw }`, drawn instead of the tile building that holds the point `at`.
    - `REPLACES`: points in hand-built outlines (city.json, expansion.json) to leave out.
    - `SCENES`: `{ at, draw, trees, lawns }`, scenery owned by the tile that holds `at`.
+   - `bare` in a scene lists areas where baked trees are left out.
    - `mandir(x, z)`: true on floors kept for walkers.
 3. Use `tools(k, signs).front(a, b)`: a wall from a to b, left to right as seen from
    outside, with `box`, `panel`, `sheet`, `arch`, `board` and `at`. `k.clear(x, z, r)`
@@ -37,7 +38,7 @@ CONTRIBUTING.md and RAJWADA-DATA.md first. Verify local and remote state before 
 | File | What it does |
 |---|---|
 | flyovers.js, railway.js, metro.js, airport.js | Decks, trains with gates, metro, aircraft |
-| citadel, lalbagh, annapurna, khajrana, gandhihall, stadium, chappan, shrines, junction, zoo, museum, vijaynagar (.js) | Landmarks |
+| citadel, lalbagh, annapurna, khajrana, gandhihall, stadium, chappan, shrines, junction, zoo, museum, park, vijaynagar (.js) | Landmarks |
 | officer.js, sarafa.js, floodlight.js, weather.js, daylight.js | Dancing officer, night market, façade light, rain, sun and lamps |
 | passport.js, navigate.js, delivery.js | Stamp book, directions over `routes.json`, Poha Express |
 
@@ -51,7 +52,7 @@ needs the packages listed in open_data.py. Run graphics-heavy checks one at a ti
 ## Open ideas
 
 - No usable outside view was found for White Church, Daly College, M.Y. Hospital, the High
-  Court, Ranjit Hanuman temple and Regional Park.
+  Court and Ranjit Hanuman temple.
 - River bridges, the Manik Bagh side arm and the Shastri side arm are still level.
 - The rooms inside Lal Bagh Palace and Kanch Mandir are not modelled.
 - The touch controls have only been tested on emulated phones.

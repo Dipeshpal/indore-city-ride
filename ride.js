@@ -27,6 +27,7 @@ import * as junction from "./junction.js";
 import * as airport from "./airport.js";
 import * as zoo from "./zoo.js";
 import * as museum from "./museum.js";
+import * as park from "./park.js";
 import * as police from "./officer.js";
 import { railway } from "./railway.js";
 import { passport, PLACES as STAMPS } from "./passport.js";
@@ -358,7 +359,7 @@ const sectorOf = p => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
 let sector;
 const moved = new Set(sampled?.moved);
 // Places with models of their own, and the hand-built outlines they replace.
-const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines, junction, airport, zoo, police, museum],
+const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines, junction, airport, zoo, police, museum, park],
   remade = PLACES.flatMap((place) => place.REPLACES || []);
 for (const [points, levels, record] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
   const key = sectorOf(points);
@@ -1209,7 +1210,7 @@ cityMap.areas.forEach(([, , name], i) => across.append(new Option(name, "area-" 
 const KNOWN = [
   [5255, -205, 75, "Bengali Square"], [4850, -1515, 34, "Khajrana Square"], [8310, -3130, 135, "Phoenix Citadel"], [-810, 1985, 100, "Lal Bagh Palace"],
   [-1748, 3090, 42, "Annapurna Temple"], [1220, -240, 42, "Gandhi Hall"], [2535, -700, 92, "Holkar Stadium"], [3045, -690, 50, "Chappan Dukan"],
-  [-1352, -288, 18, "Bada Ganpati"], [-602, 187, 14, "Kanch Mandir"], [2488, 1408, 34, "Central Museum"], [-5180, -1080, 150, "Indore Airport"],
+  [-1352, -288, 18, "Bada Ganpati"], [-602, 187, 14, "Kanch Mandir"], [2488, 1408, 34, "Central Museum"], [230, 4470, 200, "Regional Park"], [-5180, -1080, 150, "Indore Airport"],
   [2345, 1570, 45, "Indore Zoo"], [2440, 1700, 95, "Indore Zoo"], [2600, 1880, 120, "Indore Zoo"], [2710, 2060, 130, "Indore Zoo"],
 ];
 // Time to the next train at the junction, for the street sign.
@@ -1233,6 +1234,7 @@ const VIEWS = {
   "Indore Airport": [-5212, -1141, 2.73],
   "Indore Zoo": [2333, 1543, 2.67],
   "Central Museum": [2464, 1391, 1.6],
+  "Regional Park": [309, 4541, -2.2],
 };
 const destinations = document.createElement("optgroup");
 destinations.label = "Mapped shops";
@@ -1546,6 +1548,7 @@ const available = new Set(cityMap.tiles), waiting = [],
     warn: (X, Z) => crowd.events.push({ kind: "horn", strong: true, id: 7, x: X, z: Z }) }),
   planes = airport.flights(scene),
   animals = zoo.animals(scene),
+  lakeside = park.leisure(scene, (hz, X, Z) => crowd.events.push({ kind: "flute", hz, id: 0, x: X, z: Z })),
   dancer = police.officer(scene),
   nightMarket = bazaar(scene, sarafa, signboards, lamp),
   way = pathfinder({ scene, banner: $("route"), note, height: (X, Z) => (aloft && overpass.at(aloft, X, Z)?.h) || ground(X, Z) }),
@@ -1632,6 +1635,8 @@ function* buildTile(id, data) {
     }));
   const scenes = SCENES.filter(({ at }) => tileOf(...at) === id);
   for (const { lawns } of scenes) for (const lawn of lawns || []) (data.g ||= []).push(lawn.flatMap(([X, Z]) => [(X - ox) * 10, (Z - oz) * 10]));
+  for (const { bare } of scenes)
+    if (bare && data.t) data.t = data.t.filter((_, i, all) => { const k = i - (i % 3); return !bare.some((p) => contains(p, ox + all[k] / 10, oz + all[k + 1] / 10)); });
   // Parks and playing fields, then lakes, just above the ground and under the roads.
   for (const [list, material, y, color] of [[data.g, PLASTER, 0.012, 0x6f8450], [data.w, WATER, 0.018, 0x488b95]])
     if (list) tile.meshes.push(...emit(id, 0, material, () => {
@@ -2429,6 +2434,7 @@ function frame(now) {
   climate.update(cam.position, ground(x, z), !aloft && ((overpass.find(x, z)?.h ?? 0) > 4 || insidePalace(x, z, -46.4) || mandir(x, z)), clock, dt, day.dark);
   planes(x, z, clock);
   animals(x, z, clock);
+  lakeside(x, z, clock, day.dark);
   move = dancer(x, z, clock, dt);
   if (now - previousMap > 80) {
     map();
