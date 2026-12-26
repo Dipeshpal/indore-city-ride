@@ -226,7 +226,12 @@ export function sound(button) {
     for (const e of events)
       if (e.kind === "horn") honk(e, me, 0.4);
       else if (e.kind === "thunder") for (const [freq, long, level] of [[70, 3.6, 2.4], [130, 2.2, 1.1], [420, 0.7, 0.25]]) burst(freq, long, level, e.after, 0.5);
-      else if (e.kind === "dhol") {
+      else if (e.kind === "temple") {
+        // A hanging bell: partials that beat against each other and die away.
+        const out = placed(0.5, e.x, e.z, me, 20), hz = e.hz;
+        for (const [times, level, long] of [[1, 0.2, 3.2], [1.006, 0.12, 2.9], [2.01, 0.13, 2], [2.76, 0.09, 1.4], [5.1, 0.04, 0.6]]) note(hz * times, long, level, 0, out);
+        burst(3400, 0.03, 0.12, 0, 1.5, out);
+      } else if (e.kind === "dhol") {
         const out = placed(0.75, e.x, e.z, me, 42);
         if (e.deep) note(74, 0.3, 0.6, 0, out), note(112, 0.14, 0.3, 0, out);
         else note(310, 0.07, 0.16, 0, out), burst(1700, 0.045, 0.3, 0, 1.4, out);

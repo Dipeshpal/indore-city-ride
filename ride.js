@@ -1119,6 +1119,16 @@ let x,
   drag = null,
   released = 0;
 const canvas = gl.domElement;
+// Bells of the larger temples: x, z and pitch. Visitors ring them as they come,
+// more often at the hour of the evening prayer.
+const BELLS = [[5461, -1466, 560], [-1752, 3091, 610], [-1968, 1958, 520], [-5822, -1366, 640], [-1352, -288, 580], [-602, 187, 700], [-38, -28, 540]];
+let nextBell = 0;
+function ringBells() {
+  if (clock < nextBell) return;
+  nextBell = clock + 1.2 + Math.random() * (day.dark > 0.2 && day.dark < 0.9 ? 4 : 9);
+  const near = BELLS.find(([X, Z]) => Math.hypot(x - X, z - Z) < 75);
+  if (near) crowd.events.push({ kind: "temple", id: 0, x: near[0] + Math.random() * 6 - 3, z: near[1] + Math.random() * 6 - 3, hz: near[2] * (0.92 + 0.16 * Math.random()) });
+}
 // With a mouse, the buttons step back while the rider is under way. They return
 // when the mouse moves, a button takes the focus or the bicycle stops.
 let calmFor = 0;
@@ -2573,6 +2583,7 @@ function frame(now) {
   planes(x, z, clock);
   animals(x, z, clock);
   waterbirds(x, z, clock);
+  ringBells();
   lakeside(x, z, clock, day.dark);
   party.run(x, z, yaw, clock, dt, day.dark);
   move = dancer(x, z, clock, dt);
