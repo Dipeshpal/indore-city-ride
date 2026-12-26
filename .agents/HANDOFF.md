@@ -41,6 +41,9 @@ CONTRIBUTING.md and RAJWADA-DATA.md first. Verify local and remote state before 
 | citadel, lalbagh, annapurna, khajrana, gandhihall, stadium, chappan, shrines, junction, zoo, museum, park, hanuman, bijasan, sirpur, vijaynagar (.js) | Landmarks |
 | festival.js, weather.js, park.js `leisure`, sirpur.js `sanctuary` | Moving things that are built on the first visit and hidden when far |
 | officer.js, sarafa.js, floodlight.js, weather.js, daylight.js, festival.js | Dancing officer, night market, façade light, rain, sun and lamps, Gair and Diwali |
+| mirror.js | Second view from below for wet streets, lakes and the river, and rain puddles (`reflective`) |
+| shafts.js | Sun shafts through the shadow map and halos of street lamps, half size |
+| particles.js | One pool for wheel dust, spray, exhaust and leaves: `bits.emit(kind, …)` |
 | people.js | Clothes and figures of the pedestrians, six meshes each |
 | passport.js, navigate.js, delivery.js, postcard.js | Stamp book, directions over `routes.json`, Poha Express, postcards |
 
@@ -56,6 +59,15 @@ needs the packages listed in open_data.py. Run graphics-heavy checks one at a ti
 `npm run build` writes preload hints for every module, the data files and, on phones, the
 half-size textures and sky made by `textures.py`. The split must match `quality()` in
 post.js. The title screen stays until the main shaders are built (`compileAsync`).
+
+## Light and quality levels
+
+daylight.js filters the sky of the hour into `scene.environment` (`relight`) after a visible
+change. Only `high` has blurred shadows (`softShadows`, patches a three.js shader and warns in
+the console when that no longer fits), light shafts, the street mirror and lacquered car paint.
+Phones (`med`) keep puddles, particles, sky light and colour grading by hour and weather
+(`MOODS` in post.js). The mirror adds 6 to 8 ms on an Intel Arc, so it runs only in rain or
+near water, and every second frame when frames take over 22 ms.
 
 ## Memory
 

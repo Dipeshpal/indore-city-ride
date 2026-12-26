@@ -10,7 +10,10 @@ import { decorate } from "./frontages.js";
 import { verifiedStoreys } from "./storefronts.js";
 import { monuments } from "./monuments.js";
 import { quality, pipeline } from "./post.js";
-import { haze } from "./atmosphere.js";
+import { haze, softShadows } from "./atmosphere.js";
+import { mirror, reflective } from "./mirror.js";
+import { particles } from "./particles.js";
+import { finish } from "./vehicles.js";
 import { STYLES, amend, decode, grove, hang, kit, signboards } from "./kit.js";
 import { contains, corrections } from "./fixes.js";
 import { metro } from "./metro.js";
@@ -140,12 +143,14 @@ const tier = quality(gl);
 const liveShadows = tier !== "low",
   shadowHalf = liveShadows ? 46 : 68;
 shading.live = liveShadows;
+finish.rich = tier === "high";
+if (finish.rich) softShadows(279);
 gl.toneMappingExposure = 1.0;
 document.body.append(gl.domElement);
 // The browser may take the graphics card away, above all on phones in the
 // background. The city is not kept twice, so start afresh.
 gl.domElement.addEventListener("webglcontextrestored", () => location.reload());
-const post = pipeline(gl, scene, cam, tier);
+const sun = new T.DirectionalLight(0xffc68a, 5.4), post = pipeline(gl, scene, cam, tier, sun);
 onresize = () => {
   cam.aspect = innerWidth / innerHeight;
   cam.updateProjectionMatrix();
@@ -157,7 +162,7 @@ scene.background = new T.Color(0x9fb4c8);
 
 // Late-afternoon sky (Poly Haven kloppenheim_06_puresky, CC0). Its sun sits
 // south-east of the city like the directional light. Clamp the disc so bloom
-// stays a glow, then prefilter it once as the image-based light.
+// stays a glow. daylight.js turns the sky into the image-based light.
 const skyFile = new HDRLoader().loadAsync(tier === "high" ? "assets/sky.hdr" : "assets/sky_1k.hdr");
 function showSky(tex) {
   const data = tex.image.data, cap = T.DataUtils.toHalfFloat(48);
@@ -170,9 +175,6 @@ function showSky(tex) {
   for (let i = 0; i < data.length; i++) if (data[i] > cap && data[i] < 0x8000) data[i] = cap;
   const rise = ((down / count + 0.5) / height - 0.5) * (tex.flipY ? -180 : 180), around = ((across / count + 0.5) / width) * 360 - 180;
   tex.mapping = T.EquirectangularReflectionMapping;
-  const pmrem = new T.PMREMGenerator(gl);
-  scene.environment = pmrem.fromEquirectangular(tex).texture;
-  pmrem.dispose();
   day.photograph(tex, rise, around + 90);
 }
 // Poly Haven CC0 PBR sets: [file, metres per repeat, tint gain, grime].
@@ -218,10 +220,10 @@ const layers = [
   if (name === "water")
     return {
       scale,
-      material: new T.MeshStandardMaterial({
+      material: reflective(new T.MeshStandardMaterial({
         color: 0x3e5847, roughness: 0.22, metalness: 0, vertexColors: false, side: T.DoubleSide,
         normalMap: ripples(), normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.7,
-      }),
+      }), { ripple: 0.07 }),
     };
   const sheet = (kind, srgb) => {
     const tex = new T.TextureLoader().load(tier === "high" ? `assets/pbr/${name}_${kind}.jpg` : `assets/pbr/1k/${name}_${kind}.webp`);
@@ -257,6 +259,7 @@ const layers = [
         diffuseColor.rgb *= mix(0.8, 1.14, texture2D(map, vMapUv * 0.071 + 0.31).g);
         ${grime ? "diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(0.05, 1.7, vGrimeY));" : ""}`);
   };
+  if (tier !== "low" && (name === "red_sandstone_pavement" || name === "asphalt_02")) reflective(material, { puddles: true });
   return { material: illuminate(material, name), scale };
 });
 let streaming,
@@ -272,7 +275,6 @@ function paint(next) {
 const sunOffset = new T.Vector3(98, 74, 84);
 const moveHaze = haze();
 scene.fog = new T.FogExp2(0xd2c6b4, 0.005);
-const sun = new T.DirectionalLight(0xffc68a, 5.4);
 gl.shadowMap.enabled = true;
 gl.shadowMap.type = T.PCFShadowMap;
 // Phones redraw it every second frame, which halves its cost unseen.
@@ -1689,9 +1691,11 @@ const available = new Set(cityMap.tiles), waiting = [],
   })),
   modelled = (X, Z) => (X > -110 && X < 120 && Z > -130 && Z < 20) || (X > 1150 && X < 1640 && Math.abs(Z + 186 + (X - 1200) * 0.105) < 23),
   originals = new Map(b.map((building) => [building[2].id, building[2]]));
+// Where trees stand, by tile, for their falling leaves.
+const canopy = new Map();
 // One group for every 300 m of street, so that those out of view cost nothing.
 {
-  const groups = new Map(), trunks = [];
+  const groups = new Map(), trunks = [], crowns = [];
   for (const [list, kind] of [[greenery.trees, "trees"], [greenery.bushes, "bushes"]])
     for (const spot of list) {
       const [atX, atZ] = kind === "trees" ? spot : [spot[0], spot[2]];
@@ -1701,7 +1705,9 @@ const available = new Set(cityMap.tiles), waiting = [],
       groups.get(key)[kind].push(spot);
       const [X, Z, r] = kind === "trees" ? [spot[0], spot[1], 0.2] : [spot[0], spot[2], spot[3] * 0.7];
       trunks.push(X - r, 0, Z, X + r, 0, Z, X, 1, Z);
+      if (kind === "trees") crowns.push(X, Z);
     }
+  canopy.set("main", crowns);
   for (const { trees, bushes } of groups.values()) {
     const planted = plantTrees(trees.flatMap(([X, Z, high]) => [X * 10, Z * 10, high]), 0, 0);
     if (bushes.length) planted.push(plantTrees.shrubs(bushes));
@@ -1865,11 +1871,13 @@ function* buildTile(id, data) {
     if (trees.length) scene.add(...trees);
     tile.meshes.push(...trees);
     // Trunks stop a rider like any other post.
-    const trunks = [];
+    const trunks = [], crowns = [];
     for (let k = 0; k < data.t.length; k += 3) {
       const X = ox + data.t[k] / 10, Z = oz + data.t[k + 1] / 10;
       trunks.push(X - 0.15, 0, Z, X + 0.15, 0, Z, X, 1, Z);
+      crowns.push(X, Z);
     }
+    canopy.set(id, crowns);
     indexWalls(trunks, id);
     yield;
   }
@@ -1953,6 +1961,7 @@ function dropTile(id) {
   forgetLamps(id);
   sides.forget(id);
   streamed.delete(id);
+  canopy.delete(id);
 }
 // Squared distance to a tile's centre, in tiles.
 function gap2(id, X, Z) {
@@ -2228,7 +2237,7 @@ const audio = sound($("audio")),
     thunder: (after) => crowd.events.push({ kind: "thunder", after, id: 0, x, z }), refresh: () => day.refresh(),
   }),
   day = daylight({
-    scene, sun, hemi, haze: moveHaze, offset: sunOffset, select: $("time"), gloom: climate.gloom, pool: { low: 0, med: 2, high: 4 }[tier],
+    gl, scene, sun, hemi, haze: moveHaze, offset: sunOffset, select: $("time"), gloom: climate.gloom, pool: { low: 0, med: 2, high: 4 }[tier],
     changed() {
       lightX = Infinity;
       gl.shadowMap.needsUpdate = true;
@@ -2266,6 +2275,67 @@ let steering = 0,
 let jolt = 0, fallen = 0, side = 1, knocked = -1;
 stand = () => (jolt = fallen = steering = 0);
 const calm = matchMedia("(prefers-reduced-motion:reduce)"), FALL = 1.9;
+const bits = particles(scene, { low: 160, med: 420, high: 900 }[tier], calm), airLight = new T.Color(), reflect = mirror(gl, scene, 0.5),
+  due = { wheel: 0, smoke: 0, leaf: 0 };
+// Dust and spray from the wheels, exhaust of the traffic nearby, and leaves.
+function scatter(everyone, height, dt) {
+  const often = (key, rate) => {
+      const n = Math.floor((due[key] += rate * dt));
+      due[key] -= n;
+      return Math.min(8, n);
+    },
+    fast = Math.abs(v), wet = weatherNow.wet > 0.4, sx = Math.sin(yaw), sz = -Math.cos(yaw);
+  if (!walking && !fallen && fast > 2.5) {
+    const loose = !aloft && nearest(x, z).best > 0, push = v * (wet ? 0.5 : 0.36);
+    for (let n = often("wheel", wet ? fast * 8 : loose ? fast * 3 : Math.max(0, fast - 8) * 1.5); n--; )
+      bits.emit(wet ? "spray" : "dust", x - sx * 0.62, height + 0.07, z - sz * 0.62, sx * push, wet ? 1.1 + fast * 0.09 : 0.35, sz * push, wet ? 0.9 : 0.6, loose || wet ? 1 : 0.55);
+  }
+  const engines = everyone.filter((o) => !o.walk && !o.parked && !o.deck && Math.hypot(o.x - x, o.z - z) < 38);
+  for (let n = often("smoke", Math.min(26, engines.length * 5)); n-- > 0; ) {
+    const o = engines[Math.floor(Math.random() * engines.length)];
+    if (o) bits.emit("smoke", o.x - o.dx * o.length - o.dz * o.width * 0.5, ground(o.x, o.z) + 0.3, o.z - o.dz * o.length + o.dx * o.width * 0.5, -o.dx * 0.5, 0.15, -o.dz * 0.5, 0.25);
+  }
+  for (let n = often("leaf", 3); n-- > 0; ) {
+    const crowns = canopy.get(Math.random() < 0.5 ? "main" : tileOf(x, z));
+    // A few tries at random find the trees near by often enough.
+    for (let k = 0; crowns?.length && k < 60; k++) {
+      const i = Math.floor(Math.random() * (crowns.length / 2)) * 2, a = Math.random() * 6.28, r = Math.random() * 2.2;
+      if (Math.hypot(crowns[i] - x, crowns[i + 1] - z) > 32) continue;
+      bits.emit("leaf", crowns[i] + Math.cos(a) * r, 4 + Math.random() * 1.8, crowns[i + 1] + Math.sin(a) * r, 0.5, -0.35, 0.25, 0.4);
+      break;
+    }
+  }
+}
+// What the air, the wet ground and the grading take from the hour and the weather.
+let shoreAt = -Infinity, shore = null, frameTime = 16, moodAt = 0;
+function mood(now) {
+  const wet = weatherNow.wet, dark = day.dark, { smoothstep } = T.MathUtils, rain = wet * (1 - dark) * 0.9,
+    golden = smoothstep(day.height, -5, 1) * (1 - smoothstep(day.height, 7, 20)) * (1 - dark) * (1 - wet);
+  post.mood({ night: dark, golden, rain, day: Math.max(0, 1 - dark - golden - rain) });
+  airLight.copy(hemi.color).multiplyScalar(0.12 + hemi.intensity * 0.25 * (1 - dark));
+  airLight.r += sun.color.r * sun.intensity * 0.1;
+  airLight.g += sun.color.g * sun.intensity * 0.1;
+  airLight.b += sun.color.b * sun.intensity * 0.1;
+  airLight.multiplyScalar(1 - 0.72 * dark).lerp(new T.Color().setScalar((airLight.r + airLight.g + airLight.b) / 3), 0.5);
+  if (post.shafts) {
+    const { look } = post.shafts;
+    look.sun.copy(sun.color).multiplyScalar(sun.intensity * (1 - dark));
+    look.thick = mode === 2 || dark > 0.9 ? 0 : 0.0004 + 0.0007 * (1 - smoothstep(day.height, 8, 38));
+    look.lamp.set(0xffb765).multiplyScalar(dark * (0.07 + 0.05 * wet));
+    post.shafts.light(mode === 2 ? [] : day.lamps, x, z);
+  }
+  // The water near the rider, a lake or the river, if there is any.
+  if (now - shoreAt > 500) {
+    shoreAt = now;
+    shore = null;
+    if (inLake(x, z) || [...streamed.values()].some(({ lakes }) => lakes?.some((p) => p.some(([X, Z]) => Math.hypot(X - x, Z - z) < 130)))) shore = 0.018;
+    else if (channel.some((c) => Math.hypot(c.x - x, c.z - z) < 60)) shore = -RIVER_DEPTH;
+  }
+  // Phones show wet roads and puddles with the sky alone.
+  const street = wet > 0.05, on = tier === "high" && mode !== 2 && !(street && aloft);
+  reflect(cam, street ? 0.02 : shore ?? 0, !on ? 0 : street ? Math.min(1, wet * 1.4) : shore === null ? 0 : 1, wet, [bits.cloud, ambient.dust, ...climate.falling], (frameTime += (Math.min(100, now - moodAt) - frameTime) * 0.05) > 22);
+  moodAt = now;
+}
 // What stops the rider at X, Z: on a flyover only traffic and the parapets.
 function meet(X, Z, actors) {
   const on = onDeck(X, Z);
@@ -2627,6 +2697,9 @@ function frame(now) {
   wind.value = clock;
   day.update(x, height, z, yaw, now, !walking);
   flock = ambient(cam.position.x, cam.position.y, cam.position.z, x, z, Math.abs(v), clock, dt, day.dark);
+  scatter(everyone, height, dt);
+  mood(now);
+  bits.update(clock, innerHeight * gl.getPixelRatio(), cam.fov, airLight);
   if (tier === "med" && (odd = !odd)) gl.shadowMap.needsUpdate = true;
   post.render(dt);
   requestAnimationFrame(frame);

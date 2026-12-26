@@ -83,8 +83,9 @@ export function weather({ scene, select, roads, walls, tier, thunder, refresh })
   }
   const bolt = new T.AmbientLight(0xc9d6ff, 0);
   scene.add(bolt);
-  // Dry looks of the surfaces that get wet.
-  const dry = [...roads.map((m) => [m, 0.3, 0.6, 1.25, 0.45]), ...walls.map((m) => [m, 0.62, 0.84, 1.2, 0.8])].map(([m, ...wet]) => ({ m, wet, rough: m.roughness, shine: m.envMapIntensity, color: m.color.clone(), bump: m.normalScale?.x ?? 1 })),
+  // Dry looks of the surfaces that get wet. Only `high` mirrors the street; with
+  // the open sky alone a road would turn white.
+  const dry = [...roads.map((m) => [m, 0.3, 0.6, tier === "high" ? 1.25 : 0.6, 0.45]), ...walls.map((m) => [m, 0.62, 0.84, 1.2, 0.8])].map(([m, ...wet]) => ({ m, wet, rough: m.roughness, shine: m.envMapIntensity, color: m.color.clone(), bump: m.normalScale?.x ?? 1 })),
     haze = scene.fog.density;
   let shelter = 0, strike = 9, flash = 0, told = -1;
   function soak(w) {
@@ -97,6 +98,8 @@ export function weather({ scene, select, roads, walls, tier, thunder, refresh })
     scene.fog.density = haze * (1 + 0.55 * w);
   }
   return {
+    // Drops and splashes, which have no reflection.
+    falling: [rain, rings],
     // How grey the light is.
     gloom: () => sky.wet,
     // `covered` is true below a deck or a roof; `level` the ground below.

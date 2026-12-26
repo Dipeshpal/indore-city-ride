@@ -9,7 +9,12 @@ function mat(key, make) {
   if (!mats.has(key)) mats.set(key, make());
   return mats.get(key);
 }
-const paint = (c) => mat("p" + c, () => new T.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.2, envMapIntensity: 1.1 }));
+// Car paint is a coloured metallic layer below clear lacquer. Set `rich` before
+// the first vehicle is built; phones keep a single layer.
+export const finish = { rich: false };
+const paint = (c) => mat("p" + c, () => finish.rich
+  ? new T.MeshPhysicalMaterial({ color: c, roughness: 0.46, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.045 })
+  : new T.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.2, envMapIntensity: 1.1 }));
 const glass = () => mat("glass", () => new T.MeshStandardMaterial({ color: 0x1b252b, roughness: 0.04, metalness: 0.1, envMapIntensity: 1.6 }));
 const rubber = () => mat("rubber", () => new T.MeshStandardMaterial({ color: 0x161514, roughness: 0.92 }));
 const plastic = () => mat("plastic", () => new T.MeshStandardMaterial({ color: 0x232322, roughness: 0.7 }));
