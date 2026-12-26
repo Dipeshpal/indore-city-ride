@@ -82,7 +82,7 @@ export function forgetLamps(tag) {
 
 export const lampsNear = (x, z, r) => [...lamps.values()].flat().filter((l) => l.y > 2.6 && Math.hypot(l.x - x, l.z - z) < r);
 
-export function daylight({ scene, sun, hemi, haze, offset, pool, select, changed, gloom = () => 0 }) {
+export function daylight({ gl, scene, sun, hemi, haze, offset, pool, select, changed, gloom = () => 0 }) {
   const asked = new URLSearchParams(location.search).get("time");
   let choice = asked, sky, baked, last = -Infinity;
   if (!TIMES[choice])
@@ -143,6 +143,26 @@ export function daylight({ scene, sun, hemi, haze, offset, pool, select, changed
     last = -Infinity;
   }
 
+  // The sky as it is now lights the city, with warm ground below the horizon.
+  // Filtering it takes a moment, so it is renewed only after a visible change.
+  const dome = new T.Scene(), seen = {},
+    soil = new T.Mesh(new T.SphereGeometry(1, 24, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new T.MeshBasicMaterial({ side: T.BackSide, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
+  let light = null;
+  function relight(height, grey, look) {
+    if (!sky || (light && Math.abs(height - seen.height) < 1.5 && Math.abs(grey - seen.grey) < 0.2 && (grey === seen.grey || (grey > 0 && grey < 1)))) return;
+    Object.assign(seen, { height, grey });
+    soil.material.color.set(0x8a6f56).multiplyScalar(0.55 * look.day).add(new T.Color(0xffb060).multiplyScalar(0.012 * look.night));
+    const air = new T.Mesh(sky.geometry, material), pmrem = new T.PMREMGenerator(gl), old = light;
+    air.frustumCulled = soil.frustumCulled = false;
+    air.renderOrder = -10;
+    dome.add(air, soil);
+    light = pmrem.fromScene(dome, 0, 0.1, 10);
+    pmrem.dispose();
+    dome.clear();
+    scene.environment = light.texture;
+    old?.dispose();
+  }
+
   // Lamp heads and the pools of light below them are instanced. A few real
   // lights move to the lamps nearest the rider.
   const heads = new T.InstancedMesh(new T.BoxGeometry(0.62, 0.09, 0.3),
@@ -161,11 +181,11 @@ export function daylight({ scene, sun, hemi, haze, offset, pool, select, changed
     scene.add(light);
   }
   scene.add(beam.target);
-  let sorted = -Infinity;
+  let sorted = -Infinity, near = [], high = 30;
   function arrange(x, z, now) {
     if (now - sorted < 400 && !moved) return;
     sorted = now;
-    const near = [...lamps.values()].flat().map((l) => ({ ...l, far: Math.hypot(l.x - x, l.z - z) })).filter((l) => l.far < 420).sort((a, b) => a.far * a.pull - b.far * b.pull);
+    near = [...lamps.values()].flat().map((l) => ({ ...l, far: Math.hypot(l.x - x, l.z - z) })).filter((l) => l.far < 420).sort((a, b) => a.far * a.pull - b.far * b.pull);
     if (moved || dark > 0) {
       let n = 0, m = 0;
       for (const l of near.slice(0, 900)) {
@@ -191,8 +211,8 @@ export function daylight({ scene, sun, hemi, haze, offset, pool, select, changed
       // Rain clouds: little sun, even light, and a haze as bright as the day.
       const bright = 0.05 + 0.95 * T.MathUtils.smoothstep(height, -8, 12), cloud = new T.Color(0x8b959b).multiplyScalar(bright);
       look.power *= 1 - 0.88 * grey;
-      look.fill += 0.3 * grey * bright;
-      look.env *= 1 - 0.2 * grey;
+      look.fill += 0.85 * grey * bright;
+      look.env *= 1 + 0.25 * grey;
       look.day *= 1 - 0.35 * grey;
       look.fog = new T.Color(look.fog).lerp(cloud, 0.85 * grey);
       look.sky = new T.Color(look.sky).lerp(new T.Color(0x93a0a8), 0.85 * grey);
@@ -219,12 +239,12 @@ export function daylight({ scene, sun, hemi, haze, offset, pool, select, changed
     u.night.value = look.night;
     u.horizon.value.copy(look.fog);
     u.real.value = Math.max(height, 3) * RAD;
-    if (baked) {
-      // three.js angles run the other way round from compass bearings.
-      u.turn.value = (baked.bearing - bearing) * RAD;
-      scene.environmentRotation.y = (baked.bearing - bearing) * RAD;
-    }
-    scene.environmentIntensity = look.env;
+    high = height;
+    // three.js angles run the other way round from compass bearings.
+    if (baked) u.turn.value = (baked.bearing - bearing) * RAD;
+    relight(height, grey, look);
+    // The picture of the sky already has the strength of the hour.
+    scene.environmentIntensity = Math.min(1.5, look.env / look.day);
     for (const [m, range] of glowing) shine(m, range);
     for (const light of [...lights, beam]) light.visible = dark > 0.15;
     puddles.visible = dark > 0.05;
@@ -235,6 +255,9 @@ export function daylight({ scene, sun, hemi, haze, offset, pool, select, changed
   return {
     photograph,
     get dark() { return dark; },
+    get height() { return high; },
+    // Street lamps, the nearest first.
+    get lamps() { return near; },
     refresh: () => (last = -Infinity),
     // Called every frame with the rider and the way the bike points.
     update(x, y, z, yaw, now, riding) {

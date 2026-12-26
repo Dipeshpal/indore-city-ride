@@ -52,7 +52,7 @@ export function life(scene, roosts) {
   }
   const o = new T.Object3D(), w = new T.Object3D();
 
-  return (cx, cy, cz, rx, rz, speed, time, dt, dark = 0) => {
+  const update = (cx, cy, cz, rx, rz, speed, time, dt, dark = 0) => {
     // Without sunlight there is no dust to see.
     sparkle.material.opacity = 0.35 * (1 - dark);
     // Wrap the dust box around the camera and let it drift.
@@ -120,6 +120,8 @@ export function life(scene, roosts) {
     pairs.instanceMatrix.needsUpdate = true;
     return wings;
   };
+  update.dust = sparkle;
+  return update;
 }
 
 function mergeTwo(a, b) {

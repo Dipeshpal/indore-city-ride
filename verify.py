@@ -107,6 +107,9 @@ with sync_playwright() as p:
  for(let k=0;k<900&&way.cruising;k++){pilot(.05,[]);way.update(x,z,k*.05,.05)}
  assert(way.cruising&&way.left<1050&&way.left>300,'auto-ride '+way.left);way.steer(false);[x,z,yaw,v]=from}
  way.stop()
+ // The sky lights the city, and the wheels raise dust that settles again.
+ assert(scene.environment?.isTexture,'light of the sky')
+ {const n=bits.alive();bits.emit('dust',x,0,z);assert(bits.alive()===n+1,'dust');bits.update(clock+9,400,60,airLight);assert(!bits.alive(),'dust settles');bits.update(clock,400,60,airLight)}
  // The auto tour sets off for a landmark by itself and stops with the directions.
  {const from=[x,z,yaw];[x,z]=[42,-45];await tourOn();assert(touring&&way.cruising,'auto tour');way.stop();way.steer(false);touring=null;[x,z,yaw]=from}
  // A delivery starts, and a jump on the map ends it.

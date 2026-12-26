@@ -14,10 +14,12 @@ using real Rajwada geometry. Compare against [game screenshots](../../../docs/vi
   always low and coarse pointers start at med. Low renders directly with ACES.
   Med/high use pmndrs postprocessing: RenderPass, half-res N8AO, then one
   EffectPass (bloom, ACES tone mapping, Grade, vignette, grain), then SMAA.
+- mirror.js, shafts.js and particles.js add reflections, light shafts and small
+  particles; HANDOFF.md says which quality level gets what.
 - atmosphere.js replaces the three fog chunks: exp2 haze thinned by height and
   tinted toward the sun. The sun direction is baked into the shader once.
-- ride.js loads assets/sky.hdr, clamps the sun disc, PMREMs it into
-  scene.environment and keeps the directional sun at `sunOffset`, which should
+- ride.js loads assets/sky.hdr and clamps the sun disc. daylight.js filters the
+  sky of the hour into scene.environment. ride.js keeps the directional sun at `sunOffset`, which should
   match the HDRI sun azimuth (south-east).
 - Every new runtime module, vendor file or asset folder must be added to build.cjs.
   Bare imports used by vendors resolve through the index.html import map.
