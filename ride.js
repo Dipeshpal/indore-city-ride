@@ -80,7 +80,7 @@ const r=city.r.concat(expansion.r).flatMap(([p,name,width])=>{
 // Set walls back from the widened MG Marg so its full width stays clear.
 {
   const mg = r.filter(([, name]) => name === "Mahatma Gandhi Marg").flatMap(([p]) => p.slice(1).map((q, k) => [p[k], q]));
-  const near = ([x, z]) => mg.some(([[ax, az], [bx, bz]]) => Math.min(Math.hypot(x - ax, z - az), Math.hypot(x - bx, z - bz)) < 400);
+  const near = ([x, z]) => mg.some(([[ax, az], [bx, bz]]) => (x - ax) ** 2 + (z - az) ** 2 < 160000 || (x - bx) ** 2 + (z - bz) ** 2 < 160000);
   for (const building of b) {
     // Split long walls first so their middles can be set back too.
     const points = building[0];
@@ -92,8 +92,11 @@ const r=city.r.concat(expansion.r).flatMap(([p,name,width])=>{
       dense.push(points[k]);
     }
     building[0] = dense;
+    // Only the stretches of road that come close to this building matter.
+    const xs = points.map((p) => p[0]), zs = points.map((p) => p[1]), x0 = Math.min(...xs) - 16, x1 = Math.max(...xs) + 16, z0 = Math.min(...zs) - 16, z1 = Math.max(...zs) + 16,
+      close = mg.filter(([[ax, az], [bx, bz]]) => Math.max(ax, bx) > x0 && Math.min(ax, bx) < x1 && Math.max(az, bz) > z0 && Math.min(az, bz) < z1);
     for (const pt of dense)
-      for (const [[ax, az], [bx, bz]] of mg) {
+      for (const [[ax, az], [bx, bz]] of close) {
         const dx = bx - ax, dz = bz - az, len = dx * dx + dz * dz;
         if (!len) continue;
         const t = Math.max(0, Math.min(1, ((pt[0] - ax) * dx + (pt[1] - az) * dz) / len)),
@@ -134,7 +137,7 @@ scene.background = new T.Color(0x9fb4c8);
 // Late-afternoon sky (Poly Haven kloppenheim_06_puresky, CC0). Its sun sits
 // south-east of the city like the directional light. Clamp the disc so bloom
 // stays a glow, then prefilter it once as the image-based light.
-const skyFile = new HDRLoader().loadAsync("assets/sky.hdr");
+const skyFile = new HDRLoader().loadAsync(tier === "high" ? "assets/sky.hdr" : "assets/sky_1k.hdr");
 function showSky(tex) {
   const data = tex.image.data, cap = T.DataUtils.toHalfFloat(48);
   // The middle of the brightest pixels is the photographed sun.
@@ -200,7 +203,7 @@ const layers = [
       }),
     };
   const sheet = (kind, srgb) => {
-    const tex = new T.TextureLoader().load(`assets/pbr/${name}_${kind}.jpg`);
+    const tex = new T.TextureLoader().load(tier === "high" ? `assets/pbr/${name}_${kind}.jpg` : `assets/pbr/1k/${name}_${kind}.webp`);
     tex.wrapS = tex.wrapT = T.RepeatWrapping;
     tex.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
     if (srgb) tex.colorSpace = T.SRGBColorSpace;
@@ -273,14 +276,17 @@ scene.add(sun, hemi);
 const vertices = [],
   colors = [],
   segments = [];
+const tints = new Map();
 function face(a, b, c, color) {
   if (stoneAuto) {
     const { s: sat, l } = new T.Color(color).getHSL({});
     paint(l < 0.2 || (sat < 0.3 && l > 0.68) ? PLASTER : STONE);
   }
-  vertices.push(...a, ...b, ...c);
-  const col = new T.Color(color);
-  for (let i = 0; i < 3; i++) colors.push(col.r, col.g, col.b);
+  vertices.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  let col = tints.get(color);
+  if (!col) tints.set(color, (col = new T.Color(color)));
+  const { r, g, b: blue } = col;
+  colors.push(r, g, blue, r, g, blue, r, g, blue);
 }
 function quad(a, b, c, d, col) {
   face(a, b, c, col);
@@ -997,9 +1003,9 @@ function batch(start, end) {
   // Leave out triangles collapsed to a line or a point. They have no normal,
   // so any pixel they touch is NaN, and bloom spreads that to a black frame.
   const solidFace = (t) => {
-    const [a, b, c, d, e, f, g, h, i] = vertices.slice(start + t * 9, start + t * 9 + 9).map(Math.fround),
-      ux = d - a, uy = e - b, uz = f - c, wx = g - a, wy = h - b, wz = i - c;
-    return Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) > 1e-6;
+    const k = start + t * 9, at = (i) => Math.fround(vertices[k + i]), a = at(0), b = at(1), c = at(2),
+      ux = at(3) - a, uy = at(4) - b, uz = at(5) - c, wx = at(6) - a, wy = at(7) - b, wz = at(8) - c;
+    return (uy * wz - uz * wy) ** 2 + (uz * wx - ux * wz) ** 2 + (ux * wy - uy * wx) ** 2 > 1e-12;
   };
   const order = [...owner.keys()].filter(solidFace).sort((a, b) => owner[a] - owner[b] || a - b),
     kept = order.length,
@@ -2069,7 +2075,7 @@ const audio = sound($("audio")),
     },
   });
 way.ended = () => tiffin.end();
-skyFile.then(showSky);
+const skyShown = skyFile.then(showSky);
 // Shops and homes light the old streets; two floodlights face the palace.
 for (const [X, Z] of [[25, -57], [25, -36]]) lamp("main", X, 6, Z, false, 0.25);
 for (const { x: X, z: Z, a, d, l, width } of segments)
@@ -2453,4 +2459,18 @@ function frame(now) {
   post.render(dt);
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+// Shaders are built side by side behind the title, for the light of this hour.
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+await Promise.race([skyShown.catch(() => {}), pause(4000)]);
+day.update(x, 1.6, z, yaw, performance.now(), true);
+gl.setRenderTarget(post.target || null);
+const built = gl.compileAsync(scene, cam);
+gl.setRenderTarget(null);
+await Promise.race([built, pause(8000)]);
+last = performance.now();
+requestAnimationFrame((now) => {
+  frame(now);
+  const splash = $("splash");
+  splash.classList.add("gone");
+  setTimeout(() => splash.remove(), 600);
+});

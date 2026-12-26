@@ -344,6 +344,14 @@ body>canvas.cursorIdle:last-child{cursor:none}
 .card small{display:block;color:#6a5645;letter-spacing:0;font-size:11.5px;font-weight:500;line-height:1.3}
 .seal{display:grid;place-items:center;text-align:center;width:58px;height:58px;box-sizing:border-box;padding:4px;border-radius:50%;border:2px dashed #cdb98f;color:#8f7a52;font-size:11.5px;font-weight:800;line-height:1.1}
 .got .seal,#stamped .seal{border:3px double #b8322a;color:#b8322a;transform:rotate(-11deg);background:#b8322a12}
+#splash{position:fixed;inset:0;z-index:50;display:grid;place-content:center;justify-items:center;gap:6px;background:radial-gradient(circle at 50% 42%,#1f4a45,#0d211f);text-align:center;transition:opacity .5s}
+#splash.gone{opacity:0;pointer-events:none}
+#splash svg{position:static;width:104px;height:104px;margin:0 0 12px;transform:none;animation:roll 1.5s linear infinite;will-change:transform}
+#splash b{font-size:26px}
+#splash span{color:#f2a93b;font-size:17px}
+#splash p{margin:8px 20px 0;color:#cfe0dc;font-weight:500}
+@keyframes roll{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#splash svg{animation:none}}
 #route{position:fixed;z-index:3;left:50%;bottom:150px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#0b2b26ee;border:1px solid #38e0a8;border-radius:16px;padding:7px 8px 7px 14px;white-space:nowrap;box-shadow:0 4px 16px #0006}
 #route[hidden]{display:none}
 #route b{color:#4ff0bc;font-size:22px;line-height:1}
@@ -363,6 +371,18 @@ body>canvas.cursorIdle:last-child{cursor:none}
       "postprocessing": "./node_modules/postprocessing/build/index.js",
       "three/examples/jsm/postprocessing/Pass.js": "./node_modules/three/examples/jsm/postprocessing/Pass.js"
     } }
+  </script>
+  <div id="splash" role="status">
+    <svg viewBox="-50 -50 100 100" width="104" aria-hidden="true"><circle r="44" fill="none" stroke="#f2a93b" stroke-width="5"/><circle r="38" fill="none" stroke="#f6ead0" stroke-width="1.5"/><path stroke="#f6ead0" stroke-width="1.3" d="M0-38V38M-38 0H38M-26.9-26.9 26.9 26.9M-26.9 26.9 26.9-26.9M-14.5-35.1 14.5 35.1M-35.1 14.5 35.1-14.5M-35.1-14.5 35.1 14.5M-14.5 35.1 14.5-35.1"/><circle r="6" fill="#f2a93b"/></svg>
+    <b>Indore City Ride</b><span lang="hi">इन्दौर की सैर</span><p id="splashText">Building the streets…</p>
+  </div>
+  <script>
+    addEventListener("unhandledrejection", failed);
+    addEventListener("error", failed, true);
+    function failed(e) {
+      const text = document.getElementById("splashText");
+      if (text && (e.type !== "error" || e.target === window || e.target.type === "module")) text.textContent = "The city could not be loaded. Check your connection and reload the page.";
+    }
   </script>
   <div id="locator"><i></i></div>
   <header>

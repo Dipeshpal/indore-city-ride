@@ -49,6 +49,12 @@ CONTRIBUTING.md and RAJWADA-DATA.md first. Verify local and remote state before 
 against a served `dist`, and `npm run build`. The full bake takes about four minutes and
 needs the packages listed in open_data.py. Run graphics-heavy checks one at a time.
 
+## Loading
+
+`npm run build` writes preload hints for every module, the data files and, on phones, the
+half-size textures and sky made by `textures.py`. The split must match `quality()` in
+post.js. The title screen stays until the main shaders are built (`compileAsync`).
+
 ## Open ideas
 
 - No usable outside view was found for White Church, Daly College, M.Y. Hospital, the High

@@ -71,3 +71,20 @@ fs.copyFileSync("node_modules/n8ao/dist/N8AO.js", "dist/vendor/N8AO.js");
 fs.copyFileSync("node_modules/n8ao/LICENSE", "dist/vendor/LICENSE-n8ao");
 
 fs.cpSync("credits", "dist/credits", {recursive:true});
+
+// Tell the browser about every file it needs at the start, so that they load
+// side by side instead of one after another. Phones take the small textures;
+// the split matches quality() in post.js.
+const phone = "(any-pointer: coarse), (max-width: 759px)",
+  hint = (href, how) => `  <link rel="${how ? "preload" : "modulepreload"}" href="${href}"${how ? ` ${how}` : ""} />`,
+  sheets = fs.readdirSync("assets/pbr/1k").map((file) => file.replace(".webp", "")),
+  hints = [
+    ...fs.readdirSync("dist").filter((file) => file.endsWith(".js")).map((file) => hint(file)),
+    ...["three.module.js", "three.core.js", "postprocessing.js", "N8AO.js", "HDRLoader.js", "Pass.js"].map((file) => hint("vendor/" + file)),
+    ...["city.json", "expansion.json", "base.json", "corrections.json", "tiles/index.json"].map((file) => hint(file, 'as="fetch" crossorigin')),
+    hint("assets/sky_1k.hdr", `as="fetch" crossorigin media="${phone}"`),
+    ...sheets.map((name) => hint(`assets/pbr/1k/${name}.webp`, `as="image" crossorigin fetchpriority="low" media="${phone}"`)),
+  ],
+  page = fs.readFileSync("dist/index.html", "utf8");
+// The import map has to come before the first module.
+fs.writeFileSync("dist/index.html", page.replace("</script>", ["</script>", ...hints].join("\n")));
