@@ -25,6 +25,7 @@ import * as chappan from "./chappan.js";
 import * as shrines from "./shrines.js";
 import * as junction from "./junction.js";
 import * as airport from "./airport.js";
+import * as zoo from "./zoo.js";
 import { railway } from "./railway.js";
 import { flyovers } from "./flyovers.js";
 import { roadsides } from "./roadsides.js";
@@ -349,7 +350,7 @@ const sectorOf = p => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
 let sector;
 const moved = new Set(sampled?.moved);
 // Places with models of their own, and the hand-built outlines they replace.
-const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines, junction, airport],
+const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines, junction, airport, zoo],
   remade = PLACES.flatMap((place) => place.REPLACES || []);
 for (const [points, levels, record] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
   const key = sectorOf(points);
@@ -1200,6 +1201,7 @@ const KNOWN = [
   [5255, -205, 75, "Bengali Square"], [4850, -1515, 34, "Khajrana Square"], [8310, -3130, 135, "Phoenix Citadel"], [-810, 1985, 100, "Lal Bagh Palace"],
   [-1748, 3090, 42, "Annapurna Temple"], [1220, -240, 42, "Gandhi Hall"], [2535, -700, 92, "Holkar Stadium"], [3045, -690, 50, "Chappan Dukan"],
   [-1352, -288, 18, "Bada Ganpati"], [-602, 187, 14, "Kanch Mandir"], [-5180, -1080, 150, "Indore Airport"],
+  [2345, 1570, 45, "Indore Zoo"], [2440, 1700, 95, "Indore Zoo"], [2600, 1880, 120, "Indore Zoo"], [2710, 2060, 130, "Indore Zoo"],
 ];
 // Time to the next train at the junction, for the street sign.
 function arrival() {
@@ -1219,6 +1221,7 @@ const VIEWS = {
   "Kanch Mandir": [-602, 181, 3.14],
   "Indore Junction": [1424, 134, -1.57],
   "Indore Airport": [-5212, -1141, 2.73],
+  "Indore Zoo": [2333, 1543, 2.67],
 };
 const destinations = document.createElement("optgroup");
 destinations.label = "Mapped shops";
@@ -1524,6 +1527,7 @@ const available = new Set(cityMap.tiles), waiting = [],
   trains = cityMap.railway && railway(scene, cityMap.railway, tileOf, { solid: smooth.solid, quad: smooth.quad, ring: smooth.ring, glass,
     warn: (X, Z) => crowd.events.push({ kind: "horn", strong: true, id: 7, x: X, z: Z }) }),
   planes = airport.flights(scene),
+  animals = zoo.animals(scene),
   // Close-up detail is drawn within this many metres of the rider.
   CLOSE = tier === "low" ? 90 : tier === "med" ? 130 : 190,
   sides = roadsides(scene, {
@@ -2375,6 +2379,7 @@ function frame(now) {
   yellowLine?.run(x, z, clock);
   trains?.run(x, z, clock, dt);
   planes(x, z, clock);
+  animals(x, z, clock);
   if (now - previousMap > 80) {
     map();
     previousMap = now;
