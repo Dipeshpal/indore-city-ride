@@ -1114,6 +1114,12 @@ let x,
   drag = null,
   released = 0;
 const canvas = gl.domElement;
+// With a mouse, the buttons step back while the rider is under way. They return
+// when the mouse moves, a button takes the focus or the bicycle stops.
+let calmFor = 0;
+const recall = () => { calmFor = 0; document.body.classList.remove("quiet"); };
+addEventListener("pointermove", recall);
+addEventListener("focusin", recall);
 let cursorTimer;
 function showCursor(){
   canvas.classList.remove("cursorIdle");
@@ -1649,6 +1655,8 @@ const available = new Set(cityMap.tiles), waiting = [],
   const groups = new Map(), trunks = [];
   for (const [list, kind] of [[greenery.trees, "trees"], [greenery.bushes, "bushes"]])
     for (const spot of list) {
+      const [atX, atZ] = kind === "trees" ? spot : [spot[0], spot[2]];
+      if (SCENES.some(({ bare }) => bare?.some((p) => contains(p, atX, atZ)))) continue;
       const key = Math.floor(spot[0] / 300);
       if (!groups.has(key)) groups.set(key, { trees: [], bushes: [] });
       groups.get(key)[kind].push(spot);
@@ -2549,6 +2557,8 @@ function frame(now) {
   yellowLine?.run(x, z, clock);
   trains?.run(x, z, clock, dt);
   shine(day.dark, clock);
+  calmFor = Math.abs(v) > 1.5 && !mobile.matches ? calmFor + dt : 0;
+  document.body.classList.toggle("quiet", calmFor > 2.5);
   way.update(x, z, clock, dt);
   tiffin.update(dt, x, z);
   nightMarket.run(x, z, clock, day.dark);

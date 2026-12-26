@@ -134,5 +134,7 @@ export const MODELS = [];
 export const SCENES = [
   { at: [3030, -700], draw: row(WEST, FOOD) },
   { at: [3060, -700], draw: row(EAST, SWEET) },
-  { at: [3046, -690], draw: plaza, trees: [[3055.5, -640, 9], [3051, -668, 8], [3046, -700, 8], [3041, -722, 9], [3059, -655, 7]] },
+  { at: [3046, -690], draw: plaza, trees: [[3055.5, -640, 9], [3051, -668, 8], [3046, -700, 8], [3041, -722, 9], [3059, -655, 7]],
+    // Nothing grows in front of the letters and the red gate.
+    bare: [[[3034, -600], [3082, -608], [3076, -640], [3034, -636]]] },
 ];

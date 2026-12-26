@@ -1,5 +1,6 @@
 import * as T from "./node_modules/three/build/three.module.js";
 import { sculptor } from "./monuments.js";
+import { dancer, dyed } from "./people.js";
 import { cladding } from "./vijaynagar.js";
 
 // Three of Indore's festivals, picked in the menu. On Makar Sankranti kites fly
@@ -82,27 +83,20 @@ export function festival({ scene, select, tier, lamps, clear, sound, note }) {
     stain.frustumCulled = false;
     scene.add(stain);
     kit.flush();
-    // Dancers: a body with raised arms, tinted by the powder on it.
-    const group = new T.Group(), figure = cladding(group, { roughness: 0.85 }), { oval, rod } = sculptor(figure.face, 8)(0, 0, 0, 0, 1);
-    for (const s of [-1, 1]) {
-      rod(0xb4b0c4, 0.085, [0.1 * s, 0.04, 0], [0.1 * s, 0.85, 0]);
-      rod(0xffffff, 0.06, [0.2 * s, 1.36, 0], [0.38 * s, 1.62, 0.06]);
-      rod(0xb07a5a, 0.05, [0.38 * s, 1.62, 0.06], [0.3 * s, 1.98, 0.1]);
-    }
-    oval(0xffffff, 0, 1.12, 0, 0.21, 0.34, 0.14);
-    oval(0xb07a5a, 0, 1.6, 0, 0.11, 0.14, 0.12);
-    oval(0x40343a, 0, 1.67, -0.02, 0.12, 0.1, 0.125);
-    figure.flush();
-    const mesh = group.children[0], people = [];
+    // Dancers, tinted by the powder on them.
+    const people = [];
     for (let i = 0; i < 400 && people.length < { low: 36, med: 60, high: 90 }[tier]; i++) {
       const [x, , z] = spots[i % spots.length], a = Math.random() * 6.28, r = 3.6 + Math.random() * 8, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r;
-      if (clear(X, Z, 0.5) && !people.some((p) => Math.hypot(p.x - X, p.z - Z) < 0.8) && bodies.every((b) => b.kind !== "car" || Math.hypot(b.x - X, b.z - Z) > 2)) people.push({ x: X, z: Z, a: Math.atan2(x - X, z - Z), i });
+      if (clear(X, Z, 0.5) && !people.some((p) => Math.hypot(p.x - X, p.z - Z) < 0.8) && bodies.every((b) => b.kind !== "car" || Math.hypot(b.x - X, b.z - Z) > 2)) people.push({ x: X, z: Z, a: Math.atan2(X - x, Z - z), i });
     }
-    const crowd = new T.InstancedMesh(mesh.geometry, mesh.material, people.length);
-    people.forEach((p, i) => crowd.setColorAt(i, hex(COLORS[i % 6]).lerp(hex(0xffffff), 0.05 + 0.35 * Math.random())));
-    crowd.castShadow = true;
-    crowd.frustumCulled = false;
-    scene.add(crowd);
+    const looks = [0, 1, 2, 3, 5, 8].map((i, k, all) => {
+      const own = people.filter((_, j) => j % all.length === k), crowd = new T.InstancedMesh(dancer(i), dyed, own.length);
+      own.forEach((p, j) => crowd.setColorAt(j, hex(COLORS[(j + k) % 6]).lerp(hex(0xffffff), 0.25 + 0.45 * Math.random())));
+      crowd.castShadow = true;
+      crowd.frustumCulled = false;
+      scene.add(crowd);
+      return [crowd, own];
+    });
     for (const p of people) bodies.push({ id: 9000 + bodies.length, x: p.x, z: p.z, dx: 0, dz: 1, width: 0.5, length: 0.5, speed: 0, kind: "person", walk: true });
     // Powder: plumes from the blowers and handfuls thrown in the crowd.
     const plume = { low: 320, med: 700, high: 1300 }[tier], n = plume * spots.length + 6 * people.length, position = new Float32Array(n * 3), push = new Float32Array(n * 4), seed = new Float32Array(n * 2);
@@ -135,12 +129,15 @@ export function festival({ scene, select, tier, lamps, clear, sound, note }) {
       run(clock, dark) {
         powder.material.uniforms.clock.value = clock;
         powder.material.uniforms.dark.value = stain.material.uniforms.dark.value = dark;
-        people.forEach((p, i) => {
-          const beat = (clock / (BEAT * 4)) * Math.PI + (i % 5) * 0.12;
-          matrix.compose(place.set(p.x + 0.12 * Math.sin(beat * 0.5 + i), 0.05 + 0.13 * Math.abs(Math.sin(beat)), p.z), q.setFromAxisAngle(up, p.a + 0.5 * Math.sin(beat * 0.5 + i)), one);
-          crowd.setMatrixAt(i, matrix);
-        });
-        crowd.instanceMatrix.needsUpdate = true;
+        for (const [crowd, own] of looks) {
+          own.forEach((p, j) => {
+            const i = p.i;
+            const beat = (clock / (BEAT * 4)) * Math.PI + (i % 5) * 0.12;
+            matrix.compose(place.set(p.x + 0.12 * Math.sin(beat * 0.5 + i), 0.05 + 0.13 * Math.abs(Math.sin(beat)), p.z), q.setFromAxisAngle(up, p.a + 0.5 * Math.sin(beat * 0.5 + i)), one);
+            crowd.setMatrixAt(j, matrix);
+          });
+          crowd.instanceMatrix.needsUpdate = true;
+        }
       },
     };
   }

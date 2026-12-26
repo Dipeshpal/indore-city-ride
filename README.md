@@ -8,8 +8,9 @@ All pictures are from the game.
 <tr><td><img src="docs/views/rajwada.jpg" alt="Rajwada" width="280"><br>Rajwada</td><td><img src="docs/views/rajwada-night.jpg" alt="Rajwada after dark" width="280"><br>Rajwada after dark</td><td><img src="docs/views/gair.jpg" alt="Rangpanchami Gair" width="280"><br>Rangpanchami Gair</td></tr>
 <tr><td><img src="docs/views/sarafa.jpg" alt="Sarafa night market" width="280"><br>Sarafa night market</td><td><img src="docs/views/khajrana.jpg" alt="Khajrana Ganesh Temple" width="280"><br>Khajrana Ganesh Temple</td><td><img src="docs/views/lalbagh.jpg" alt="Lal Bagh Palace" width="280"><br>Lal Bagh Palace</td></tr>
 <tr><td><img src="docs/views/temple.jpg" alt="Ranjeet Hanuman Temple" width="280"><br>Ranjeet Hanuman Temple</td><td><img src="docs/views/chappan.jpg" alt="Chappan Dukan" width="280"><br>Chappan Dukan</td><td><img src="docs/views/annapurna.jpg" alt="Annapurna Temple" width="280"><br>Annapurna Temple</td></tr>
-<tr><td><img src="docs/views/stadium.jpg" alt="Holkar Stadium" width="280"><br>Holkar Stadium</td><td><img src="docs/views/junction.jpg" alt="Indore Junction" width="280"><br>Indore Junction</td><td><img src="docs/views/citadel.jpg" alt="Phoenix Citadel" width="280"><br>Phoenix Citadel</td></tr>
+<tr><td><img src="docs/views/stadium.jpg" alt="Holkar Stadium" width="280"><br>Holkar Stadium</td><td><img src="docs/views/citadel.jpg" alt="Phoenix Citadel" width="280"><br>Phoenix Citadel</td></tr>
 <tr><td><img src="docs/views/fountain.jpg" alt="Regional Park" width="280"><br>Regional Park</td><td><img src="docs/views/diwali.jpg" alt="Diwali on MG Marg" width="280"><br>Diwali on MG Marg</td><td><img src="docs/views/monsoon.jpg" alt="Monsoon at Regal" width="280"><br>Monsoon at Regal</td></tr>
+<tr><td><img src="docs/views/bijasan.jpg" alt="Stalls at Bijasan Tekri" width="280"><br>Stalls at Bijasan Tekri</td><td><img src="docs/views/kites.jpg" alt="Makar Sankranti at the Chhatris" width="280"><br>Makar Sankranti at the Chhatris</td><td><img src="docs/views/junction.jpg" alt="Indore Junction" width="280"><br>Indore Junction</td></tr>
 </table>
 
 Run `npm ci` and `npm start` with Node and Python 3 installed. Open http://127.0.0.1:5185. The local server serves Three.js from node_modules.
@@ -20,6 +21,7 @@ Start tour takes you from Sarafa to Palasia via Rajwada, Krishnapura Chhatris, M
 
 - WASD or arrows to ride. Space brakes. The default limit is 60 km/h. Hold W or the up arrow to accelerate. Shift boosts to 100 km/h. Steering or pedalling takes over from the tour.
 - Drag to look around. On touch screens a sideways swipe drags the scene, and the view follows your finger up and down. Release for automatic centering or press C. V cycles through full bike, aerial and first person. R returns to Rajwada.
+- With a mouse, the buttons fade while you ride and come back when you move it.
 - Click the map or press M for the full route. North is up. Gold indicates the tour and mint marks your heading.
 - Press B for the bicycle bell. Engines, horns, voices and birds sound from where they are. Sound starts on interaction and can be muted.
 - Press T for live Indian radio and N for the next station. The list comes from the free Radio Browser directory. Nothing is requested until the radio is turned on; then your browser contacts the directory and the station.
