@@ -21,6 +21,7 @@ for (const name of [
   "airport.js",
   "zoo.js",
   "museum.js",
+  "park.js",
   "officer.js",
   "passport.js",
   "weather.js",

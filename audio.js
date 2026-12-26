@@ -210,7 +210,10 @@ export function sound(button) {
     for (const e of events)
       if (e.kind === "horn") honk(e, me, 0.4);
       else if (e.kind === "thunder") for (const [freq, long, level] of [[70, 3.6, 2.4], [130, 2.2, 1.1], [420, 0.7, 0.25]]) burst(freq, long, level, e.after, 0.5);
-      else shout(placed(e.strong ? 0.4 : 0.24, e.x, e.z, me, 9), [125, 210, 150, 235][e.id % 4], e.strong);
+      else if (e.kind === "flute") {
+        const out = placed(0.5, e.x, e.z, me, 45);
+        for (const [times, level] of [[1, 0.2], [2, 0.07], [3, 0.025]]) note(e.hz * times, 1.3 / times, level, 0, out);
+      } else shout(placed(e.strong ? 0.4 : 0.24, e.x, e.z, me, 9), [125, 210, 150, 235][e.id % 4], e.strong);
     // Someone is always honking somewhere.
     if (t > nextHonk) {
       nextHonk = t + 5 + Math.random() * 11;

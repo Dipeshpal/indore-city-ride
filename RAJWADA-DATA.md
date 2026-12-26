@@ -151,6 +151,21 @@ The real airfield is closed to the public; the game leaves it open to riders.
 | Sculptures | Map label "Open Air Display" | | Free shapes, not copies of pieces in the collection. Their number and places are invented |
 | Boundary wall | None | The panorama shows a temporary metal fence | A low wall stands there instead |
 
+## Regional Park
+
+`park.js` draws the park on Pipliyapala lake. The lake, paths and buildings are mapped. Viewed on 26 December 2026; no imagery is stored.
+
+| Subject | Source and date | Read from the photo | Uncertain |
+|---|---|---|---|
+| Painted wall | Panorama at 22.67885, 75.85580 (October 2025) | Orange, yellow, green, pink and blue bands, red coping, barred openings in coloured frames, lettering about Swachh Survekshan | Length and spacing. The words are our own |
+| Entrance | Aerial photo | Leaf-shaped shade sail with ribs, zigzag paving, pink building | Heights, name board |
+| Walk and plaza | Aerial photo, mapped path | Framed pools and beds beside the path, squares laid cornerwise, small shelters | Depth of the pools, shape of the shelters |
+| Maze | Aerial photo | Squares inside each other, east of the walk | Gaps and hedge height are invented. There is a way to the middle |
+| Musical fountain | Map label, aerial photo | Brick court, long roofed stand on its west side | Basin, jets, colours and tune are invented |
+| Boating | Map label "Park with boating" | | Landing, ticket hut and swan boats are invented |
+
+The channel round the fountain, the northern garden and the nursery are not modelled.
+
 ## Sarafa at night
 
 `sarafa.js` sets up the food stalls after dark. Dishes, pans and piles follow Commons photos `Sarafa Galli, Indore.jpg`, `Stall at Sarafa Bajar.jpg`, `Street food shop.jpg` (February 2025), `Jaleba.jpg` and `Malpua and mama bati.jpg` (2015). Boards name dishes only, no vendors. The number, order and place of the stalls are free.
