@@ -107,6 +107,8 @@ with sync_playwright() as p:
  for(let k=0;k<900&&way.cruising;k++){pilot(.05,[]);way.update(x,z,k*.05,.05)}
  assert(way.cruising&&way.left<1050&&way.left>300,'auto-ride '+way.left);way.steer(false);[x,z,yaw,v]=from}
  way.stop()
+ // The auto tour sets off for a landmark by itself and stops with the directions.
+ {const from=[x,z,yaw];[x,z]=[42,-45];await tourOn();assert(touring&&way.cruising,'auto tour');way.stop();way.steer(false);touring=null;[x,z,yaw]=from}
  // A delivery starts, and a jump on the map ends it.
  $('deliver').click()
  for(let k=0;k<200&&!way.line;k++)await new Promise(r=>setTimeout(r,20))

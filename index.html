@@ -349,7 +349,8 @@ body>canvas.cursorIdle:last-child{cursor:none}
 #passport p{margin:0;padding:0 18px 10px;font-weight:500;font-size:13px;line-height:1.4}
 #passport button{background:#8a2a1c;border:0;border-radius:11px;color:#fff;padding:8px 12px;min-height:36px;font-size:13px}
 #passport button:hover{background:#b8402c;color:#fff}
-#passport .lucky{margin-left:auto;margin-right:10px;min-height:44px;background:#d98a1c}
+#passport .extras{display:flex;gap:8px;padding:0 18px 10px}
+#passport .lucky{min-height:44px;background:#b5690f}
 #passport .close{width:44px;height:44px;padding:0;font-size:22px;border-radius:50%}
 .stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:9px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:2px 18px 18px}
 .card{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;background:#fffaf0;border:1px solid #dcc9a4;border-radius:14px;padding:8px 10px}
@@ -386,7 +387,7 @@ body.quiet :is(#settings,#credits,footer){opacity:0;pointer-events:none}
 #stamped{position:fixed;z-index:9;left:50%;top:max(9%,58px);transform:translateX(-50%);display:flex;gap:12px;align-items:center;background:#f6ead0;color:#2a1c14;border-radius:16px;padding:9px 18px 9px 10px;max-width:86vw;box-shadow:0 8px 30px #0008;pointer-events:none;animation:stampIn .45s cubic-bezier(.2,1.6,.4,1)}
 @keyframes stampIn{from{transform:translateX(-50%) scale(1.5);opacity:0}}
 @media(prefers-reduced-motion:reduce){#stamped{animation:none}}
-@media(max-height:420px){#passport header{padding:7px 14px 0}#passport h2{font-size:17px}#passport p{padding:0 14px 6px;font-size:12px}.stamps{padding:0 14px 12px}}
+@media(max-height:420px){#passport header{padding:7px 14px 0}#passport h2{font-size:17px}#passport p{padding:0 14px 6px;font-size:12px}#passport .extras{padding:0 14px 8px}.stamps{padding:0 14px 12px}}
 </style>
   <script type="importmap">
     { "imports": {
