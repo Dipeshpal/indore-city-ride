@@ -119,6 +119,7 @@ FAMOUS = {
     "Geeta Bhawan": "geeta bhawan",
     "Gandhi Hall": "^gandhi hall$",
     "Kanch Mandir": "^kanch mandir$",
+    "Central Museum": "^central museum",
 }
 # The shop directory puts other places under these names.
 MAPPED = {"Annapurna Temple"}

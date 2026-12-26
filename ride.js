@@ -26,6 +26,7 @@ import * as shrines from "./shrines.js";
 import * as junction from "./junction.js";
 import * as airport from "./airport.js";
 import * as zoo from "./zoo.js";
+import * as museum from "./museum.js";
 import * as police from "./officer.js";
 import { railway } from "./railway.js";
 import { passport, PLACES as STAMPS } from "./passport.js";
@@ -357,7 +358,7 @@ const sectorOf = p => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
 let sector;
 const moved = new Set(sampled?.moved);
 // Places with models of their own, and the hand-built outlines they replace.
-const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines, junction, airport, zoo, police],
+const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines, junction, airport, zoo, police, museum],
   remade = PLACES.flatMap((place) => place.REPLACES || []);
 for (const [points, levels, record] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
   const key = sectorOf(points);
@@ -1208,7 +1209,7 @@ cityMap.areas.forEach(([, , name], i) => across.append(new Option(name, "area-" 
 const KNOWN = [
   [5255, -205, 75, "Bengali Square"], [4850, -1515, 34, "Khajrana Square"], [8310, -3130, 135, "Phoenix Citadel"], [-810, 1985, 100, "Lal Bagh Palace"],
   [-1748, 3090, 42, "Annapurna Temple"], [1220, -240, 42, "Gandhi Hall"], [2535, -700, 92, "Holkar Stadium"], [3045, -690, 50, "Chappan Dukan"],
-  [-1352, -288, 18, "Bada Ganpati"], [-602, 187, 14, "Kanch Mandir"], [-5180, -1080, 150, "Indore Airport"],
+  [-1352, -288, 18, "Bada Ganpati"], [-602, 187, 14, "Kanch Mandir"], [2488, 1408, 34, "Central Museum"], [-5180, -1080, 150, "Indore Airport"],
   [2345, 1570, 45, "Indore Zoo"], [2440, 1700, 95, "Indore Zoo"], [2600, 1880, 120, "Indore Zoo"], [2710, 2060, 130, "Indore Zoo"],
 ];
 // Time to the next train at the junction, for the street sign.
@@ -1231,6 +1232,7 @@ const VIEWS = {
   "Indore Junction": [1424, 134, -1.57],
   "Indore Airport": [-5212, -1141, 2.73],
   "Indore Zoo": [2333, 1543, 2.67],
+  "Central Museum": [2464, 1391, 1.6],
 };
 const destinations = document.createElement("optgroup");
 destinations.label = "Mapped shops";
