@@ -1091,6 +1091,8 @@ let x,
   mode = 0,
   look = 0,
   tilt = 0,
+  // On arrival at a landmark the view is raised, and sinks as the rider sets off.
+  gaze = 0,
   drag = null,
   released = 0;
 const canvas = gl.domElement;
@@ -1184,7 +1186,7 @@ function spawn(X = 42.25, Z = -45.54, A = -1.535) {
     $("walk").textContent = "Park & walk";
     $("bike").style.display = mode ? "none" : "";
   }
-  look = tilt = 0;
+  look = tilt = gaze = 0;
   aloft = null;
   stand();
   x = X;
@@ -1258,7 +1260,7 @@ $("jump").onchange = (e) => {
     drop(X,Z);
   } else if (id.startsWith("area-")) {
     const [X,Z,name]=cityMap.areas[Number(id.slice(5))],view=VIEWS[name];
-    if(view)arrive(view[0],view[1]).then((ok)=>{if(ok){spawn(...view);note(name)}});
+    if(view)arrive(view[0],view[1]).then((ok)=>{if(ok){spawn(...view);gaze=.17;note(name)}});
     else drop(X,Z);
   } else if (id) spawn(...starts[id]);
   e.target.value = "";
@@ -2359,6 +2361,7 @@ function frame(now) {
     look *= Math.exp(-elapsed * 5);
     tilt *= Math.exp(-elapsed * 5);
   }
+  gaze *= Math.exp((-Math.abs(v) * dt) / 14);
   const heading = yaw + look + (mode === 1 ? 0.29 : 0),
     // Ease the wheels up a kerb instead of jumping it.
     height = onDeck(x, z)?.h || ground(x, z) + (kerb += (sides.lift(x, z) - kerb) * (1 - Math.exp(-dt * 16))),
@@ -2370,7 +2373,7 @@ function frame(now) {
   const angle = air
     ? -0.95
     : chase
-      ? T.MathUtils.clamp(-0.275 + tilt + spires * 0.27, -1, 0.6)
+      ? T.MathUtils.clamp(-0.275 + tilt + Math.max(gaze, spires * 0.27), -1, 0.6)
       : 0.035 +
         0.255 *
           (1 - T.MathUtils.smoothstep(Math.hypot(x - 2420, z + 427), 8, 50)) *
@@ -2384,6 +2387,7 @@ function frame(now) {
         0.435 *
           (1 - T.MathUtils.smoothstep(nearGate, 6, 22)) *
           Math.max(0, -Math.sin(heading)) +
+        gaze * 0.6 +
         tilt;
   const reach = walking ? 2.7 : 3.65;
   // Looking down, the camera rises over the rider. Looking up, it stays where
