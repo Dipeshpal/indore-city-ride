@@ -40,6 +40,7 @@ for (const name of [
   "audio.js",
   "frontages.js",
   "street.js",
+  "people.js",
   "landmarks.js",
 ]) {
   const source = fs
