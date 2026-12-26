@@ -97,6 +97,10 @@ with sync_playwright() as p:
  assert(await arrive(5480,-1415),'temple loads')
  assert(rideable(5480,-1415)&&!rideable(5456,-1472)&&walkable(5455,-1470.5),'temple hall is walk-only')
  assert(sides.lift(5455,-1470.5)===.48,'temple floor')
+ // Directions over the road graph.
+ await way.to('Gandhi Hall',1220,-238,40,()=>[42,-45])
+ assert(way.line&&way.goal.name==='Gandhi Hall','directions')
+ way.stop()
  // Zoo animals and aircraft move without errors.
  animals(2600,1880,5)
  for(let c=0;c<60;c+=.5)assert(dancer(2070,-327,c,.05),'officer dances')

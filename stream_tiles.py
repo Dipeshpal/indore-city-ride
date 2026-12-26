@@ -27,6 +27,8 @@ Output
 - base.json: storeys, styles and roofs for the hand-built map's buildings, and
   "moved", the ones that tiles draw instead.
 
+- routes.json: main roads as a graph, see save_routes.
+
 Derived from OpenStreetMap and Overture, so ODbL 1.0.
 """
 
@@ -319,6 +321,52 @@ def aside(path, width, decks):
                 points.append((round(p.x, 1), round(p.y, 1)))
         line = LineString(points) if moved else line
     return [tuple(p) for p in line.coords] if moved else path
+
+
+def save_routes():
+    """routes.json: main roads as a graph for finding the way. "n" holds corner
+    points x, z of junctions in metres, flattened; "e" the roads between them,
+    [from, to, 1 if one way, points between x, z ...]."""
+    box = f"{SOUTH},{WEST},{NORTH},{EAST}"
+    ways = [w for w in overpass("roads.json", f'[out:json][timeout:180];way["highway"]({box});out tags geom;')
+            if WIDTHS.get(w["tags"]["highway"], 5) >= 7 or w["tags"]["highway"] in ("unclassified", "residential") and w["tags"].get("name")]
+    paths = []
+    for way in ways:
+        path = [tuple(round(v, 1) for v in project(p["lon"], p["lat"])) for p in way["geometry"] if p]
+        single = way["tags"].get("oneway") in ("yes", "-1") or way["tags"].get("junction") == "roundabout"
+        paths.append((path[::-1] if way["tags"].get("oneway") == "-1" else path, int(single)))
+    used = defaultdict(int)
+    for path, _ in paths:
+        for i, p in enumerate(path):
+            used[p] += 2 if i in (0, len(path) - 1) else 1
+    links, edges = defaultdict(set), []
+    for path, single in paths:
+        start = 0
+        for i in range(1, len(path)):
+            if used[path[i]] > 1:
+                run = path[start : i + 1]
+                if run[0] != run[-1]:
+                    edges.append((run, single))
+                    links[run[0]].add(run[-1])
+                    links[run[-1]].add(run[0])
+                start = i
+    # Only the connected network counts.
+    best, seen = set(), set()
+    for node in links:
+        if node in seen:
+            continue
+        part, stack = {node}, [node]
+        while stack:
+            for other in links[stack.pop()] - part:
+                part.add(other)
+                stack.append(other)
+        seen |= part
+        best = max(best, part, key=len)
+    nodes = {p: i for i, p in enumerate(sorted(best))}
+    flat = [[nodes[run[0]], nodes[run[-1]], single, *(round(v) for p in LineString(run).simplify(2).coords[1:-1] for v in p)]
+            for run, single in edges if run[0] in nodes]
+    save("routes.json", {"n": [round(v) for p in nodes for v in p], "e": flat})
+    print("routes", len(nodes), "junctions,", len(flat), "roads,", Path("routes.json").stat().st_size // 1024, "kB")
 
 
 def rise(deck, s):
@@ -903,4 +951,5 @@ def build():
 
 
 if __name__ == "__main__":
+    save_routes()
     build()

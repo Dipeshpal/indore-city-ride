@@ -32,6 +32,7 @@ import { passport } from "./passport.js";
 import { weather, sky as weatherNow } from "./weather.js";
 import { illuminate, shine } from "./floodlight.js";
 import { bazaar } from "./sarafa.js";
+import { navigator as pathfinder } from "./navigate.js";
 import { flyovers } from "./flyovers.js";
 import { roadsides } from "./roadsides.js";
 import { install } from "./install.js";
@@ -1249,6 +1250,7 @@ $("jump").onchange = (e) => {
 };
 $("tour").onclick = () => {
   if (tour) return stop();
+  way.stop();
   spawn(...starts.market);
   distance = 0;
   palacePause = 5;
@@ -1542,6 +1544,7 @@ const available = new Set(cityMap.tiles), waiting = [],
   animals = zoo.animals(scene),
   dancer = police.officer(scene),
   nightMarket = bazaar(scene, sarafa, signboards, lamp),
+  way = pathfinder({ scene, banner: $("route"), note, height: (X, Z) => (aloft && overpass.at(aloft, X, Z)?.h) || ground(X, Z) }),
   // Close-up detail is drawn within this many metres of the rider.
   CLOSE = tier === "low" ? 90 : tier === "med" ? 130 : 190,
   sides = roadsides(scene, {
@@ -1958,6 +1961,7 @@ function map() {
   const sets = [["#456560", 1.6, cityLines]];
   for (const tile of streamed.values()) if (tile.lanes) sets.push(["#536d69", 1, tile.lanes]);
   sets.push(["#7d8a8c", 1.6, railPath], ["#e3b63a", 2.4, metroPath]);
+  if (way.line) sets.push(["#4ff0bc", 4, [[7, way.line]]]);
   for (const [color, thin, lines] of sets) {
     ctx.strokeStyle = color;
     for (const [width, line] of lines) {
@@ -2030,6 +2034,7 @@ const audio = sound($("audio")),
   stampBook = passport({
     button: $("stamps"), panel: $("passport"), toast: $("stamped"),
     pause: () => (setMenu(false), releaseControls()),
+    ride: (name, X, Z, r) => way.to(name, X, Z, r, () => [x, z]),
     go(name, X, Z) {
       const stop = [...$("jump").options].find((o) => o.value && (o.value === SHORT[name] || o.textContent === name));
       if (!stop) return drop(X, Z);
@@ -2412,6 +2417,7 @@ function frame(now) {
   yellowLine?.run(x, z, clock);
   trains?.run(x, z, clock, dt);
   shine(day.dark, clock);
+  way.update(x, z, clock, dt);
   nightMarket.run(x, z, clock, day.dark);
   climate.update(cam.position, ground(x, z), !aloft && ((overpass.find(x, z)?.h ?? 0) > 4 || insidePalace(x, z, -46.4) || mandir(x, z)), clock, dt, day.dark);
   planes(x, z, clock);

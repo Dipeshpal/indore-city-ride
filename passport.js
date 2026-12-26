@@ -29,7 +29,7 @@ const KEY = "ride-stamps",
     ["Indore Airport", "विमानतल", -5180, -1090, 170, "See a plane land over the city"],
   ];
 
-export function passport({ button, panel, toast, go, pause }) {
+export function passport({ button, panel, toast, go, ride, pause }) {
   let book = { stamps: {}, metres: 0 }, open = false, last = null, since = 0, saved = 0, timer;
   try {
     const old = JSON.parse(localStorage.getItem(KEY));
@@ -46,14 +46,18 @@ export function passport({ button, panel, toast, go, pause }) {
   const label = () => (button.textContent = `Stamps ${count()}/${PLACES.length}`);
   function draw() {
     const grid = make("div", "stamps");
-    for (const [name, hindi, x, z, , about] of PLACES) {
-      const when = book.stamps[name], card = make("div", when ? "card got" : "card"), text = make("div"), visit = make("button", "", when ? "Again" : "Go");
+    for (const [name, hindi, x, z, r, about] of PLACES) {
+      const when = book.stamps[name], card = make("div", when ? "card got" : "card"), text = make("div"), both = make("div", "two"), way = make("button", "", "Ride"), visit = make("button", "jump", "Jump");
       const seal = make("span", "seal", hindi);
       seal.lang = "hi";
       text.append(make("strong", "", name), make("small", "", when ? `Stamped ${new Date(when).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : about));
+      way.setAttribute("aria-label", "Ride to " + name);
+      way.title = "Directions from where you are";
+      way.onclick = () => (show(false), ride(name, x, z, Math.min(r * 0.8, 70)));
       visit.setAttribute("aria-label", "Go to " + name);
       visit.onclick = () => (show(false), go(name, x, z));
-      card.append(seal, text, visit);
+      both.append(way, visit);
+      card.append(seal, text, both);
       grid.append(card);
     }
     const close = make("button", "close", "×"), head = make("header"), n = count();
@@ -62,7 +66,7 @@ export function passport({ button, panel, toast, go, pause }) {
     head.append(make("h2", "", "Indore Darshan"), close);
     panel.replaceChildren(head, make("p", "", n === PLACES.length
       ? `All ${n} stamps collected, ${(book.metres / 1000).toFixed(1)} km ridden. You have seen Indore!`
-      : `${n} of ${PLACES.length} stamps · ${(book.metres / 1000).toFixed(1)} km ridden. Ride a little way at a place to collect its stamp.`), grid);
+      : `${n} of ${PLACES.length} stamps · ${(book.metres / 1000).toFixed(1)} km ridden. Ride there with directions, or jump and ride a little way, to collect a stamp.`), grid);
   }
   function show(on = !open) {
     open = on;
