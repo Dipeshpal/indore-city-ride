@@ -1278,7 +1278,8 @@ const VIEWS = {
   "Chappan Dukan": [3050, -619, 0],
   "Bada Ganpati": [-1364, -290, 1.6],
   "Holkar Stadium": [2592, -688, -1.77],
-  "Gandhi Hall": [1219.8, -215, 0],
+  "Gandhi Hall": [1210.5, -213, 0.3],
+  "C21 Mall": [3950.5, -2894, 1.83],
   "Kanch Mandir": [-602, 181, 3.14],
   "Indore Junction": [1424, 134, -1.57],
   "Indore Airport": [-5212, -1141, 2.73],
@@ -1303,7 +1304,10 @@ $("jump").onchange = (e) => {
     const [X,Z,name]=cityMap.areas[Number(id.slice(5))],view=VIEWS[name];
     if(view)arrive(view[0],view[1]).then((ok)=>{if(ok){spawn(...view);gaze=.17;note(name)}});
     else drop(X,Z);
-  } else if (id) spawn(...starts[id]);
+  } else if (id) {
+    spawn(...starts[id]);
+    gaze = 0.17;
+  }
   e.target.value = "";
 };
 $("tour").onclick = () => {
