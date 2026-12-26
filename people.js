@@ -3,9 +3,10 @@ import * as T from "./node_modules/three/build/three.module.js";
 // People in the street. Each one is six meshes with painted vertices: head,
 // body, two arms and two legs, so a crowd stays cheap to draw. They face -z.
 export const dyed = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: T.DoubleSide });
-const ball = new T.SphereGeometry(1, 14, 10).toNonIndexed(), cube = new T.BoxGeometry().toNonIndexed(), pipe = new T.CylinderGeometry(1, 1, 1, 9).toNonIndexed(),
+// Heads and chests are round up close; hands, bangles and buttons need few faces.
+const round = new T.SphereGeometry(1, 12, 8).toNonIndexed(), ball = new T.SphereGeometry(1, 8, 5).toNonIndexed(), cube = new T.BoxGeometry().toNonIndexed(), pipe = new T.CylinderGeometry(1, 1, 1, 7).toNonIndexed(),
   // Skirts and tunics: open cones, narrow end up. The share is top to hem.
-  flare = (share) => new T.CylinderGeometry(share, 1, 1, 16, 1, true).toNonIndexed(), WIDE = flare(0.56), SLIM = flare(0.76),
+  flare = (share) => new T.CylinderGeometry(share, 1, 1, 12, 1, true).toNonIndexed(), WIDE = flare(0.56), SLIM = flare(0.76),
   SKINS = [0x8b4d31, 0xb87550, 0xd39468, 0x6d3b2a, 0xa9613f, 0xc5825b], HAIRS = [0x161718, 0x241a16, 0x33241b, 0x171d25],
   SHIRTS = [0xc64d37, 0x34689f, 0xd9a02a, 0x158175, 0xeadfcd, 0x7d4666, 0x5a7d9a, 0x8a9a5a], TROUSERS = [0x232a33, 0x3b3f47, 0x5a5146, 0x2c3a55],
   // Saree or suit, and its border or scarf.
@@ -53,9 +54,9 @@ function figure(i) {
   const { head, body, arms, legs } = parts;
 
   // Head, modelled facing +z and turned round by the walk.
-  put(head, ball, skin, 0, 0, 0, 0.122, 0.165, 0.132);
+  put(head, round, skin, 0, 0, 0, 0.122, 0.165, 0.132);
   put(head, pipe, skin, 0, -0.19, -0.01, 0.052, 0.14, 0.052);
-  put(head, ball, hair, 0, 0.075, -0.022, 0.134, 0.118, 0.137);
+  put(head, round, hair, 0, 0.075, -0.022, 0.134, 0.118, 0.137);
   put(head, ball, skin, 0, -0.022, 0.13, 0.018, 0.032, 0.024, -0.2);
   put(head, ball, woman ? 0xa03c38 : 0x7a4236, 0, -0.084, 0.113, 0.03, 0.01, 0.016);
   // The corners of the mouth turn up.
@@ -90,9 +91,9 @@ function figure(i) {
 
   // Chest, shoulders and hips.
   const chest = woman ? 0.176 : 0.198;
-  put(body, ball, long ? trim : cloth, 0, 1.24, 0, chest, 0.24, 0.128);
-  put(body, ball, long ? skin : cloth, 0, 1.04, 0, chest * 0.86, 0.19, 0.116);
-  put(body, ball, long ? cloth : trousers, 0, 0.93, 0, 0.168, 0.115, 0.126);
+  put(body, round, long ? trim : cloth, 0, 1.24, 0, chest, 0.24, 0.128);
+  put(body, round, long ? skin : cloth, 0, 1.04, 0, chest * 0.86, 0.19, 0.116);
+  put(body, round, long ? cloth : trousers, 0, 0.93, 0, 0.168, 0.115, 0.126);
   if (kind === "shirt" || kind === "school") {
     put(body, cube, kind === "school" ? cloth : trim, 0, 1.2, -0.127, 0.018, 0.34, 0.012);
     for (const s of [-1, 1]) put(body, cube, cloth, s * 0.045, 1.415, -0.085, 0.08, 0.03, 0.06, 0.4, 0, s * 0.5);
@@ -104,7 +105,7 @@ function figure(i) {
     put(body, SLIM, trim, 0, 0.085, 0, 0.279, 0.075, 0.229);
     for (let k = -2; k <= 2; k++) put(body, cube, fold, k * 0.026, 0.5, -0.172, 0.009, 0.86, 0.012, -0.1);
     // Its end goes over the left shoulder and falls down the back.
-    put(body, ball, cloth, 0.005, 1.2, -0.045, 0.125, 0.3, 0.1, 0, 0, 0.6);
+    put(body, round, cloth, 0.005, 1.2, -0.045, 0.125, 0.3, 0.1, 0, 0, 0.6);
     put(body, ball, trim, 0.05, 1.165, -0.05, 0.095, 0.29, 0.09, 0, 0, 0.6);
     put(body, ball, trim, 0.09, 1.2, -0.03, 0.1, 0.2, 0.103, 0, 0, 0.6);
     put(body, cube, cloth, -0.12, 1.02, 0.14, 0.16, 0.82, 0.024, -0.06);
@@ -127,7 +128,7 @@ function figure(i) {
   } else if (kind === "tee") put(body, cube, trim, 0, 1.22, -0.126, 0.2, 0.05, 0.02);
   if (kind === "school" || i === 4 || (kind === "tee" && i % 2)) {
     const bag = kind === "school" ? [0xc2413a, 0x2f6fb0, 0x3f8a55][i % 3] : 0x2d3236;
-    put(body, ball, bag, 0, 1.16, 0.19, 0.155, 0.225, 0.105);
+    put(body, round, bag, 0, 1.16, 0.19, 0.155, 0.225, 0.105);
     put(body, cube, 0x1c1f22, 0, 1.08, 0.283, 0.2, 0.14, 0.03);
     for (const s of [-1, 1]) put(body, cube, bag, s * 0.115, 1.24, -0.106, 0.035, 0.3, 0.025, 0.1);
   }
@@ -199,8 +200,8 @@ export function rider(i, live) {
   if (!riders.has(i)) {
     const list = [], pick = (from, k) => from[(i * k + (i >> 2)) % from.length], woman = i % 3 === 1, scarf = pick(SILKS, 3);
     const sit = (z, shirt, trousers, skin, head, grips) => {
-      put(list, ball, shirt, 0, 1.17, z, 0.195, 0.29, 0.14, -0.1);
-      put(list, ball, trousers, 0, 0.93, z + 0.03, 0.175, 0.12, 0.16);
+      put(list, round, shirt, 0, 1.17, z, 0.195, 0.29, 0.14, -0.1);
+      put(list, round, trousers, 0, 0.93, z + 0.03, 0.175, 0.12, 0.16);
       put(list, pipe, skin, 0, 1.45, z - 0.02, 0.05, 0.14, 0.05);
       for (const s of [-1, 1]) {
         const shoulder = [s * 0.185, 1.36, z], elbow = grips ? [s * 0.27, 1.14, z - 0.18] : [s * 0.25, 1.1, z - 0.06], hand = grips ? [s * 0.27, 1.07, -0.56] : [s * 0.14, 1, z - 0.3];
@@ -213,21 +214,21 @@ export function rider(i, live) {
         put(list, ball, 0x2b2523, s * 0.2, 0.33, z - 0.29, 0.055, 0.045, 0.12);
       }
       const y = 1.63, f = z - 0.03;
-      put(list, ball, skin, 0, y, f, 0.12, 0.16, 0.13);
+      put(list, round, skin, 0, y, f, 0.12, 0.16, 0.13);
       if (head === "helmet") {
         const shell = pick([0x1d1f22, 0xe9e7e0, 0xb3261e, 0x23508f, 0x2b2d30], 7);
-        put(list, ball, shell, 0, y + 0.045, f + 0.02, 0.158, 0.168, 0.172);
+        put(list, round, shell, 0, y + 0.045, f + 0.02, 0.158, 0.168, 0.172);
         put(list, ball, 0x0f1316, 0, y + 0.005, f - 0.075, 0.122, 0.07, 0.09);
         put(list, ball, shell, 0, y - 0.085, f - 0.075, 0.105, 0.045, 0.075);
       } else if (head === "scarf") {
         // Wrapped against dust and sun, with dark glasses.
-        put(list, ball, scarf[0], 0, y + 0.005, f + 0.004, 0.138, 0.178, 0.147);
+        put(list, round, scarf[0], 0, y + 0.005, f + 0.004, 0.138, 0.178, 0.147);
         put(list, ball, scarf[1], 0, y - 0.13, f, 0.12, 0.06, 0.125);
         put(list, ball, skin, 0, y + 0.02, f - 0.075, 0.095, 0.042, 0.075);
         for (const s of [-1, 1]) put(list, ball, 0x14171a, s * 0.045, y + 0.02, f - 0.135, 0.038, 0.026, 0.02);
         put(list, cube, scarf[0], 0.05, 1.32, z + 0.15, 0.13, 0.34, 0.02, 0.25);
       } else {
-        put(list, ball, pick(HAIRS, 3), 0, y + 0.07, f + 0.022, 0.132, 0.115, 0.135);
+        put(list, round, pick(HAIRS, 3), 0, y + 0.07, f + 0.022, 0.132, 0.115, 0.135);
         for (const s of [-1, 1]) {
           put(list, ball, 0xf4ece0, s * 0.045, y + 0.012, f - 0.112, 0.024, 0.015, 0.014);
           put(list, ball, 0x1c1411, s * 0.045, y + 0.012, f - 0.121, 0.012, 0.013, 0.008);
@@ -239,17 +240,17 @@ export function rider(i, live) {
     if (i % 4 === 0) {
       // Behind, sideways in a saree.
       const [silk, edge] = pick(SILKS, 5), skin = pick(SKINS, 7), z = 0.5;
-      put(list, ball, edge, 0, 1.2, z, 0.16, 0.26, 0.15);
-      put(list, ball, silk, 0.01, 1.2, z + 0.02, 0.135, 0.29, 0.155, 0, 0, 0.5);
-      put(list, ball, silk, -0.06, 0.95, z, 0.24, 0.13, 0.2);
+      put(list, round, edge, 0, 1.2, z, 0.16, 0.26, 0.15);
+      put(list, round, silk, 0.01, 1.2, z + 0.02, 0.135, 0.29, 0.155, 0, 0, 0.5);
+      put(list, round, silk, -0.06, 0.95, z, 0.24, 0.13, 0.2);
       limb(list, silk, 0.135, [-0.14, 0.93, z], [-0.38, 0.78, z]);
       limb(list, silk, 0.15, [-0.37, 0.82, z], [-0.41, 0.36, z]);
       for (const s of [-1, 1]) {
         put(list, ball, 0x7a4a2c, -0.45, 0.31, z + s * 0.07, 0.11, 0.035, 0.045);
         limb(list, skin, 0.036, [s * 0.15, 1.32, z], [s * 0.18, 1.06, z - 0.16]);
       }
-      put(list, ball, skin, 0, 1.6, z, 0.115, 0.155, 0.125);
-      put(list, ball, pick(HAIRS, 3), 0, 1.665, z + 0.022, 0.127, 0.115, 0.13);
+      put(list, round, skin, 0, 1.6, z, 0.115, 0.155, 0.125);
+      put(list, round, pick(HAIRS, 3), 0, 1.665, z + 0.022, 0.127, 0.115, 0.13);
       put(list, ball, pick(HAIRS, 3), 0, 1.57, z + 0.15, 0.07, 0.065, 0.055);
     } else if (i % 4 === 3) sit(0.48, pick(SHIRTS, 5), pick(TROUSERS, 5), pick(SKINS, 3), i % 8 === 3 ? "helmet" : "hair", false);
     else if (i % 5 === 1) {

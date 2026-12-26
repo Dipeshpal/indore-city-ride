@@ -269,7 +269,8 @@ scene.fog = new T.FogExp2(0xd2c6b4, 0.005);
 const sun = new T.DirectionalLight(0xffc68a, 5.4);
 gl.shadowMap.enabled = true;
 gl.shadowMap.type = T.PCFShadowMap;
-gl.shadowMap.autoUpdate = liveShadows;
+// Phones redraw it every second frame, which halves its cost unseen.
+gl.shadowMap.autoUpdate = tier === "high";
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, {
@@ -2193,6 +2194,7 @@ function knock(hit, speed) {
     note("Crash! Getting back up…");
   }
 }
+let odd = false;
 let clock = 0,
   turned = "0.0",
   previousMap = -1;
@@ -2522,6 +2524,7 @@ function frame(now) {
   wind.value = clock;
   day.update(x, height, z, yaw, now, !walking);
   flock = ambient(cam.position.x, cam.position.y, cam.position.z, x, z, Math.abs(v), clock, dt, day.dark);
+  if (tier === "med" && (odd = !odd)) gl.shadowMap.needsUpdate = true;
   post.render(dt);
   requestAnimationFrame(frame);
 }
