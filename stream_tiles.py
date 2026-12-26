@@ -124,7 +124,7 @@ FAMOUS = {
 # The shop directory puts other places under these names.
 MAPPED = {"Annapurna Temple"}
 # Not in the data under a usable name: x, z in metres from map outlines.
-PLACED = {"Regional Park": (230, 4500), "Ranjeet Hanuman Temple": (-1970, 1960), "Bijasan Tekri": (-5800, -1360)}
+PLACED = {"Regional Park": (230, 4500), "Ranjeet Hanuman Temple": (-1970, 1960), "Bijasan Tekri": (-5800, -1360), "Sirpur Lake": (-3780, 1570)}
 
 
 # OpenStreetMap bridges drawn as raised decks: the name riders see, the width of

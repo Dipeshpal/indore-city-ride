@@ -24,6 +24,7 @@ for (const name of [
   "park.js",
   "hanuman.js",
   "bijasan.js",
+  "sirpur.js",
   "festival.js",
   "postcard.js",
   "buffers.js",

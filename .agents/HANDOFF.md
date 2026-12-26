@@ -38,7 +38,7 @@ CONTRIBUTING.md and RAJWADA-DATA.md first. Verify local and remote state before 
 | File | What it does |
 |---|---|
 | flyovers.js, railway.js, metro.js, airport.js | Decks, trains with gates, metro, aircraft |
-| citadel, lalbagh, annapurna, khajrana, gandhihall, stadium, chappan, shrines, junction, zoo, museum, park, hanuman, bijasan, vijaynagar (.js) | Landmarks |
+| citadel, lalbagh, annapurna, khajrana, gandhihall, stadium, chappan, shrines, junction, zoo, museum, park, hanuman, bijasan, sirpur, vijaynagar (.js) | Landmarks |
 | officer.js, sarafa.js, floodlight.js, weather.js, daylight.js, festival.js | Dancing officer, night market, façade light, rain, sun and lamps, Gair and Diwali |
 | people.js | Clothes and figures of the pedestrians, six meshes each |
 | passport.js, navigate.js, delivery.js, postcard.js | Stamp book, directions over `routes.json`, Poha Express, postcards |
