@@ -97,6 +97,8 @@ with sync_playwright() as p:
  assert(await arrive(5480,-1415),'temple loads')
  assert(rideable(5480,-1415)&&!rideable(5456,-1472)&&walkable(5455,-1470.5),'temple hall is walk-only')
  assert(sides.lift(5455,-1470.5)===.48,'temple floor')
+ // The hall of Ranjeet Hanuman Temple is for walkers and has a raised floor.
+ assert(mandir(-1970,1955)&&!mandir(-1962,2000),'temple hall')
  // Directions over the road graph.
  await way.to('Gandhi Hall',1220,-238,40,()=>[42,-45])
  assert(way.line&&way.goal.name==='Gandhi Hall','directions')

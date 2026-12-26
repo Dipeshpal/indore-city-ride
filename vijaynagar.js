@@ -81,7 +81,7 @@ export function tools({ solid, quad, glass, curtain }, signs) {
       // Wall above an arched opening, from its spring line up to `top`, with
       // `cusps` scallops and an optional moulding round the opening.
       arch(u0, u1, spring, crown, top, out, depth, c, cusps = 0, trim) {
-        const n = 14, y = (t) => spring + (crown - spring) * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) - (cusps && t > 0 && t < 1 ? 0.09 * (u1 - u0) * Math.abs(Math.cos(t * Math.PI * cusps)) * (cusps > 3 ? 0.7 : 1) : 0),
+        const n = Math.max(14, cusps * 6), y = (t) => spring + (crown - spring) * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) - (cusps && t > 0 && t < 1 ? 0.09 * (u1 - u0) * Math.abs(Math.cos(t * Math.PI * cusps)) * (cusps > 3 ? 0.7 : 1) : 0),
           at = (t, o, up = 0) => p(u0 + (u1 - u0) * t, Math.max(spring, y(t)) + up, o);
         for (let i = 0; i < n; i++) {
           const s = i / n, t = (i + 1) / n, a = u0 + (u1 - u0) * s, b = u0 + (u1 - u0) * t;
