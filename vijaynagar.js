@@ -1,4 +1,5 @@
 import * as T from "./node_modules/three/build/three.module.js";
+import { pack } from "./buffers.js";
 
 // Landmarks around Vijay Nagar, modelled on their mapped outlines. Fronts,
 // colours and board positions were read from street photos of October 2025;
@@ -53,7 +54,7 @@ export function cladding(scene, finish, collide, dress) {
         g.setAttribute("position", new T.Float32BufferAttribute(p, 3));
         g.setAttribute("color", new T.Float32BufferAttribute(c, 3));
         g.computeVertexNormals();
-        const mesh = new T.Mesh(g, material);
+        const mesh = new T.Mesh(pack(g), material);
         mesh.userData.paving = !!paving;
         scene.add(mesh);
       });
