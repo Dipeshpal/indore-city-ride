@@ -1,11 +1,15 @@
 // Street sound. Engines, horns, voices of a crowd and birds are short licensed
 // recordings (see CREDITS.md); bell, wind, steps, shouts, crickets and crashes
 // are synthesized here.
+import { TIPPER } from "./street.js";
+
+// Tune of the waste tippers, in hertz, eight steps to a bar. 0 rests.
+const JINGLE = [523, 523, 587, 659, 0, 659, 587, 523, 587, 587, 659, 784, 0, 659, 587, 0, 880, 784, 659, 784, 0, 659, 587, 523, 587, 659, 587, 523, 523, 0, 0, 0];
 const FILES = ["crowd", "motorbike", "scooter", "sparrows", "koel", "horn", "beep"], ENGINES = 4;
 
 export function sound(button) {
   let ctx, master, wind, road, patter, pour, crowd, sparrows, crickets, hiss, engines = [], clips = {}, phase = 0, enabled = true,
-    last = -2, nextHonk = 4, nextKoel = 6, stepped = 0;
+    last = -2, nextHonk = 4, nextKoel = 6, nextTune = 0, tuneAt = 0, stepped = 0;
   const gain = (level, out) => {
     const g = ctx.createGain();
     g.gain.value = level;
@@ -195,6 +199,18 @@ export function sound(button) {
       ease(e.pan.pan, Math.max(-0.9, Math.min(0.9, (u * Math.cos(me.yaw) + w * Math.sin(me.yaw)) * Math.min(1, d / 3))));
     }
     for (const e of engines) if (e.id === null) ease(e.level.gain, 0);
+
+    // The waste tipper plays a short original tune as it goes round.
+    const cart = actors.filter((o) => o.id === TIPPER && far(o) < 60).sort((a, b) => far(a) - far(b))[0];
+    if (cart && t > nextTune) {
+      const step = tuneAt++ % JINGLE.length, hz = JINGLE[step];
+      nextTune = t + 0.21;
+      if (hz) {
+        const out = placed(0.11, cart.x, cart.z, me, 14);
+        note(hz, 0.3, 0.5, 0, out);
+        note(hz * 2, 0.16, 0.2, 0, out);
+      }
+    }
 
     // People talking, louder in a busy street.
     const people = actors.reduce((sum, o) => sum + (o.walk ? 1 / (1 + (far(o) / 9) ** 2) : 0), 0);

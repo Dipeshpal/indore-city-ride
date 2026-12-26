@@ -174,6 +174,10 @@ The channel round the fountain, the northern garden and the nursery are not mode
 
 `floodlight.js` lights the fronts of landmarks after dark. At Rajwada the storeys change colour through five looks. The first follows Commons `Indore Rajwada at night.jpg` and the third `Wide Angle view of Indore Rajwada at night.jpg` (both February 2023); the Indian tricolour and the green and white look follow undated photos of a 26 January. The order and timing are invented. Plain light on the other landmarks is a guess.
 
+## Waste tippers
+
+Yellow tippers with coloured compartments drive among the traffic. The colours follow [the Free Press Journal](https://www.freepressjournal.in/indore/indore-six-bins-each-day-city-makes-first-bid-in-country-to-segregate-waste-in-6-categories): green for wet waste, blue for dry, yellow for sanitary, grey for electronic and black for hazardous, and one more for plastic. The shape of the vehicle, its yellow body and its tune are our own.
+
 ## Festivals
 
 `festival.js` stages Rangpanchami and Diwali from general knowledge, not from photos. That the Gair fills Rajwada with powder blown from trucks is well known; the trucks, their places, the dancers, the drum pattern, the rangoli and the strings of lights are invented.
