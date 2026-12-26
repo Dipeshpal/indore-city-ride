@@ -1353,8 +1353,8 @@ function pilot(dt, actors) {
     if (along > 0 && along < 3 + o.length + Math.abs(v) * 1.1 && off < o.width + 0.5) pace = Math.min(pace, Math.max(0, o.speed * (o.dx * Math.sin(yaw) - o.dz * Math.cos(yaw)) - 0.3));
   }
   // Nobody waits for ever: after a while, slip past.
-  waited = pace < 1 ? waited + dt : Math.max(0, waited - dt * 0.4);
-  if (waited > 2.5) pace = Math.max(pace, 2.6);
+  waited = pace < 2.6 ? waited + dt : Math.max(0, waited - dt * 0.4);
+  if (waited > 2.5) pace = Math.max(pace, 3.6);
   v += Math.max(-9 * dt, Math.min(2.6 * dt, pace - v));
   // Head for a point a little way along the lane.
   // If a tight corner holds up progress, that point moves on until it is past.
@@ -1365,6 +1365,7 @@ function pilot(dt, actors) {
   // The last metres to the door may lead off the road, round walls.
   if (!aloft && way.left < 150 && (wall(u, w, 0.25) || !rideable(u, w))) {
     v = 0;
+    if (touring) return rest(way.goal.name);
     way.steer(false);
     return note(`${way.goal.name} is close by. Ride the last ${Math.max(10, Math.round(way.left / 10) * 10)} m yourself`, 4500);
   }
@@ -1373,6 +1374,23 @@ function pilot(dt, actors) {
   const turn = Math.atan2(tx, -tz) - yaw, swing = Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 4.5);
   yaw += swing;
   steering += (Math.max(-1, Math.min(1, swing / Math.max(dt, 0.001) / 1.6)) - steering) * Math.min(1, dt * 6);
+}
+// Auto tour: on to the nearest landmark without a stamp, look at it for a
+// while, then to the next, until the rider takes over.
+let touring = null;
+async function tourOn() {
+  const me = (touring = {}), left = STAMPS.filter(([name]) => !stampBook.has(name) && name !== me.last), from = left.length ? left : STAMPS,
+    far = ([, , X, Z]) => Math.hypot(X - x, Z - z), [name, , X, Z, r] = from.filter((p) => far(p) > p[4]).sort((a, b) => far(a) - far(b))[left.length ? 0 : Math.floor(Math.random() * 6)];
+  if (!(await way.to(name, X, Z, Math.min(r * 0.8, 70), () => [x, z], { done: () => rest(name) }))) return void (touring = null);
+  if (touring !== me) return;
+  way.steer(true);
+  note(`Auto tour: on to ${name}`, 4000);
+}
+function rest(name) {
+  const me = touring;
+  way.stop();
+  note(touring ? `${name}. The tour goes on in a moment` : "You have arrived: " + name, 5000);
+  if (me) setTimeout(() => touring === me && tourOn(), 7500);
 }
 // Park the bike and explore on foot; the palace interior is walk-only.
 const parked = { x: 0, z: 0, yaw: 0, deck: null },
@@ -2172,8 +2190,10 @@ const audio = sound($("audio")),
   stampBook = passport({
     button: $("stamps"), panel: $("passport"), toast: $("stamped"),
     pause: () => (setMenu(false), releaseControls()),
-    ride: (name, X, Z, r) => (tiffin.end(), way).to(name, X, Z, r, () => [x, z]),
+    tour: () => (tiffin.end(), tour && stop(), walking && toggleWalk(), tourOn()),
+    ride: (name, X, Z, r) => (touring = null, tiffin.end(), way).to(name, X, Z, r, () => [x, z]),
     go(name, X, Z) {
+      if (touring) touring = null, way.stop();
       const stop = [...$("jump").options].find((o) => o.value && (o.value === SHORT[name] || o.textContent === name));
       if (!stop) return drop(X, Z);
       $("jump").value = stop.value;
@@ -2214,7 +2234,7 @@ const audio = sound($("audio")),
       gl.shadowMap.needsUpdate = true;
     },
   });
-way.ended = () => tiffin.end();
+way.ended = () => (touring = null, tiffin.end());
 const skyShown = skyFile.then(showSky);
 // Shops and homes light the old streets; two floodlights face the palace.
 for (const [X, Z] of [[25, -57], [25, -36]]) lamp("main", X, 6, Z, false, 0.25);
@@ -2320,7 +2340,9 @@ function frame(now) {
     knock({ nx: train.dz * side, nz: -train.dx * side, body: train }, 10);
   }
   if (tour && keys[" "]) stop();
-  if (way.cruising && (walking || tour || fallen || touchBoost || ["a", "s", "d", "w", " ", "arrowleft", "arrowright", "arrowup", "arrowdown"].some((k) => keys[k]))) way.steer(false);
+  if ((way.cruising || touring) && (walking || tour || fallen || touchBoost || ["a", "s", "d", "w", " ", "arrowleft", "arrowright", "arrowup", "arrowdown"].some((k) => keys[k]))) touring = null, way.steer(false);
+  // Brake for the pause between two stages of the auto tour.
+  if (touring && !way.cruising && v > 0) v = Math.max(0, v - 7 * dt);
   if (tour) guide(dt);
   else if (way.cruising) pilot(dt, actors);
   else if (walking) stroll(dt, actors);

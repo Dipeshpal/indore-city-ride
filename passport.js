@@ -36,7 +36,7 @@ const KEY = "ride-stamps",
 
 export const PLACES = LIST;
 
-export function passport({ button, panel, toast, go, ride, pause }) {
+export function passport({ button, panel, toast, go, ride, tour, pause }) {
   let book = { stamps: {}, metres: 0 }, open = false, last = null, since = 0, saved = 0, timer;
   try {
     const old = JSON.parse(localStorage.getItem(KEY));
@@ -77,10 +77,14 @@ export function passport({ button, panel, toast, go, ride, pause }) {
       show(false);
       go(name, x, z);
     };
-    head.append(make("h2", "", "Indore Darshan"), lucky, close);
+    const auto = make("button", "lucky", "Auto tour"), extras = make("div", "extras");
+    auto.title = "The bicycle rides from landmark to landmark by itself";
+    auto.onclick = () => (show(false), tour());
+    extras.append(auto, lucky);
+    head.append(make("h2", "", "Indore Darshan"), close);
     panel.replaceChildren(head, make("p", "", n === PLACES.length
       ? `All ${n} stamps collected, ${(book.metres / 1000).toFixed(1)} km ridden. You have seen Indore!`
-      : `${n} of ${PLACES.length} stamps · ${(book.metres / 1000).toFixed(1)} km ridden. Ride there with directions, or jump and ride a little way, to collect a stamp.`), grid);
+      : `${n} of ${PLACES.length} stamps · ${(book.metres / 1000).toFixed(1)} km ridden. Ride there with directions, or jump and ride a little way, to collect a stamp.`), extras, grid);
   }
   function show(on = !open) {
     open = on;
@@ -107,6 +111,7 @@ export function passport({ button, panel, toast, go, ride, pause }) {
   return {
     show,
     get open() { return open; },
+    has: (name) => !!book.stamps[name],
     // Called every frame with the rider's place.
     visit(x, z) {
       if (last) {
