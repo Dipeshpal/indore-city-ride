@@ -1310,6 +1310,42 @@ function guide(dt) {
   yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.min(1, dt * 5);
   if (distance === length) stop();
 }
+// Ride the planned route without the rider: keep left, ease off for bends and
+// wait behind traffic. The bicycle stays on the line of the road, so it cannot
+// run into a wall.
+let beside = 0, waited = 0, lead = 0, before = 0;
+function pilot(dt, actors) {
+  const [px, pz, dx, dz] = way.ahead(0), [qx, qz] = way.ahead(7 + Math.abs(v) * 0.4), [, , bx, bz] = way.ahead(4 + Math.abs(v) * 1.3),
+    bend = Math.max(-1, Math.min(1, dx * bx + dz * bz)), road = nearest(px, pz).road, room = road && !road.dual ? Math.min(2.2, road.width / 4) : 0,
+    clearLeft = (r) => !wall(px + dz * r, pz - dx * r, 0.7) && !wall(qx + bz * r, qz - bx * r, 0.7);
+  beside += ((aloft || !clearLeft(room) ? 0 : room) - beside) * (1 - Math.exp(-dt * 1.2));
+  let pace = Math.min(cruiseSpeed(), 3.2 + 14 * Math.max(0, bend) ** 3, 2 + way.left * 0.5);
+  for (const o of actors) {
+    const u = o.x - x, w = o.z - z, along = u * Math.sin(yaw) - w * Math.cos(yaw), off = Math.abs(u * Math.cos(yaw) + w * Math.sin(yaw));
+    if (along > 0 && along < 3 + o.length + Math.abs(v) * 1.1 && off < o.width + 0.5) pace = Math.min(pace, Math.max(0, o.speed * (o.dx * Math.sin(yaw) - o.dz * Math.cos(yaw)) - 0.3));
+  }
+  // Nobody waits for ever: after a while, slip past.
+  waited = pace < 1 ? waited + dt : Math.max(0, waited - dt * 0.4);
+  if (waited > 2.5) pace = Math.max(pace, 2.6);
+  v += Math.max(-9 * dt, Math.min(2.6 * dt, pace - v));
+  // Head for a point a little way along the lane.
+  // If a tight corner holds up progress, that point moves on until it is past.
+  lead = Math.max(0, Math.min(14, lead + v * dt - Math.max(0, before - way.left) * 1.5));
+  before = way.left;
+  const X = way.ahead(2.5 + v * 0.35 + lead), tx = X[0] + X[3] * beside - x, tz = X[1] - X[2] * beside - z, far = Math.hypot(tx, tz) || 1, step = Math.min(far, v * dt);
+  const u = x + (tx / far) * step, w = z + (tz / far) * step;
+  // The last metres to the door may lead off the road, round walls.
+  if (!aloft && way.left < 150 && (wall(u, w, 0.25) || !rideable(u, w))) {
+    v = 0;
+    way.steer(false);
+    return note(`${way.goal.name} is close by. Ride the last ${Math.max(10, Math.round(way.left / 10) * 10)} m yourself`, 4500);
+  }
+  x = u;
+  z = w;
+  const turn = Math.atan2(tx, -tz) - yaw, swing = Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 4.5);
+  yaw += swing;
+  steering += (Math.max(-1, Math.min(1, swing / Math.max(dt, 0.001) / 1.6)) - steering) * Math.min(1, dt * 6);
+}
 // Park the bike and explore on foot; the palace interior is walk-only.
 const parked = { x: 0, z: 0, yaw: 0, deck: null },
   atRajwada = () => x > 12 && x < 50 && Math.abs(z + 46.4) < 18,
@@ -1449,6 +1485,7 @@ onkeydown = (e) => {
   if (k === "n" && !e.repeat) tuner.next();
   if (k === "p" && !e.repeat) stampBook.show();
   if (k === "k" && !e.repeat) card.show(true);
+  if (k === "o" && !e.repeat && way.goal && !walking && !tiffin.job) way.steer(!way.cruising);
   if (k === "c") look = tilt = 0;
   if (k === " ") e.preventDefault();
 };
@@ -2245,7 +2282,9 @@ function frame(now) {
     knock({ nx: train.dz * side, nz: -train.dx * side, body: train }, 10);
   }
   if (tour && keys[" "]) stop();
+  if (way.cruising && (walking || tour || fallen || touchBoost || ["a", "s", "d", "w", " ", "arrowleft", "arrowright", "arrowup", "arrowdown"].some((k) => keys[k]))) way.steer(false);
   if (tour) guide(dt);
+  else if (way.cruising) pilot(dt, actors);
   else if (walking) stroll(dt, actors);
   else {
     // Near the gate, offer to park in the bay and visit the palace on foot.

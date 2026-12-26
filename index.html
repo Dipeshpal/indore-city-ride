@@ -375,6 +375,8 @@ body>canvas.cursorIdle:last-child{cursor:none}
 #route b{color:#4ff0bc;font-size:22px;line-height:1}
 #route span{overflow:hidden;text-overflow:ellipsis}
 #route button{min-height:36px;padding:6px 12px;border-radius:11px;background:#ffffff14}
+#route button[aria-pressed=true]{background:#38e0a8;color:#0b2b26}
+#route button[hidden]{display:none}
 .card .two{display:grid;gap:5px}
 @media(max-width:970px),(any-pointer:coarse){#route{bottom:auto;top:calc(var(--top) + 52px);max-width:calc(100vw - var(--left) - var(--right) - var(--mini) - 30px);font-size:13px;box-sizing:border-box}#route button{min-height:44px}}
 @media(max-width:480px){#route{top:calc(var(--top) + 118px);max-width:94vw}}
@@ -511,6 +513,7 @@ body>canvas.cursorIdle:last-child{cursor:none}
     <dt><kbd>M</kbd></dt><dd>Map and Go to</dd>
     <dt><kbd>P</kbd></dt><dd>Stamp book</dd>
     <dt><kbd>K</kbd></dt><dd>Postcard of this view</dd>
+    <dt><kbd>O</kbd></dt><dd>Auto-ride while following directions</dd>
     <dt><kbd>R</kbd></dt><dd>Reset</dd>
     <dt>Drag</dt><dd>Look around</dd>
   </dl>

@@ -102,6 +102,10 @@ with sync_playwright() as p:
  // Directions over the road graph.
  await way.to('Gandhi Hall',1220,-238,40,()=>[42,-45])
  assert(way.line&&way.goal.name==='Gandhi Hall','directions')
+ // The bicycle rides the route by itself.
+ {const from=[x,z,yaw,v];[x,z]=[42,-45];way.steer(true)
+ for(let k=0;k<900&&way.cruising;k++){pilot(.05,[]);way.update(x,z,k*.05,.05)}
+ assert(way.cruising&&way.left<1050&&way.left>300,'auto-ride '+way.left);way.steer(false);[x,z,yaw,v]=from}
  way.stop()
  // A delivery starts, and a jump on the map ends it.
  $('deliver').click()
