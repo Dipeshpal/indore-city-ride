@@ -139,8 +139,8 @@ export function car(i, live) {
     k.box(trim, s * (w - 0.004), 0.36, 0, 0.03, 0.09, axle * 2 - 0.75);
     // Wheels in dark arches.
     for (const q of [-1, 1]) {
-      k.add(new T.CylinderGeometry(r + 0.075, r + 0.075, 0.03, 22), trim, s * (w - 0.012), r + 0.02, q * axle, 0, 0, Math.PI / 2);
-      k.wheel(s * (w - 0.105), r, q * axle, r, 0.19, paint(0xa9adb1));
+      k.add(new T.CylinderGeometry(r + 0.075, r + 0.075, 0.03, 22), trim, s * (w - 0.026), r + 0.02, q * axle, 0, 0, Math.PI / 2);
+      k.wheel(s * (w - 0.085), r, q * axle, r, 0.19, paint(0xa9adb1));
     }
     k.bar(shell, [s * (fw + 0.02), fy + 0.06, f0 + 0.3], [s * (fw + 0.15), fy + 0.07, f0 + 0.27], 0.05);
     k.box(shell, s * (fw + 0.16), fy + 0.08, f0 + 0.27, 0.12, 0.11, 0.08);

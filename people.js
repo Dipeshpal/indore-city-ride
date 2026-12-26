@@ -2,10 +2,10 @@ import * as T from "./node_modules/three/build/three.module.js";
 
 // People in the street. Each one is six meshes with painted vertices: head,
 // body, two arms and two legs, so a crowd stays cheap to draw. They face -z.
+export const dyed = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: T.DoubleSide });
 const ball = new T.SphereGeometry(1, 14, 10).toNonIndexed(), cube = new T.BoxGeometry().toNonIndexed(), pipe = new T.CylinderGeometry(1, 1, 1, 9).toNonIndexed(),
   // Skirts and tunics: open cones, narrow end up. The share is top to hem.
   flare = (share) => new T.CylinderGeometry(share, 1, 1, 16, 1, true).toNonIndexed(), WIDE = flare(0.56), SLIM = flare(0.76),
-  dyed = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: T.DoubleSide }),
   SKINS = [0x8b4d31, 0xb87550, 0xd39468, 0x6d3b2a, 0xa9613f, 0xc5825b], HAIRS = [0x161718, 0x241a16, 0x33241b, 0x171d25],
   SHIRTS = [0xc64d37, 0x34689f, 0xd9a02a, 0x158175, 0xeadfcd, 0x7d4666, 0x5a7d9a, 0x8a9a5a], TROUSERS = [0x232a33, 0x3b3f47, 0x5a5146, 0x2c3a55],
   // Saree or suit, and its border or scarf.
