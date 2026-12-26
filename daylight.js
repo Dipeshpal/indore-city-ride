@@ -80,7 +80,7 @@ export function forgetLamps(tag) {
   if (lamps.delete(tag)) moved = true;
 }
 
-export function daylight({ scene, sun, hemi, haze, offset, pool, select, changed }) {
+export function daylight({ scene, sun, hemi, haze, offset, pool, select, changed, gloom = () => 0 }) {
   const asked = new URLSearchParams(location.search).get("time");
   let choice = asked, sky, baked, last = -Infinity;
   if (!TIMES[choice])
@@ -184,7 +184,18 @@ export function daylight({ scene, sun, hemi, haze, offset, pool, select, changed
 
   function apply(now) {
     last = now;
-    const time = TIMES[choice](), { height, bearing } = sunAt(time), look = lookAt(height), day = height > -1.5;
+    const time = TIMES[choice](), { height, bearing } = sunAt(time), look = lookAt(height), day = height > -1.5, grey = gloom();
+    if (grey) {
+      // Rain clouds: little sun, even light, and a haze as bright as the day.
+      const bright = 0.05 + 0.95 * T.MathUtils.smoothstep(height, -8, 12), cloud = new T.Color(0x8b959b).multiplyScalar(bright);
+      look.power *= 1 - 0.88 * grey;
+      look.fill += 0.3 * grey * bright;
+      look.env *= 1 - 0.2 * grey;
+      look.day *= 1 - 0.35 * grey;
+      look.fog = new T.Color(look.fog).lerp(cloud, 0.85 * grey);
+      look.sky = new T.Color(look.sky).lerp(new T.Color(0x93a0a8), 0.85 * grey);
+      look.glow = new T.Color(look.glow).lerp(cloud, 0.9 * grey);
+    }
     dark = look.night;
     // The moon takes over once the sun has set.
     offset.copy(day ? toward(Math.max(height, 16), bearing) : moon).multiplyScalar(150);
@@ -222,6 +233,7 @@ export function daylight({ scene, sun, hemi, haze, offset, pool, select, changed
   return {
     photograph,
     get dark() { return dark; },
+    refresh: () => (last = -Infinity),
     // Called every frame with the rider and the way the bike points.
     update(x, y, z, yaw, now, riding) {
       if (now - last > 30000) apply(now);

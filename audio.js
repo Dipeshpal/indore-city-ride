@@ -4,7 +4,7 @@
 const FILES = ["crowd", "motorbike", "scooter", "sparrows", "koel", "horn", "beep"], ENGINES = 4;
 
 export function sound(button) {
-  let ctx, master, wind, road, crowd, sparrows, crickets, hiss, engines = [], clips = {}, phase = 0, enabled = true,
+  let ctx, master, wind, road, patter, pour, crowd, sparrows, crickets, hiss, engines = [], clips = {}, phase = 0, enabled = true,
     last = -2, nextHonk = 4, nextKoel = 6, stepped = 0;
   const gain = (level, out) => {
     const g = ctx.createGain();
@@ -49,6 +49,8 @@ export function sound(button) {
       return g;
     };
     wind = noise(490);
+    patter = noise(5400);
+    pour = noise(1100);
     road = noise(2350);
     // Crickets: three quick chirps every second.
     const chirp = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), c = chirp.getChannelData(0);
@@ -161,12 +163,14 @@ export function sound(button) {
   });
   // me: x, z, yaw, speed, walking, braking. scene: actors, events, hit (m/s),
   // soft (hit a person), wings (birds taking off), dark (0 day to 1 night).
-  return (me, dt, { actors, events, hit, soft, wings, dark }) => {
+  return (me, dt, { actors, events, hit, soft, wings, dark, rain = 0 }) => {
     if (!ctx || !enabled) return;
     const t = ctx.currentTime, s = me.walking ? 0 : Math.abs(me.speed), ease = (param, value, time = 0.2) => param.setTargetAtTime(value, t, time);
     ease(wind.gain, 0.003 + s * 0.011, 0.15);
     ease(road.gain, Math.min(0.09, s * 0.005) + (me.braking && s > 2 ? 0.12 : 0), 0.08);
-    ease(crickets.gain, dark > 0.6 ? 0.022 : 0, 1);
+    ease(patter.gain, 0.055 * rain, 0.6);
+    ease(pour.gain, 0.05 * rain, 0.6);
+    ease(crickets.gain, dark > 0.6 && rain < 0.5 ? 0.022 : 0, 1);
 
     // The nearest vehicles each keep one engine voice.
     const far = (o) => Math.hypot(o.x - me.x, o.z - me.z), riding = actors.filter((o) => !o.walk && !o.parked && far(o) < 55).sort((a, b) => far(a) - far(b)),
@@ -195,7 +199,7 @@ export function sound(button) {
     // People talking, louder in a busy street.
     const people = actors.reduce((sum, o) => sum + (o.walk ? 1 / (1 + (far(o) / 9) ** 2) : 0), 0);
     if (crowd) ease(crowd.gain, Math.min(0.3, 0.02 + people * 0.075), 0.5);
-    if (sparrows) ease(sparrows.gain, 0.09 * (1 - Math.min(1, dark * 1.6)), 1);
+    if (sparrows) ease(sparrows.gain, 0.09 * (1 - Math.min(1, dark * 1.6)) * (1 - 0.8 * rain), 1);
     if (t > nextKoel && clips.koel) {
       nextKoel = t + 25 + Math.random() * 40;
       const a = Math.random() * 6.28;
@@ -205,6 +209,7 @@ export function sound(button) {
 
     for (const e of events)
       if (e.kind === "horn") honk(e, me, 0.4);
+      else if (e.kind === "thunder") for (const [freq, long, level] of [[70, 3.6, 2.4], [130, 2.2, 1.1], [420, 0.7, 0.25]]) burst(freq, long, level, e.after, 0.5);
       else shout(placed(e.strong ? 0.4 : 0.24, e.x, e.z, me, 9), [125, 210, 150, 235][e.id % 4], e.strong);
     // Someone is always honking somewhere.
     if (t > nextHonk) {

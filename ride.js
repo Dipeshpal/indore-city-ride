@@ -29,6 +29,7 @@ import * as zoo from "./zoo.js";
 import * as police from "./officer.js";
 import { railway } from "./railway.js";
 import { passport } from "./passport.js";
+import { weather, sky as weatherNow } from "./weather.js";
 import { flyovers } from "./flyovers.js";
 import { roadsides } from "./roadsides.js";
 import { install } from "./install.js";
@@ -2033,8 +2034,12 @@ const audio = sound($("audio")),
       $("jump").dispatchEvent(new Event("change", { bubbles: true }));
     },
   }),
+  climate = weather({
+    scene, tier, select: $("weather"), roads: [layers[GROUND].material, layers[ASPHALT].material], walls: [layers[PLASTER].material],
+    thunder: (after) => crowd.events.push({ kind: "thunder", after, id: 0, x, z }), refresh: () => day.refresh(),
+  }),
   day = daylight({
-    scene, sun, hemi, haze: moveHaze, offset: sunOffset, select: $("time"), pool: { low: 0, med: 2, high: 4 }[tier],
+    scene, sun, hemi, haze: moveHaze, offset: sunOffset, select: $("time"), gloom: climate.gloom, pool: { low: 0, med: 2, high: 4 }[tier],
     changed() {
       lightX = Infinity;
       gl.shadowMap.needsUpdate = true;
@@ -2230,7 +2235,7 @@ function frame(now) {
   audio(
     { x, z, yaw: yaw + look, speed: v, walking, braking: keys[" "] || keys.s },
     dt,
-    { actors: everyone, events: crowd.events.splice(0), hit: impact, soft, wings: flock, dark: day.dark },
+    { actors: everyone, events: crowd.events.splice(0), hit: impact, soft, wings: flock, dark: day.dark, rain: weatherNow.wet },
   );
   // The aerial camera turns with the bike, so the marker points up the screen.
   $("locator").style.display = air ? "block" : "none";
@@ -2402,6 +2407,7 @@ function frame(now) {
   stream(x, z);
   yellowLine?.run(x, z, clock);
   trains?.run(x, z, clock, dt);
+  climate.update(cam.position, ground(x, z), !aloft && ((overpass.find(x, z)?.h ?? 0) > 4 || insidePalace(x, z, -46.4) || mandir(x, z)), clock, dt, day.dark);
   planes(x, z, clock);
   animals(x, z, clock);
   move = dancer(x, z, clock, dt);

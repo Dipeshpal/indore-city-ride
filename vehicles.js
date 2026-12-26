@@ -122,6 +122,35 @@ export function car(i, live) {
   return g;
 }
 
+// City bus: a long box with a glass front, a door side and a lit route sign.
+export function bus(i, live) {
+  const k = new Kit(), c = [0xd9601f, 0xd9601f, 0xc23a72, 0x2f6fb0][i % 4], w = 2.36, h = 4.7, body = paint(c), pale = paint(0xeeeae0);
+  k.profile(body, [[-h, 0.38], [-h - 0.04, 1.15], [h + 0.02, 1.15], [h, 0.38]], w, 0, 0.04);
+  k.profile(pale, [[-h - 0.02, 2.5], [-h + 0.12, 2.98], [h - 0.1, 3], [h + 0.02, 2.5]], w, 0, 0.05);
+  k.profile(glass(), [[-h - 0.02, 1.12], [-h - 0.01, 2.54], [h, 2.54], [h, 1.12]], w - 0.05, 0, 0);
+  for (let q = -4; q <= 4; q++) for (const s of [-1, 1]) k.box(pale, s * (w / 2 - 0.01), 1.83, q * 1.13 + 0.2, 0.05, 1.45, 0.12);
+  // Doors on the left, the kerb side in India.
+  for (const z of [-3.35, 0.75]) {
+    k.box(plastic(), -w / 2 - 0.012, 1.42, z, 0.03, 1.95, 1.05);
+    for (const q of [-0.26, 0.26]) k.box(glass(), -w / 2 - 0.03, 1.55, z + q, 0.02, 1.5, 0.42);
+  }
+  k.box(lamp(0xffb43a), 0, 2.74, -h - 0.06, 1.7, 0.26, 0.05);
+  k.box(plastic(), 0, 2.74, -h - 0.045, 1.95, 0.36, 0.04);
+  k.box(pale, 0, 0.78, 0, w + 0.02, 0.12, 2 * h - 0.3);
+  for (const s of [-1, 1]) {
+    for (const z of [-2.75, 2.55]) k.wheel(s * (w / 2 - 0.16), 0.48, z, 0.48, 0.28, plastic());
+    k.box(lamp(0xfff1c8), s * 0.86, 0.72, -h - 0.07, 0.4, 0.2, 0.05);
+    k.box(lamp(0xc4160c), s * 0.98, 0.95, h + 0.05, 0.2, 0.44, 0.05);
+    k.box(plastic(), s * (w / 2 + 0.17), 2.1, -h - 0.12, 0.2, 0.42, 0.1);
+  }
+  k.box(plate(), 0, 0.56, -h - 0.07, 0.6, 0.14, 0.02);
+  k.box(plate(), 0, 0.62, h + 0.05, 0.6, 0.14, 0.02);
+  k.box(plastic(), 0, 3.08, 1.2, 1.5, 0.2, 2.2);
+  const g = k.build(live);
+  Object.assign(g.userData, { w: w / 2, l: h, kind: "car" });
+  return g;
+}
+
 // Green and yellow three-wheeler with a canvas canopy.
 export function autoRickshaw(i, live) {
   const k = new Kit(), green = paint(0x1f6a3a), yellow = paint(0xf2bd1d);

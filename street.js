@@ -1,5 +1,6 @@
 import * as T from "./node_modules/three/build/three.module.js";
-import { car, autoRickshaw, twoWheeler } from "./vehicles.js";
+import { bus, car, autoRickshaw, twoWheeler } from "./vehicles.js";
+import { sky } from "./weather.js";
 const V = T.Vector3,
   paint = new Map(),
   cube = new T.BoxGeometry(),
@@ -146,6 +147,7 @@ export function cycle(scene) {
     }
   };
 }
+const canopyShape = new T.SphereGeometry(.56, 10, 4, 0, Math.PI * 2, 0, 1.15).scale(1, .52, 1).translate(0, -.22, 0);
 function person(i) {
   const g = new T.Group(),
     c = [0xc64d37, 0x34689f, 0xf0ae19, 0x158175, 0xf0e4cf, 0x995178][i % 6],
@@ -183,10 +185,24 @@ function person(i) {
     oval(arm, c, 0, -0.12, 0, 0.073, 0.19, 0.085);
     limbs.push([leg, arm, side]);
   }
+  // Two in three carry an umbrella when it rains.
+  let umbrella;
   g.userData.walk = (t,time) => {
+    if (sky.wet > .4 && i % 3 && !umbrella) {
+      umbrella = new T.Group();
+      const canopy = new T.Mesh(canopyShape, new T.MeshStandardMaterial({ color: [0x1c1f24, 0xb8322a, 0x24498c, 0x2f7d5a, 0x6a3f8a][i % 5], roughness: .7, side: T.DoubleSide }));
+      canopy.castShadow = true;
+      canopy.position.y = 2.02;
+      box(umbrella, 0x33363a, 0, 1.62, 0, .02, .95, .02);
+      umbrella.add(canopy);
+      umbrella.position.set(.2, 0, -.14);
+      umbrella.rotation.x = .07;
+      g.add(umbrella);
+    }
+    if (umbrella) umbrella.visible = sky.wet > .4;
     for (const [l, a, side] of limbs) {
       l.rotation.x = side * 0.37 * Math.sin(t);
-      a.rotation.x = -l.rotation.x;
+      a.rotation.x = umbrella?.visible && side > 0 ? 1.15 : -l.rotation.x;
     }
     const glance=Math.sin(time*1.14+i);
     head.rotation.y=Math.PI+.18*glance;
@@ -237,6 +253,11 @@ function scooter(i, parked = false) {
   return g;
 }
 function vehicle(i) {
+  if (i < 0) {
+    const g = bus(-i, shading.live);
+    shadow(g, 2.9, 10);
+    return g;
+  }
   if (i % 5 === 2 || i % 5 === 4) return scooter(i);
   const g = i % 3 === 0 ? autoRickshaw(i, shading.live) : car(i, shading.live);
   shadow(g, g.userData.w * 1.24, g.userData.l * 1.08);
@@ -263,6 +284,8 @@ export function traffic(scene, tracks, ground, roads) {
     [1169.2, -187.7],
   ];
   const actors = [];
+  // Buses keep to main roads.
+  let wide = false;
   function lane(points, offset, speed, spacing, walk = false, deck = null) {
     const path = new T.CurvePath();
     for (let i = 1; i < points.length; i++) {
@@ -282,6 +305,7 @@ export function traffic(scene, tracks, ground, roads) {
         offset,
         // The flyover this lane runs on, if any.
         deck,
+        wide,
         id: actors.length,
         // Sideways shift now and wanted, share of full speed, and timers.
         dodge: 0, aim: 0, pace: 1, slip: 0, wary: 0, hold: 0, stagger: 0, stuck: 0, stride: i, quiet: 0,
@@ -379,6 +403,7 @@ export function traffic(scene, tracks, ground, roads) {
   crowd.join = (tag, streets) => {
     const first = actors.length;
     for (const [points, , width, half, deck] of streets) {
+      wide = width >= 9;
       if (deck) {
         if (deck.two) for (const line of [points, points.slice().reverse()]) lane(line, width / 4, 9.4, 80, false, deck);
         else for (const [side, speed] of [[1, 9.4], [-1, 11]]) lane(points, (side * width) / 4, speed, 80, false, deck);
@@ -398,10 +423,12 @@ export function traffic(scene, tracks, ground, roads) {
     for (const [i, a] of own.entries()) {
       // Reuse a small set of looks so that riding on never piles up models.
       a.id = 1000 + ((i * 7 + Math.abs(Math.round(a.total * 3))) % 60);
+      if (a.wide && !a.walk && i % 7 === 3) a.id = -1 - (i % 4);
       a.variant = (a.walk ? "p" : "v") + a.id;
       if (!idle.has(a.variant)) idle.set(a.variant, []);
     }
     actors.push(...own);
+    wide = false;
     joined.set(tag, own);
   };
   crowd.leave = (tag) => {
