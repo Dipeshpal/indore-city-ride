@@ -101,6 +101,12 @@ with sync_playwright() as p:
  await way.to('Gandhi Hall',1220,-238,40,()=>[42,-45])
  assert(way.line&&way.goal.name==='Gandhi Hall','directions')
  way.stop()
+ // A delivery starts, and a jump on the map ends it.
+ $('deliver').click()
+ for(let k=0;k<200&&!way.line;k++)await new Promise(r=>setTimeout(r,20))
+ assert(tiffin.job&&way.line,'delivery starts')
+ tiffin.update(.1,0,0);tiffin.update(.1,900,0)
+ assert(!tiffin.job&&!way.line,'jump ends delivery')
  // Zoo animals and aircraft move without errors.
  animals(2600,1880,5)
  for(let c=0;c<60;c+=.5)assert(dancer(2070,-327,c,.05),'officer dances')

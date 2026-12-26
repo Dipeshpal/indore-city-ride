@@ -2,7 +2,7 @@
 // the distance ridden stay in this browser; nothing is sent anywhere.
 const KEY = "ride-stamps",
   // Name, Hindi for the stamp, x, z, radius and a line about the place.
-  PLACES = [
+  LIST = [
     ["Rajwada", "राजवाड़ा", 30, -46, 62, "Seven-storey palace of the Holkars"],
     ["Sarafa Bazaar", "सराफा", -250, 5, 95, "Jewellers by day, street food by night"],
     ["Krishnapura Chhatris", "छत्री", 270.7, -102.2, 34, "Memorials of the Holkar rulers by the river"],
@@ -28,6 +28,8 @@ const KEY = "ride-stamps",
     ["Phoenix Citadel", "फीनिक्स", 8280, -3130, 130, "Mall with palm-patterned walls on the bypass"],
     ["Indore Airport", "विमानतल", -5180, -1090, 170, "See a plane land over the city"],
   ];
+
+export const PLACES = LIST;
 
 export function passport({ button, panel, toast, go, ride, pause }) {
   let book = { stamps: {}, metres: 0 }, open = false, last = null, since = 0, saved = 0, timer;

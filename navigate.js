@@ -100,9 +100,9 @@ export function navigator({ scene, banner, height, note }) {
   scene.add(arrows);
   quit.textContent = "Stop";
   quit.setAttribute("aria-label", "Stop directions");
-  quit.onclick = () => stop();
+  quit.onclick = () => (stop(), ended?.());
   banner.append(icon, text, quit);
-  let graph, trip = null, lost = 0, shown = "", asked = 0;
+  let graph, ended, trip = null, lost = 0, shown = "", asked = 0;
   function stop() {
     trip = null;
     arrows.visible = false;
@@ -142,23 +142,30 @@ export function navigator({ scene, banner, height, note }) {
   const far = (m) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`);
   return {
     stop,
+    // Called when the player ends the directions.
+    set ended(work) { ended = work; },
     // Line for the map, in world units, or null.
     get line() { return trip?.line || null; },
     get goal() { return trip?.goal || null; },
-    async to(name, x, z, radius, from) {
+    // Resolves to the length of the way. `done` is called on arrival, and `side`
+    // gives words to show in front of the directions.
+    async to(name, x, z, radius, from, { done, side } = {}) {
       const call = ++asked;
       try { graph ||= await network(); } catch { return note("Directions need a connection. Try again"); }
       if (call !== asked) return;
-      if (!plan({ name, x, z, radius }, ...from())) return note("No road leads there from here");
+      if (!plan({ name, x, z, radius, done, side }, ...from())) return note("No road leads there from here");
       banner.hidden = false;
       shown = "";
+      return trip.total;
     },
     update(x, z, clock, dt) {
       if (!trip) return;
       const { path, marks, goal } = trip;
       if (Math.hypot(x - goal.x, z - goal.z) < goal.radius) {
-        note("You have arrived: " + goal.name, 3500);
-        return stop();
+        stop();
+        if (goal.done) goal.done();
+        else note("You have arrived: " + goal.name, 3500);
+        return;
       }
       // Progress: the nearest stretch, not far behind and not far ahead.
       let best = Infinity, s = trip.at;
@@ -184,7 +191,7 @@ export function navigator({ scene, banner, height, note }) {
       arrows.visible = n > 0;
       arrows.instanceMatrix.needsUpdate = true;
       const next = bend(), hard = next && Math.abs(next[1]) > 2.4, sign = !next || next[0] > 900 ? "↑" : hard ? "↻" : next[1] > 0 ? "→" : "←",
-        words = (next && next[0] < 900 ? `${hard ? "Turn back" : next[1] > 0 ? "Right" : "Left"} in ${far(next[0])}` : "Straight on") + ` · ${goal.name} ${far(total - at)}`;
+        words = (goal.side ? goal.side() + " · " : "") + (next && next[0] < 900 ? `${hard ? "Turn back" : next[1] > 0 ? "Right" : "Left"} in ${far(next[0])}` : "Straight on") + ` · ${goal.name} ${far(total - at)}`;
       if (sign + words === shown) return;
       shown = sign + words;
       icon.textContent = sign;
