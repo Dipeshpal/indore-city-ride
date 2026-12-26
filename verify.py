@@ -120,6 +120,8 @@ with sync_playwright() as p:
  // Bells ring near a temple and nowhere else.
  {const from=[x,z,clock];let rung=[0,0];[[-1968,1975],[2105,-329]].forEach(([X,Z],i)=>{[x,z]=[X,Z];crowd.events.length=0;for(let c=0;c<60;c+=.5){clock+=.5;ringBells()}rung[i]=crowd.events.filter(e=>e.kind==='temple').length});
  [x,z,clock]=from;nextBell=0;crowd.events.length=0;assert(rung[0]>4&&!rung[1],'temple bells '+rung)}
+ // Every arrival spot in the hand-built streets is on open ground.
+ for(const [name,[X,Z]] of Object.entries(VIEWS))if(handBuilt(X,Z))assert(rideable(X,Z)&&!wall(X,Z,.3),'arrival at '+name)
  // Festivals: drums and dancers at Rajwada, fireworks after dark.
  crowd.events.length=0
  $('festival').value='gair'

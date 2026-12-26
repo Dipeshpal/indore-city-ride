@@ -198,7 +198,7 @@ function kanch(k, signs) {
   }
   kiosk(m, 2.7, 3, 11.3);
   kiosk(1.1, 0.95, 1, 11.1);
-  for (const u of [3.4, m, L - 3.4]) light(...f.at(u, 4.7, 1), true, 0.6);
+  for (const u of [3.4, m, L - 3.4]) light(...f.at(u, 5.4, 2.6), true, 1.6);
   for (let i = 0; i < 3; i++) {
     const [x, , z] = f.at(m - 1.4 + i * 1.3, 0, 2 + (i % 2));
     devotee(k, x, z, (i % 2) * 0.6, i * 3 + 1);

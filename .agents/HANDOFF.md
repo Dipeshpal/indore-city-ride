@@ -39,6 +39,7 @@ CONTRIBUTING.md and RAJWADA-DATA.md first. Verify local and remote state before 
 |---|---|
 | flyovers.js, railway.js, metro.js, airport.js | Decks, trains with gates, metro, aircraft |
 | citadel, lalbagh, annapurna, khajrana, gandhihall, stadium, chappan, shrines, junction, zoo, museum, park, hanuman, bijasan, sirpur, vijaynagar (.js) | Landmarks |
+| festival.js, weather.js, park.js `leisure`, sirpur.js `sanctuary` | Moving things that are built on the first visit and hidden when far |
 | officer.js, sarafa.js, floodlight.js, weather.js, daylight.js, festival.js | Dancing officer, night market, façade light, rain, sun and lamps, Gair and Diwali |
 | people.js | Clothes and figures of the pedestrians, six meshes each |
 | passport.js, navigate.js, delivery.js, postcard.js | Stamp book, directions over `routes.json`, Poha Express, postcards |
@@ -68,4 +69,7 @@ the browser restores a lost graphics context.
   the High Court.
 - River bridges, the Manik Bagh side arm and the Shastri side arm are still level.
 - The rooms inside Lal Bagh Palace and Kanch Mandir are not modelled.
-- The touch controls have only been tested on emulated phones.
+- The touch controls have only been tested on emulated phones. Firefox runs everything. In
+  Playwright's WebKit for Windows all code and shaders load, but that build blanks any WebGL
+  canvas that is resized, even in a five-line page, so it says nothing about rotating a real
+  iPhone. Try one, and the postcard, which resizes the canvas for a moment.

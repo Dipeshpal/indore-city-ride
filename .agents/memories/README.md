@@ -40,5 +40,9 @@ the affected module and how the issue was confirmed. Update obsolete facts in pl
 - The bake moves lanes that maps draw inside a ramp wall. Do not move hand-built lanes:
   the houses beside them are fixed.
 - A material needs its own customProgramCacheKey when onBeforeCompile wraps another one.
+- Work done per frame must scale with the frame time (see stream() in ride.js). A fixed 4 ms
+  made GitHub's software rendering time out in dense squares (26 Dec 2026).
+- Judge a new model beside the old ones in one screenshot. Several older models only looked
+  poor once something better stood next to them.
 - A wall shorter than 2 m gets no windows in kit.js. The set-back along MG Marg once left
   walls in 1.5 m pieces, and every house near the main route was blank (26 Dec 2026).
