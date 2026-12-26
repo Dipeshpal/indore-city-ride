@@ -39,7 +39,7 @@ CONTRIBUTING.md and RAJWADA-DATA.md first. Verify local and remote state before 
 |---|---|
 | flyovers.js, railway.js, metro.js, airport.js | Decks, trains with gates, metro, aircraft |
 | citadel, lalbagh, annapurna, khajrana, gandhihall, stadium, chappan, shrines, junction, zoo, museum, park, vijaynagar (.js) | Landmarks |
-| officer.js, sarafa.js, floodlight.js, weather.js, daylight.js | Dancing officer, night market, façade light, rain, sun and lamps |
+| officer.js, sarafa.js, floodlight.js, weather.js, daylight.js, festival.js | Dancing officer, night market, façade light, rain, sun and lamps, Gair and Diwali |
 | passport.js, navigate.js, delivery.js | Stamp book, directions over `routes.json`, Poha Express |
 
 ## Checks

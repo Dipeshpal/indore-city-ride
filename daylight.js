@@ -80,6 +80,8 @@ export function forgetLamps(tag) {
   if (lamps.delete(tag)) moved = true;
 }
 
+export const lampsNear = (x, z, r) => [...lamps.values()].flat().filter((l) => l.y > 2.6 && Math.hypot(l.x - x, l.z - z) < r);
+
 export function daylight({ scene, sun, hemi, haze, offset, pool, select, changed, gloom = () => 0 }) {
   const asked = new URLSearchParams(location.search).get("time");
   let choice = asked, sky, baked, last = -Infinity;
