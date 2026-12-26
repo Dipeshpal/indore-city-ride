@@ -24,7 +24,7 @@ CONTRIBUTING.md and RAJWADA-DATA.md first. Verify local and remote state before 
    - `MODELS`: `{ at, draw }`, drawn instead of the tile building that holds the point `at`.
    - `REPLACES`: points in hand-built outlines (city.json, expansion.json) to leave out.
    - `SCENES`: `{ at, draw, trees, lawns }`, scenery owned by the tile that holds `at`.
-   - `bare` in a scene lists areas where baked trees are left out.
+   - `bare` in a scene lists areas where baked trees are left out, `waters` adds lakes.
    - `mandir(x, z)`: true on floors kept for walkers.
 3. Use `tools(k, signs).front(a, b)`: a wall from a to b, left to right as seen from
    outside, with `box`, `panel`, `sheet`, `arch`, `board` and `at`. `k.clear(x, z, r)`
@@ -38,7 +38,7 @@ CONTRIBUTING.md and RAJWADA-DATA.md first. Verify local and remote state before 
 | File | What it does |
 |---|---|
 | flyovers.js, railway.js, metro.js, airport.js | Decks, trains with gates, metro, aircraft |
-| citadel, lalbagh, annapurna, khajrana, gandhihall, stadium, chappan, shrines, junction, zoo, museum, park, hanuman, vijaynagar (.js) | Landmarks |
+| citadel, lalbagh, annapurna, khajrana, gandhihall, stadium, chappan, shrines, junction, zoo, museum, park, hanuman, bijasan, vijaynagar (.js) | Landmarks |
 | officer.js, sarafa.js, floodlight.js, weather.js, daylight.js, festival.js | Dancing officer, night market, façade light, rain, sun and lamps, Gair and Diwali |
 | people.js | Clothes and figures of the pedestrians, six meshes each |
 | passport.js, navigate.js, delivery.js, postcard.js | Stamp book, directions over `routes.json`, Poha Express, postcards |
