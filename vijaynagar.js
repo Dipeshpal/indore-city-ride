@@ -8,9 +8,10 @@ import * as T from "./node_modules/three/build/three.module.js";
 
 // Smooth untextured surfaces: glass, metal panels and clean concrete, which
 // the weathered plaster layers cannot show. `collide` gets every triangle.
-export function cladding(scene, finish, collide) {
+export function cladding(scene, finish, collide, dress) {
   const material = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, ...finish }),
     pos = [], color = [], tint = new T.Color();
+  dress?.(material);
   function face(a, b, c, hex) {
     tint.set(hex);
     for (const p of [a, b, c]) pos.push(...p), color.push(tint.r, tint.g, tint.b);

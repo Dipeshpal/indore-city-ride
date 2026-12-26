@@ -30,6 +30,7 @@ import * as police from "./officer.js";
 import { railway } from "./railway.js";
 import { passport } from "./passport.js";
 import { weather, sky as weatherNow } from "./weather.js";
+import { illuminate, shine } from "./floodlight.js";
 import { flyovers } from "./flyovers.js";
 import { roadsides } from "./roadsides.js";
 import { install } from "./install.js";
@@ -226,7 +227,7 @@ const layers = [
         diffuseColor.rgb *= mix(0.8, 1.14, texture2D(map, vMapUv * 0.071 + 0.31).g);
         ${grime ? "diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(0.05, 1.7, vGrimeY));" : ""}`);
   };
-  return { material, scale };
+  return { material: illuminate(material, name), scale };
 });
 let streaming,
   surface = 0,
@@ -1529,7 +1530,7 @@ const available = new Set(cityMap.tiles), waiting = [],
   CITY = { x: span(0, -1985, 4170), z: span(1, -2046, 1953), places: [around(0, -400, 3300), around(1, -800, 800)] },
   plantTrees = grove(wind),
   sheen = cladding(scene, { roughness: 0.16, metalness: 0.25, envMapIntensity: 1.3 }),
-  smooth = cladding(scene, { roughness: 0.62 }, (list) => indexWalls(list, streaming)),
+  smooth = cladding(scene, { roughness: 0.62 }, (list) => indexWalls(list, streaming), (material) => illuminate(material, "smooth")),
   overpass = flyovers(cityMap.flyovers || []),
   MODELS = [...MALLS, ...PLACES.flatMap((place) => place.MODELS)],
   SCENES = PLACES.flatMap((place) => place.SCENES),
@@ -2407,6 +2408,7 @@ function frame(now) {
   stream(x, z);
   yellowLine?.run(x, z, clock);
   trains?.run(x, z, clock, dt);
+  shine(day.dark, clock);
   climate.update(cam.position, ground(x, z), !aloft && ((overpass.find(x, z)?.h ?? 0) > 4 || insidePalace(x, z, -46.4) || mandir(x, z)), clock, dt, day.dark);
   planes(x, z, clock);
   animals(x, z, clock);

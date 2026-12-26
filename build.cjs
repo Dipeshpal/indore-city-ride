@@ -23,6 +23,7 @@ for (const name of [
   "officer.js",
   "passport.js",
   "weather.js",
+  "floodlight.js",
   "flyovers.js",
   "roadsides.js",
   "install.js",
