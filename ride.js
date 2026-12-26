@@ -28,6 +28,7 @@ import * as airport from "./airport.js";
 import * as zoo from "./zoo.js";
 import * as police from "./officer.js";
 import { railway } from "./railway.js";
+import { passport } from "./passport.js";
 import { flyovers } from "./flyovers.js";
 import { roadsides } from "./roadsides.js";
 import { install } from "./install.js";
@@ -1389,6 +1390,10 @@ onkeydown = (e) => {
     if (k === "escape" || k === "m") setMenu(false);
     return;
   }
+  if (stampBook.open) {
+    if (k === "escape" || k === "p") stampBook.show(false);
+    return;
+  }
   if (atlas.open) return;
   if (k === "h" && !e.repeat) return ($("keys").hidden = !$("keys").hidden);
   $("keys").hidden = true;
@@ -1398,6 +1403,7 @@ onkeydown = (e) => {
   if (k === "f" && !e.repeat) toggleWalk();
   if (k === "t" && !e.repeat) tuner.toggle();
   if (k === "n" && !e.repeat) tuner.next();
+  if (k === "p" && !e.repeat) stampBook.show();
   if (k === "c") look = tilt = 0;
   if (k === " ") e.preventDefault();
 };
@@ -2015,6 +2021,18 @@ function map() {
 }
 const audio = sound($("audio")),
   tuner = radio({ button: $("radio"), select: $("station"), next: $("nextStation"), note }),
+  // Stops of the "Go to" list that go by another name in the stamp book.
+  SHORT = { Rajwada: "home", "Sarafa Bazaar": "market", "Krishnapura Chhatris": "ghat", "Treasure Island": "ti", "Regal Square": "regal", "Palasia Square": "palasia" },
+  stampBook = passport({
+    button: $("stamps"), panel: $("passport"), toast: $("stamped"),
+    pause: () => (setMenu(false), releaseControls()),
+    go(name, X, Z) {
+      const stop = [...$("jump").options].find((o) => o.value && (o.value === SHORT[name] || o.textContent === name));
+      if (!stop) return drop(X, Z);
+      $("jump").value = stop.value;
+      $("jump").dispatchEvent(new Event("change", { bubbles: true }));
+    },
+  }),
   day = daylight({
     scene, sun, hemi, haze: moveHaze, offset: sunOffset, select: $("time"), pool: { low: 0, med: 2, high: 4 }[tier],
     changed() {
@@ -2084,7 +2102,7 @@ function frame(now) {
   const elapsed = Math.max(0,(now-last)/1000),dt = Math.min(0.06,elapsed);
   last = now;
  if(atlas.open){if(now-previousMap>120){map();previousMap=now}requestAnimationFrame(frame);return}
-  if (document.body.classList.contains("menuOpen")) {
+  if (stampBook.open || document.body.classList.contains("menuOpen")) {
     post.render(dt);
     requestAnimationFrame(frame);
     return;
@@ -2217,6 +2235,7 @@ function frame(now) {
   // The aerial camera turns with the bike, so the marker points up the screen.
   $("locator").style.display = air ? "block" : "none";
   $("locator").firstElementChild.style.transform = "rotate(" + -look + "rad)";
+  stampBook.visit(x, z);
   const { road, best: off } = nearest(x, z);
   $("street").textContent =
     aloft ? aloft.name :

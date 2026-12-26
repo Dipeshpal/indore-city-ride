@@ -84,6 +84,7 @@ with sync_playwright() as p:
  assert(!tour&&Math.abs(x-3254.4)<.01&&pause>200,'tour')
  return [a.length,c.length,cars.length,length,pause]
  }
+ window.testStamp=(ride)=>{for(let k=0;k<(ride?30:1);k++)stampBook.visit(1220,-215-k)}
  // The same places once their streets have loaded.
  window.testAcross=async()=>{
  const assert=(ok,label)=>{if(!ok)throw Error(label)}
@@ -115,6 +116,13 @@ with sync_playwright() as p:
  t.wait_for_function('!!window.testRide')
  print(t.evaluate('testRide()'))
  print(t.evaluate('testAcross()'))
+ # A short ride at a landmark earns a stamp, which outlives a reload; a jump does not.
+ stamps=lambda:t.locator('#stamps').text_content()
+ t.evaluate("localStorage.removeItem('ride-stamps')")
+ t.reload();t.wait_for_function('!!window.testRide');before=stamps()
+ t.evaluate('testStamp(false)');assert stamps()==before,'jump earns no stamp'
+ t.evaluate('testStamp(true)');assert stamps()!=before,stamps()
+ after=stamps();t.reload();t.wait_for_function('!!window.testRide');assert stamps()==after,stamps()
  assert not t.locator('text=Fix a building').count()
  t.select_option('#jump','market')
  t.keyboard.press('v')

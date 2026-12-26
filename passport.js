@@ -1,0 +1,107 @@
+// Indore Darshan: a stamp for every landmark the player rides to. Stamps and
+// the distance ridden stay in this browser; nothing is sent anywhere.
+const KEY = "ride-stamps",
+  // Name, Hindi for the stamp, x, z, radius and a line about the place.
+  PLACES = [
+    ["Rajwada", "राजवाड़ा", 30, -46, 62, "Seven-storey palace of the Holkars"],
+    ["Sarafa Bazaar", "सराफा", -250, 5, 95, "Jewellers by day, street food by night"],
+    ["Krishnapura Chhatris", "छत्री", 270.7, -102.2, 34, "Memorials of the Holkar rulers by the river"],
+    ["Kanch Mandir", "काँच मंदिर", -602, 187, 24, "Jain temple lined with glass and mirrors"],
+    ["Gandhi Hall", "गांधी हॉल", 1220, -238, 46, "Town hall of 1904 with a clock tower"],
+    ["Indore Junction", "जंक्शन", 1385, 110, 95, "Watch a train come in at platform 1"],
+    ["Regal Square", "रीगल", 1681, -237, 48, "Roundabout at the end of Shastri Flyover"],
+    ["High Court Square", "ट्रैफिक", 2072, -331, 26, "Meet the dancing traffic officer"],
+    ["Treasure Island", "टीआई", 2412, -425, 48, "Mall on Mahatma Gandhi Road"],
+    ["Holkar Stadium", "होलकर", 2535, -700, 92, "Ride out to the pitch between the stands"],
+    ["Chappan Dukan", "छप्पन", 3045, -690, 52, "Fifty-six shops for poha, jalebi and more"],
+    ["Palasia Square", "पलासिया", 3257, -635, 47, "Where the tour ends"],
+    ["Bada Ganpati", "गणपति", -1354, -288, 26, "One of the largest seated Ganesh idols"],
+    ["Lal Bagh Palace", "लाल बाग", -810, 1970, 115, "Holkar palace in its park by the river"],
+    ["Annapurna Temple", "अन्नपूर्णा", -1752, 3091, 48, "Four elephants guard the gate"],
+    ["Indore Zoo", "चिड़ियाघर", 2560, 1850, 230, "Lions, elephants and an aviary"],
+    ["Atal Bridge", "अटल सेतु", 5262, 1360, 150, "Flyover on the Ring Road at Pipliyahana"],
+    ["Bengali Square", "बंगाली", 5255, -205, 75, "Painted piers below the flyover"],
+    ["Khajrana Ganesh Temple", "खजराना", 5475, -1430, 70, "Built in the time of Ahilyabai Holkar"],
+    ["C21 Mall", "सी21", 4030, -2880, 85, "On A.B. Road at Vijay Nagar"],
+    ["Vijay Nagar", "विजय नगर", 4130, -3676, 80, "Metro trains pass overhead"],
+    ["Radisson Square", "रेडिसन", 4905, -3520, 95, "Hotel, metro station and the Ring Road"],
+    ["Phoenix Citadel", "फीनिक्स", 8280, -3130, 130, "Mall with palm-patterned walls on the bypass"],
+    ["Indore Airport", "विमानतल", -5180, -1090, 170, "See a plane land over the city"],
+  ];
+
+export function passport({ button, panel, toast, go, pause }) {
+  let book = { stamps: {}, metres: 0 }, open = false, last = null, since = 0, saved = 0, timer;
+  try {
+    const old = JSON.parse(localStorage.getItem(KEY));
+    if (old && typeof old.stamps === "object" && old.stamps) book = { stamps: old.stamps, metres: Number(old.metres) || 0 };
+  } catch {}
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(book)); } catch {} },
+    count = () => PLACES.filter(([name]) => book.stamps[name]).length,
+    make = (tag, className, text) => {
+      const e = document.createElement(tag);
+      if (className) e.className = className;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    };
+  const label = () => (button.textContent = `Stamps ${count()}/${PLACES.length}`);
+  function draw() {
+    const grid = make("div", "stamps");
+    for (const [name, hindi, x, z, , about] of PLACES) {
+      const when = book.stamps[name], card = make("div", when ? "card got" : "card"), text = make("div"), visit = make("button", "", when ? "Again" : "Go");
+      const seal = make("span", "seal", hindi);
+      seal.lang = "hi";
+      text.append(make("strong", "", name), make("small", "", when ? `Stamped ${new Date(when).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : about));
+      visit.setAttribute("aria-label", "Go to " + name);
+      visit.onclick = () => (show(false), go(name, x, z));
+      card.append(seal, text, visit);
+      grid.append(card);
+    }
+    const close = make("button", "close", "×"), head = make("header"), n = count();
+    close.setAttribute("aria-label", "Close stamp book");
+    close.onclick = () => show(false);
+    head.append(make("h2", "", "Indore Darshan"), close);
+    panel.replaceChildren(head, make("p", "", n === PLACES.length
+      ? `All ${n} stamps collected, ${(book.metres / 1000).toFixed(1)} km ridden. You have seen Indore!`
+      : `${n} of ${PLACES.length} stamps · ${(book.metres / 1000).toFixed(1)} km ridden. Ride a little way at a place to collect its stamp.`), grid);
+  }
+  function show(on = !open) {
+    open = on;
+    if (open) draw();
+    panel.hidden = !open;
+    pause(open);
+    if (open) panel.querySelector(".close").focus({ preventScroll: true });
+    else button.blur();
+  }
+  function stamp([name, hindi]) {
+    book.stamps[name] = Date.now();
+    keep();
+    label();
+    const seal = make("span", "seal", hindi), n = count();
+    seal.lang = "hi";
+    toast.replaceChildren(seal, make("span", "", n === PLACES.length ? `${name}: the last stamp. Indore Darshan complete!` : `${name} stamped · ${n} of ${PLACES.length}`));
+    toast.hidden = false;
+    clearTimeout(timer);
+    timer = setTimeout(() => (toast.hidden = true), 4200);
+    navigator.vibrate?.([30, 60, 30]);
+  }
+  button.onclick = () => show();
+  label();
+  return {
+    show,
+    get open() { return open; },
+    // Called every frame with the rider's place.
+    visit(x, z) {
+      if (last) {
+        const step = Math.hypot(x - last[0], z - last[1]);
+        // A jump on the map is not a ride.
+        if (step < 12) (since += step), (book.metres += step);
+        else since = 0;
+      }
+      last = [x, z];
+      if (book.metres - saved > 100) (saved = book.metres), keep();
+      if (since < 25) return;
+      const here = PLACES.find(([name, , X, Z, r]) => !book.stamps[name] && Math.hypot(x - X, z - Z) < r);
+      if (here) stamp(here);
+    },
+  };
+}

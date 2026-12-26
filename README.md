@@ -15,6 +15,7 @@ Start tour takes you from Sarafa to Palasia via Rajwada, Krishnapura Chhatris, M
 - Press T for live Indian radio and N for the next station. The list comes from the free Radio Browser directory. Nothing is requested until the radio is turned on; then your browser contacts the directory and the station.
 - The time menu follows the real sun in Indore (Indian time) or stays at morning, afternoon, sunset or night. Add `?time=night` to a link to share one.
 - People and vehicles make room for you, brake or honk. Glancing off a wall scrapes along it; a fast square hit throws you off the bike for two seconds.
+- Indore Darshan: open the stamp book (P, or Stamps in the menu) and collect a stamp at each of 24 landmarks by riding there. Stamps and the distance ridden stay in your browser.
 - You can ride on any open ground. Buildings, walls, water and the flyover sides stop the bike, and the palace is for walking.
 - On a phone, Install app adds the ride to the home screen, where it opens full screen and sideways.
 - Press F (or Park & walk) to park the bike and continue on foot; Shift jogs. Near the Rajwada gate the button becomes Park at Rajwada: the bike goes into the marked two-wheeler bay and you start at the gate, free to walk through the passage into the courtyard. Walk back to the bike and press F again to ride.
