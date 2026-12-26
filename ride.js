@@ -1968,13 +1968,18 @@ function construct(X, Z, budget) {
 // The low tier keeps a still shadow map. Redraw it once new streets are done,
 // not after every step.
 let kerb = 0, trips = 0, away = false, stale = false;
-function stream(X, Z) {
+function stream(X, Z, frameTime) {
   // While a far place loads, the rider still stands at the old one.
   if (away) return;
   request(X, Z);
   for (const id of [...streamed.keys()]) if (gap2(id, X, Z) > 9) dropTile(id);
-  if (construct(X, Z, 4)) return;
-  // Dress the nearest bare block in range, and undress those left behind.
+  // A quarter of a frame for building, so that slow devices also keep up.
+  const spare = Math.max(4, Math.min(150, frameTime * 0.25)), until = performance.now() + spare;
+  if (construct(X, Z, spare)) return;
+  while (dressNearest(X, Z) && performance.now() < until);
+}
+// Dress the nearest bare block in range, and undress those left behind.
+function dressNearest(X, Z) {
   let next, best = CLOSE;
   for (const [id, tile] of streamed)
     for (const block of tile.blocks || []) {
@@ -1988,6 +1993,7 @@ function stream(X, Z) {
     gl.shadowMap.needsUpdate = true;
     stale = false;
   }
+  return !!next;
 }
 // Load the streets around a chosen place before putting the rider there.
 async function arrive(X, Z) {
@@ -2570,7 +2576,7 @@ function frame(now) {
   }
 
   fronts(x, z);
-  stream(x, z);
+  stream(x, z, elapsed * 1000);
   yellowLine?.run(x, z, clock);
   trains?.run(x, z, clock, dt);
   shine(day.dark, clock);
