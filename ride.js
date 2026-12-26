@@ -30,6 +30,7 @@ import * as museum from "./museum.js";
 import * as park from "./park.js";
 import * as hanuman from "./hanuman.js";
 import * as bijasan from "./bijasan.js";
+import * as sirpur from "./sirpur.js";
 import * as police from "./officer.js";
 import { railway } from "./railway.js";
 import { passport, PLACES as STAMPS } from "./passport.js";
@@ -387,7 +388,7 @@ const sectorOf = p => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
 let sector;
 const moved = new Set(sampled?.moved);
 // Places with models of their own, and the hand-built outlines they replace.
-const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines, junction, airport, zoo, police, museum, park, hanuman, bijasan],
+const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines, junction, airport, zoo, police, museum, park, hanuman, bijasan, sirpur],
   remade = PLACES.flatMap((place) => place.REPLACES || []);
 for (const [points, levels, record] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
   const key = sectorOf(points);
@@ -1118,6 +1119,16 @@ let x,
   drag = null,
   released = 0;
 const canvas = gl.domElement;
+// Bells of the larger temples: x, z and pitch. Visitors ring them as they come,
+// more often at the hour of the evening prayer.
+const BELLS = [[5461, -1466, 560], [-1752, 3091, 610], [-1968, 1958, 520], [-5822, -1366, 640], [-1352, -288, 580], [-602, 187, 700], [-38, -28, 540]];
+let nextBell = 0;
+function ringBells() {
+  if (clock < nextBell) return;
+  nextBell = clock + 1.2 + Math.random() * (day.dark > 0.2 && day.dark < 0.9 ? 4 : 9);
+  const near = BELLS.find(([X, Z]) => Math.hypot(x - X, z - Z) < 75);
+  if (near) crowd.events.push({ kind: "temple", id: 0, x: near[0] + Math.random() * 6 - 3, z: near[1] + Math.random() * 6 - 3, hz: near[2] * (0.92 + 0.16 * Math.random()) });
+}
 // With a mouse, the buttons step back while the rider is under way. They return
 // when the mouse moves, a button takes the focus or the bicycle stops.
 let calmFor = 0;
@@ -1249,7 +1260,7 @@ cityMap.areas.forEach(([, , name], i) => across.append(new Option(name, "area-" 
 const KNOWN = [
   [5255, -205, 75, "Bengali Square"], [4850, -1515, 34, "Khajrana Square"], [8310, -3130, 135, "Phoenix Citadel"], [-810, 1985, 100, "Lal Bagh Palace"],
   [-1748, 3090, 42, "Annapurna Temple"], [1220, -240, 42, "Gandhi Hall"], [2535, -700, 92, "Holkar Stadium"], [3045, -690, 50, "Chappan Dukan"],
-  [-1352, -288, 18, "Bada Ganpati"], [-602, 187, 14, "Kanch Mandir"], [2488, 1408, 34, "Central Museum"], [230, 4470, 200, "Regional Park"], [-1968, 1978, 48, "Ranjeet Hanuman Temple"], [-5785, -1338, 85, "Bijasan Tekri"], [-5180, -1080, 150, "Indore Airport"],
+  [-1352, -288, 18, "Bada Ganpati"], [-602, 187, 14, "Kanch Mandir"], [2488, 1408, 34, "Central Museum"], [230, 4470, 200, "Regional Park"], [-1968, 1978, 48, "Ranjeet Hanuman Temple"], [-5785, -1338, 85, "Bijasan Tekri"], [-3800, 1610, 150, "Sirpur Lake"], [-5180, -1080, 150, "Indore Airport"],
   [2345, 1570, 45, "Indore Zoo"], [2440, 1700, 95, "Indore Zoo"], [2600, 1880, 120, "Indore Zoo"], [2710, 2060, 130, "Indore Zoo"],
 ];
 // Time to the next train at the junction, for the street sign.
@@ -1276,6 +1287,7 @@ const VIEWS = {
   "Regional Park": [309, 4541, -2.2],
   "Ranjeet Hanuman Temple": [-1953.5, 2020.5, -0.24],
   "Bijasan Tekri": [-5784, -1364.6, -1.52],
+  "Sirpur Lake": [-3738, 1510, -2.42],
 };
 const destinations = document.createElement("optgroup");
 destinations.label = "Mapped shops";
@@ -1631,6 +1643,7 @@ const available = new Set(cityMap.tiles), waiting = [],
     warn: (X, Z) => crowd.events.push({ kind: "horn", strong: true, id: 7, x: X, z: Z }) }),
   planes = airport.flights(scene),
   animals = zoo.animals(scene),
+  waterbirds = sirpur.sanctuary(scene),
   lakeside = park.leisure(scene, (hz, X, Z) => crowd.events.push({ kind: "flute", hz, id: 0, x: X, z: Z })),
   dancer = police.officer(scene),
   nightMarket = bazaar(scene, sarafa, signboards, lamp),
@@ -1955,13 +1968,18 @@ function construct(X, Z, budget) {
 // The low tier keeps a still shadow map. Redraw it once new streets are done,
 // not after every step.
 let kerb = 0, trips = 0, away = false, stale = false;
-function stream(X, Z) {
+function stream(X, Z, frameTime) {
   // While a far place loads, the rider still stands at the old one.
   if (away) return;
   request(X, Z);
   for (const id of [...streamed.keys()]) if (gap2(id, X, Z) > 9) dropTile(id);
-  if (construct(X, Z, 4)) return;
-  // Dress the nearest bare block in range, and undress those left behind.
+  // A quarter of a frame for building, so that slow devices also keep up.
+  const spare = Math.max(4, Math.min(150, frameTime * 0.25)), until = performance.now() + spare;
+  if (construct(X, Z, spare)) return;
+  while (dressNearest(X, Z) && performance.now() < until);
+}
+// Dress the nearest bare block in range, and undress those left behind.
+function dressNearest(X, Z) {
   let next, best = CLOSE;
   for (const [id, tile] of streamed)
     for (const block of tile.blocks || []) {
@@ -1975,6 +1993,7 @@ function stream(X, Z) {
     gl.shadowMap.needsUpdate = true;
     stale = false;
   }
+  return !!next;
 }
 // Load the streets around a chosen place before putting the rider there.
 async function arrive(X, Z) {
@@ -2557,7 +2576,7 @@ function frame(now) {
   }
 
   fronts(x, z);
-  stream(x, z);
+  stream(x, z, elapsed * 1000);
   yellowLine?.run(x, z, clock);
   trains?.run(x, z, clock, dt);
   shine(day.dark, clock);
@@ -2569,6 +2588,8 @@ function frame(now) {
   climate.update(cam.position, ground(x, z), !aloft && ((overpass.find(x, z)?.h ?? 0) > 4 || insidePalace(x, z, -46.4) || mandir(x, z)), clock, dt, day.dark);
   planes(x, z, clock);
   animals(x, z, clock);
+  waterbirds(x, z, clock);
+  ringBells();
   lakeside(x, z, clock, day.dark);
   party.run(x, z, yaw, clock, dt, day.dark);
   move = dancer(x, z, clock, dt);

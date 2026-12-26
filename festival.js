@@ -21,6 +21,9 @@ export function festival({ scene, select, tier, lamps, clear, sound, note }) {
   let choice = asked, gair, diwali, kites, struck = -1, bodies = [];
   if (!["none", "gair", "diwali", "sankranti"].includes(choice))
     try { choice = localStorage.getItem(KEY); } catch {}
+  // On the days of Makar Sankranti the kites are up unless the player chose.
+  const india = new Date(Date.now() + 5.5 * 3600e3);
+  if (!choice && india.getUTCMonth() === 0 && india.getUTCDate() >= 13 && india.getUTCDate() <= 15) choice = "sankranti";
   select.value = ["gair", "diwali", "sankranti"].includes(choice) ? choice : "none";
   let here = [0, 0, 0];
   select.addEventListener("change", () => {

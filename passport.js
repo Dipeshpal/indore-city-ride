@@ -19,6 +19,7 @@ const KEY = "ride-stamps",
     ["Lal Bagh Palace", "लाल बाग", -810, 1970, 115, "Holkar palace in its park by the river"],
     ["Annapurna Temple", "अन्नपूर्णा", -1752, 3091, 48, "Four elephants guard the gate"],
     ["Central Museum", "संग्रहालय", 2482, 1408, 40, "Stone sculptures from across Malwa"],
+    ["Sirpur Lake", "सिरपुर झील", -3785, 1580, 70, "Cormorants, egrets and ducks on a protected wetland"],
     ["Bijasan Tekri", "बिजासन माता", -5795, -1350, 60, "Hill temple with a round lake, close to the airport"],
     ["Ranjeet Hanuman Temple", "रणजीत हनुमान", -1968, 1982, 45, "Carved hall and a court full of trees"],
     ["Regional Park", "क्षेत्रीय उद्यान", 300, 4530, 90, "Boats, a hedge maze and a musical fountain"],
@@ -69,7 +70,14 @@ export function passport({ button, panel, toast, go, ride, pause }) {
     const close = make("button", "close", "×"), head = make("header"), n = count();
     close.setAttribute("aria-label", "Close stamp book");
     close.onclick = () => show(false);
-    head.append(make("h2", "", "Indore Darshan"), close);
+    // Somewhere new, or anywhere once every stamp is in.
+    const lucky = make("button", "lucky", "Surprise me");
+    lucky.onclick = () => {
+      const fresh = PLACES.filter(([name]) => !book.stamps[name]), from = fresh.length ? fresh : PLACES, [name, , x, z] = from[Math.floor(Math.random() * from.length)];
+      show(false);
+      go(name, x, z);
+    };
+    head.append(make("h2", "", "Indore Darshan"), lucky, close);
     panel.replaceChildren(head, make("p", "", n === PLACES.length
       ? `All ${n} stamps collected, ${(book.metres / 1000).toFixed(1)} km ridden. You have seen Indore!`
       : `${n} of ${PLACES.length} stamps · ${(book.metres / 1000).toFixed(1)} km ridden. Ride there with directions, or jump and ride a little way, to collect a stamp.`), grid);

@@ -176,6 +176,10 @@ The real airfield is closed to the public; the game leaves it open to riders.
 
 The hill itself is not modelled: the ground is flat.
 
+## Sirpur Lake
+
+`sirpur.js` adds life to Sirpur Lake on Dhar Road, a Ramsar wetland. The shores and the lane between the two waters are mapped and match an aerial photo viewed on 26 December 2026. That great cormorants live here is shown by the Commons photo `Great Cormorant at Sirpur Lake, Indore, Madhya Pradesh.jpg` (February 2020). Egrets, ducks and coots are common on such lakes; their number and places are free. The gate, rails, boards and lookout are invented. The aerial photo shows green plant cover on the eastern water, drawn here as floating leaves.
+
 ## Regional Park
 
 `park.js` draws the park on Pipliyapala lake. The lake, paths and buildings are mapped. Viewed on 26 December 2026; no imagery is stored.
