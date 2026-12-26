@@ -121,6 +121,11 @@ with sync_playwright() as p:
  for(let c=0;c<30;c+=.1)party.run(2105,-329,1.4,c,.1,1)
  assert(!party.bodies.length&&crowd.events.filter(e=>e.kind==='firework').length>8,'fireworks')
  $('festival').value='none';party.run(2105,-329,1.4,31,.1,1);crowd.events.length=0
+ // A postcard is drawn wide, and the window gets its size back.
+ {const before=[gl.domElement.width,gl.domElement.height,cam.aspect];card.show(true)
+ for(let k=0;k<300&&!$('postcard').querySelector('img').naturalWidth;k++)await new Promise(r=>setTimeout(r,20))
+ const made=$('postcard').querySelector('img');assert(made.naturalWidth===1600&&card.open,'postcard')
+ card.show(false);assert(!card.open&&before.every((v,i)=>v===[gl.domElement.width,gl.domElement.height,cam.aspect][i]),'window size restored')}
  // Zoo animals and aircraft move without errors.
  animals(2600,1880,5)
  for(let c=0;c<60;c+=.5)assert(dancer(2070,-327,c,.05),'officer dances')

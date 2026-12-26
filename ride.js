@@ -33,6 +33,7 @@ import { railway } from "./railway.js";
 import { passport, PLACES as STAMPS } from "./passport.js";
 import { delivery } from "./delivery.js";
 import { festival } from "./festival.js";
+import { postcard } from "./postcard.js";
 import { weather, sky as weatherNow } from "./weather.js";
 import { illuminate, shine } from "./floodlight.js";
 import { bazaar } from "./sarafa.js";
@@ -1412,6 +1413,10 @@ onkeydown = (e) => {
     if (k === "escape" || k === "p") stampBook.show(false);
     return;
   }
+  if (card.open) {
+    if (k === "escape" || k === "k") card.show(false);
+    return;
+  }
   if (atlas.open) return;
   if (k === "h" && !e.repeat) return ($("keys").hidden = !$("keys").hidden);
   $("keys").hidden = true;
@@ -1422,6 +1427,7 @@ onkeydown = (e) => {
   if (k === "t" && !e.repeat) tuner.toggle();
   if (k === "n" && !e.repeat) tuner.next();
   if (k === "p" && !e.repeat) stampBook.show();
+  if (k === "k" && !e.repeat) card.show(true);
   if (k === "c") look = tilt = 0;
   if (k === " ") e.preventDefault();
 };
@@ -2058,6 +2064,24 @@ const audio = sound($("audio")),
       $("jump").dispatchEvent(new Event("change", { bubbles: true }));
     },
   }),
+  card = postcard({
+    button: $("photo"), panel: $("postcard"), pause: () => (setMenu(false), releaseControls()),
+    place: () => $("street").textContent,
+    // One wide frame, read in the same turn as it is drawn, before the browser
+    // clears it. Then back to the size of the window.
+    shot(w, h, use) {
+      const dense = gl.getPixelRatio();
+      cam.aspect = w / h;
+      cam.updateProjectionMatrix();
+      gl.setPixelRatio(1);
+      gl.setSize(w, h, false);
+      post.resize(w, h);
+      post.render(0);
+      use(gl.domElement);
+      gl.setPixelRatio(dense);
+      onresize();
+    },
+  }),
   tiffin = delivery({ button: $("deliver"), places: STAMPS, way, note, from: () => [x, z] }),
   party = festival({
     scene, tier, select: $("festival"), lamps: lampsNear, note, sound: (e) => crowd.events.push(e),
@@ -2137,7 +2161,7 @@ function frame(now) {
   const elapsed = Math.max(0,(now-last)/1000),dt = Math.min(0.06,elapsed);
   last = now;
  if(atlas.open){if(now-previousMap>120){map();previousMap=now}requestAnimationFrame(frame);return}
-  if (stampBook.open || document.body.classList.contains("menuOpen")) {
+  if (stampBook.open || card.open || document.body.classList.contains("menuOpen")) {
     post.render(dt);
     requestAnimationFrame(frame);
     return;
