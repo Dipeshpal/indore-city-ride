@@ -140,6 +140,10 @@ The real airfield is closed to the public; the game leaves it open to riders.
 | Aviary | Aerial photo, panorama at 22.70275, 75.87836 (September 2022) | Netted cage on green posts, red path with yellow flowers, tall grass | Round here, about square in reality |
 | Enclosures | None | | Placed on open spots along the mapped footpath. Which animals live there, and where, is a guess |
 
+## Sarafa at night
+
+`sarafa.js` sets up the food stalls after dark. Dishes, pans and piles follow Commons photos `Sarafa Galli, Indore.jpg`, `Stall at Sarafa Bajar.jpg`, `Street food shop.jpg` (February 2025), `Jaleba.jpg` and `Malpua and mama bati.jpg` (2015). Boards name dishes only, no vendors. The number, order and place of the stalls are free.
+
 ## Night illumination
 
 `floodlight.js` lights the fronts of landmarks after dark. At Rajwada the storeys change colour through five looks. The first follows Commons `Indore Rajwada at night.jpg` and the third `Wide Angle view of Indore Rajwada at night.jpg` (both February 2023); the Indian tricolour and the green and white look follow undated photos of a 26 January. The order and timing are invented. Plain light on the other landmarks is a guess.
