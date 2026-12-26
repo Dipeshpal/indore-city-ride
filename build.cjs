@@ -26,6 +26,7 @@ for (const name of [
   "floodlight.js",
   "sarafa.js",
   "navigate.js",
+  "delivery.js",
   "flyovers.js",
   "roadsides.js",
   "install.js",

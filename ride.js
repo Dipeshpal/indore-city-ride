@@ -28,7 +28,8 @@ import * as airport from "./airport.js";
 import * as zoo from "./zoo.js";
 import * as police from "./officer.js";
 import { railway } from "./railway.js";
-import { passport } from "./passport.js";
+import { passport, PLACES as STAMPS } from "./passport.js";
+import { delivery } from "./delivery.js";
 import { weather, sky as weatherNow } from "./weather.js";
 import { illuminate, shine } from "./floodlight.js";
 import { bazaar } from "./sarafa.js";
@@ -1250,6 +1251,7 @@ $("jump").onchange = (e) => {
 };
 $("tour").onclick = () => {
   if (tour) return stop();
+  tiffin.end();
   way.stop();
   spawn(...starts.market);
   distance = 0;
@@ -1382,7 +1384,7 @@ mobile.addEventListener("change", layoutControls);
 $("menu").onclick = () => setMenu(true);
 $("shade").onclick = $("dismiss").onclick = () => setMenu(false);
 $("settings").addEventListener("click", e => {
-  if (mobile.matches && e.target.matches("#view,#walk,#tour,#bell,#landscape")) setMenu(false);
+  if (mobile.matches && e.target.matches("#view,#walk,#tour,#bell,#landscape,#deliver")) setMenu(false);
 });
 $("jump").addEventListener("change", () => { if (mobile.matches) setMenu(false); });
 $("goto").onclick = () => {
@@ -2034,7 +2036,7 @@ const audio = sound($("audio")),
   stampBook = passport({
     button: $("stamps"), panel: $("passport"), toast: $("stamped"),
     pause: () => (setMenu(false), releaseControls()),
-    ride: (name, X, Z, r) => way.to(name, X, Z, r, () => [x, z]),
+    ride: (name, X, Z, r) => (tiffin.end(), way).to(name, X, Z, r, () => [x, z]),
     go(name, X, Z) {
       const stop = [...$("jump").options].find((o) => o.value && (o.value === SHORT[name] || o.textContent === name));
       if (!stop) return drop(X, Z);
@@ -2042,6 +2044,7 @@ const audio = sound($("audio")),
       $("jump").dispatchEvent(new Event("change", { bubbles: true }));
     },
   }),
+  tiffin = delivery({ button: $("deliver"), places: STAMPS, way, note, from: () => [x, z] }),
   climate = weather({
     scene, tier, select: $("weather"), roads: [layers[GROUND].material, layers[ASPHALT].material], walls: [layers[PLASTER].material],
     thunder: (after) => crowd.events.push({ kind: "thunder", after, id: 0, x, z }), refresh: () => day.refresh(),
@@ -2053,6 +2056,7 @@ const audio = sound($("audio")),
       gl.shadowMap.needsUpdate = true;
     },
   });
+way.ended = () => tiffin.end();
 skyFile.then(showSky);
 // Shops and homes light the old streets; two floodlights face the palace.
 for (const [X, Z] of [[25, -57], [25, -36]]) lamp("main", X, 6, Z, false, 0.25);
@@ -2418,6 +2422,7 @@ function frame(now) {
   trains?.run(x, z, clock, dt);
   shine(day.dark, clock);
   way.update(x, z, clock, dt);
+  tiffin.update(dt, x, z);
   nightMarket.run(x, z, clock, day.dark);
   climate.update(cam.position, ground(x, z), !aloft && ((overpass.find(x, z)?.h ?? 0) > 4 || insidePalace(x, z, -46.4) || mandir(x, z)), clock, dt, day.dark);
   planes(x, z, clock);
