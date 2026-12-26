@@ -205,7 +205,7 @@ Yellow tippers with coloured compartments drive among the traffic. The colours f
 
 ## Festivals
 
-`festival.js` stages Rangpanchami and Diwali from general knowledge, not from photos. That the Gair fills Rajwada with powder blown from trucks is well known; the trucks, their places, the dancers, the drum pattern, the rangoli and the strings of lights are invented.
+`festival.js` stages Rangpanchami, Diwali and Makar Sankranti from general knowledge, not from photos. That the Gair fills Rajwada with powder blown from trucks is well known; the trucks, their places, the dancers, the drum pattern, the rangoli and the strings of lights are invented.
 
 ## Roadsides
 

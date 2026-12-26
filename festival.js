@@ -2,7 +2,8 @@ import * as T from "./node_modules/three/build/three.module.js";
 import { sculptor } from "./monuments.js";
 import { cladding } from "./vijaynagar.js";
 
-// Two of Indore's festivals, picked in the menu. On Rangpanchami the Gair, a
+// Three of Indore's festivals, picked in the menu. On Makar Sankranti kites fly
+// from the roofs, and now and then one is cut loose. On Rangpanchami the Gair, a
 // procession with coloured powder blown high over the crowd, fills Rajwada
 // Square. On Diwali strings of lights hang between street lamps, clay lamps
 // burn below them and fireworks go up after dark. The trucks, dancers and
@@ -16,10 +17,10 @@ const hex = (c) => new T.Color(c);
 
 export function festival({ scene, select, tier, lamps, clear, sound, note }) {
   const asked = new URLSearchParams(location.search).get("festival");
-  let choice = asked, gair, diwali, struck = -1, bodies = [];
-  if (!["none", "gair", "diwali"].includes(choice))
+  let choice = asked, gair, diwali, kites, struck = -1, bodies = [];
+  if (!["none", "gair", "diwali", "sankranti"].includes(choice))
     try { choice = localStorage.getItem(KEY); } catch {}
-  select.value = ["gair", "diwali"].includes(choice) ? choice : "none";
+  select.value = ["gair", "diwali", "sankranti"].includes(choice) ? choice : "none";
   let here = [0, 0, 0];
   select.addEventListener("change", () => {
     try { localStorage.setItem(KEY, select.value); } catch {}
@@ -257,13 +258,52 @@ export function festival({ scene, select, tier, lamps, clear, sound, note }) {
     };
   }
 
+  function startKites() {
+    const many = { low: 60, med: 110, high: 170 }[tier], FIELD = 330, shape = new T.BufferGeometry(), point = [], shade = [], put = (color, ...p) => { for (const [x, y, z] of p) point.push(x, y, z), shade.push(color, color, color); };
+    // Bowed diamond in two tones with a small tail, about a metre across.
+    put(1, [0, 0.62, 0], [-0.55, 0.05, 0.1], [0, 0, 0]);
+    put(0.62, [0, 0.62, 0], [0, 0, 0], [0.55, 0.05, 0.1]);
+    put(0.62, [-0.55, 0.05, 0.1], [0, -0.55, 0], [0, 0, 0]);
+    put(1, [0, 0, 0], [0, -0.55, 0], [0.55, 0.05, 0.1]);
+    put(1, [0, -0.5, 0], [-0.17, -0.78, 0.03], [0.17, -0.78, 0.03]);
+    shape.setAttribute("position", new T.Float32BufferAttribute(point, 3));
+    shape.setAttribute("color", new T.Float32BufferAttribute(shade, 3));
+    const paper = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false }), mesh = new T.InstancedMesh(shape, paper, many), threads = new Float32Array(many * 6), g = new T.BufferGeometry(),
+      thread = new T.LineSegments(g, new T.LineBasicMaterial({ color: 0xf4f1ea, transparent: true, opacity: 0.3 })), seeds = Array.from({ length: many }, () => Array.from({ length: 5 }, Math.random));
+    g.setAttribute("position", new T.BufferAttribute(threads, 3));
+    seeds.forEach((s, i) => mesh.setColorAt(i, hex([0xf0302a, 0xffc21a, 0x2fae4e, 0x2f7be0, 0xf0689a, 0xff7a1a, 0xffffff, 0x8a3fc0][i % 8])));
+    mesh.frustumCulled = thread.frustumCulled = false;
+    scene.add(mesh, thread);
+    const matrix = new T.Matrix4(), turn = new T.Quaternion(), tilt = new T.Euler(0, 0, 0, "YXZ"), place = new T.Vector3(), size = new T.Vector3(), wrap = (home, near) => near + ((((home * FIELD - near) % FIELD) + FIELD * 1.5) % FIELD) - FIELD / 2;
+    return {
+      parts: [mesh, thread],
+      run(clock, dark, x, z) {
+        paper.color.setScalar(1.05 - 0.85 * dark);
+        seeds.forEach(([a, b, c, d, e], i) => {
+          // Each keeps to its own roof. The field repeats around the rider.
+          const X = wrap(a, x), Z = wrap(b, z), t = clock * (0.35 + 0.35 * c) + e * 40, dive = Math.sin(t * 2.3 + d * 9), high = 22 + 48 * c + 5 * Math.sin(t * 0.9) + 2.5 * dive,
+            // Once in a while a string is cut: the kite tumbles down the wind.
+            spell = (clock * 0.02 + d * 7) % 1, cut = i % 4 === 0 && spell > 0.8 ? (spell - 0.8) * 50 : 0, fall = cut * 5.5;
+          place.set(X + 9 * Math.sin(t) + cut * 4, Math.max(3, high - fall), Z + 6 * Math.sin(t * 1.7 + d * 5) + cut * 2.2);
+          tilt.set(-0.55 + 0.2 * dive + (cut ? Math.sin(cut * 2.4) * 1.2 : 0), 2.1 + 0.4 * Math.sin(t * 0.5), 0.55 * Math.sin(t * 1.4 + d) + (cut ? cut * 0.9 : 0));
+          mesh.setMatrixAt(i, matrix.compose(place, turn.setFromEuler(tilt), size.setScalar(2 + 1.1 * e)));
+          threads.set(cut ? [0, -9, 0, 0, -9, 0] : [place.x, place.y, place.z, X - 24 - 10 * d, 7 + 6 * e, Z - 14 + 10 * a], i * 6);
+        });
+        mesh.instanceMatrix.needsUpdate = g.attributes.position.needsUpdate = true;
+      },
+    };
+  }
+
   return {
     get name() { return select.value; },
     // Trucks and dancers to steer round.
     get bodies() { return select.value === "gair" ? bodies : []; },
     run(x, z, yaw, clock, dt, dark) {
       here = [x, z, dark];
-      const square = select.value === "gair" && Math.hypot(x - 45, z + 30) < 420, lit = select.value === "diwali";
+      const square = select.value === "gair" && Math.hypot(x - 45, z + 30) < 420, lit = select.value === "diwali", windy = select.value === "sankranti";
+      if (windy && !kites) kites = startKites();
+      if (kites) for (const p of kites.parts) p.visible = windy;
+      if (windy) kites.run(clock, dark, x, z);
       if (square && !gair) gair = startGair();
       if (lit && !diwali) diwali = startDiwali();
       if (gair) for (const p of gair.parts) p.visible = square;
