@@ -210,7 +210,16 @@ export function sound(button) {
     for (const e of events)
       if (e.kind === "horn") honk(e, me, 0.4);
       else if (e.kind === "thunder") for (const [freq, long, level] of [[70, 3.6, 2.4], [130, 2.2, 1.1], [420, 0.7, 0.25]]) burst(freq, long, level, e.after, 0.5);
-      else if (e.kind === "flute") {
+      else if (e.kind === "dhol") {
+        const out = placed(0.75, e.x, e.z, me, 42);
+        if (e.deep) note(74, 0.3, 0.6, 0, out), note(112, 0.14, 0.3, 0, out);
+        else note(310, 0.07, 0.16, 0, out), burst(1700, 0.045, 0.3, 0, 1.4, out);
+      } else if (e.kind === "firework") {
+        const out = placed(1, e.x, e.z, me, 170);
+        burst(110, 0.9, 1.3, e.after, 0.6, out);
+        burst(700, 0.25, 0.5, e.after, 0.6, out);
+        for (let k = 0; k < 9; k++) burst(3200, 0.04, 0.16, e.after + 0.5 + Math.random() * 1.1, 1.5, out);
+      } else if (e.kind === "flute") {
         const out = placed(0.5, e.x, e.z, me, 45);
         for (const [times, level] of [[1, 0.2], [2, 0.07], [3, 0.025]]) note(e.hz * times, 1.3 / times, level, 0, out);
       } else shout(placed(e.strong ? 0.4 : 0.24, e.x, e.z, me, 9), [125, 210, 150, 235][e.id % 4], e.strong);

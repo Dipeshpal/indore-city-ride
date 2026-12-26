@@ -111,6 +111,16 @@ with sync_playwright() as p:
  const tune=[];crowd.events.length=0
  for(let c=0;c<600;c+=.2){lakeside(300,4550,c,1);for(const e of crowd.events.splice(0))if(e.kind==='flute')tune.push(e.hz)}
  assert(tune.length>900&&new Set(tune).size===6,'fountain tune')
+ // Festivals: drums and dancers at Rajwada, fireworks after dark.
+ crowd.events.length=0
+ $('festival').value='gair'
+ for(let c=0;c<4;c+=.1)party.run(40,-40,0,c,.1,0)
+ assert(party.bodies.length>30&&crowd.events.filter(e=>e.kind==='dhol').length>8,'gair')
+ for(const b of party.bodies)assert(nearest(b.x,b.z).best>.4,'dancers keep off the road')
+ $('festival').value='diwali';crowd.events.length=0
+ for(let c=0;c<30;c+=.1)party.run(2105,-329,1.4,c,.1,1)
+ assert(!party.bodies.length&&crowd.events.filter(e=>e.kind==='firework').length>8,'fireworks')
+ $('festival').value='none';party.run(2105,-329,1.4,31,.1,1);crowd.events.length=0
  // Zoo animals and aircraft move without errors.
  animals(2600,1880,5)
  for(let c=0;c<60;c+=.5)assert(dancer(2070,-327,c,.05),'officer dances')

@@ -18,6 +18,7 @@ Start tour takes you from Sarafa to Palasia via Rajwada, Krishnapura Chhatris, M
 - After dark, Rajwada changes colour storey by storey as it does in reality, and other landmarks are floodlit. Pick Night in the menu to see it.
 - Sarafa turns into its night food market after dark: some seventy stalls with steaming pans under strings of bulbs.
 - Poha Express: press Deliver food, collect an order at Chappan Dukan or Sarafa and bring it to a landmark while it is hot. Tips are better the faster you are.
+- Festivals: pick Rangpanchami Gair to see powder trucks and dancers fill Rajwada Square, or Diwali for strings of lights, clay lamps, a rangoli at the palace gate and, after dark, fireworks over the whole city. Links work too: `?festival=diwali&time=night`.
 - Weather: switch to monsoon rain in the menu. Roads get wet and shiny, people open umbrellas, and it thunders now and then.
 - Indore Darshan: open the stamp book (P, or Stamps in the menu) and collect a stamp at each of 26 landmarks. "Ride" gives directions over real roads: arrows on the road, the next turn in a banner and a line on the map. "Jump" takes you there at once. Stamps and the distance ridden stay in your browser.
 - You can ride on any open ground. Buildings, walls, water and the flyover sides stop the bike, and the palace is for walking.

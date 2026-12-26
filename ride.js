@@ -32,6 +32,7 @@ import * as police from "./officer.js";
 import { railway } from "./railway.js";
 import { passport, PLACES as STAMPS } from "./passport.js";
 import { delivery } from "./delivery.js";
+import { festival } from "./festival.js";
 import { weather, sky as weatherNow } from "./weather.js";
 import { illuminate, shine } from "./floodlight.js";
 import { bazaar } from "./sarafa.js";
@@ -39,7 +40,7 @@ import { navigator as pathfinder } from "./navigate.js";
 import { flyovers } from "./flyovers.js";
 import { roadsides } from "./roadsides.js";
 import { install } from "./install.js";
-import { daylight, sunAt, glow, lamp, forgetLamps } from "./daylight.js";
+import { daylight, sunAt, glow, lamp, forgetLamps, lampsNear } from "./daylight.js";
 import { radio } from "./radio.js";
 import * as T from "./node_modules/three/build/three.module.js";
 const [city, expansion] = await Promise.all(["city.json","expansion.json"].map(async file => {
@@ -2052,6 +2053,10 @@ const audio = sound($("audio")),
     },
   }),
   tiffin = delivery({ button: $("deliver"), places: STAMPS, way, note, from: () => [x, z] }),
+  party = festival({
+    scene, tier, select: $("festival"), lamps: lampsNear, note, sound: (e) => crowd.events.push(e),
+    clear: (X, Z, r) => !wall(X, Z, Math.max(0.2, r)) && (r < 0 || nearest(X, Z).best > r),
+  }),
   climate = weather({
     scene, tier, select: $("weather"), roads: [layers[GROUND].material, layers[ASPHALT].material], walls: [layers[PLASTER].material],
     thunder: (after) => crowd.events.push({ kind: "thunder", after, id: 0, x, z }), refresh: () => day.refresh(),
@@ -2155,7 +2160,7 @@ function frame(now) {
   const everyone = crowd(x, z, clock, dt, { x: Math.sin(yaw) * v, z: -Math.cos(yaw) * v, deck: aloft }),
     actors = everyone.filter((o) => (o.deck || null) === aloft);
   if (trains && !aloft) actors.push(...trains.bodies);
-  actors.push(...nightMarket.bodies);
+  actors.push(...nightMarket.bodies, ...(aloft ? [] : party.bodies));
   impact = 0;
   soft = false;
   // A moving train throws a rider clear of the track.
@@ -2435,6 +2440,7 @@ function frame(now) {
   planes(x, z, clock);
   animals(x, z, clock);
   lakeside(x, z, clock, day.dark);
+  party.run(x, z, yaw, clock, dt, day.dark);
   move = dancer(x, z, clock, dt);
   if (now - previousMap > 80) {
     map();
