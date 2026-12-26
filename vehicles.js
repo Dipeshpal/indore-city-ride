@@ -199,18 +199,33 @@ export function twoWheeler(i, live, riderParts) {
   if (bike) {
     k.profile(c, [[-0.25, 0.78], [-0.1, 0.95], [0.25, 0.92], [0.3, 0.78]], 0.3, 0, 0.06);
     k.profile(plastic(), [[0.25, 0.86], [0.85, 0.86], [0.85, 0.8], [0.25, 0.8]], 0.26, 0, 0.03);
-    k.box(chrome(), 0, 0.42, 0.05, 0.28, 0.28, 0.4);
+    k.box(paint(0x4a4e52), 0, 0.42, 0.02, 0.2, 0.26, 0.32);
+    for (let q = 0; q < 4; q++) k.box(chrome(), 0, 0.47 + q * 0.055, -0.08, 0.24, 0.018, 0.2);
+    k.box(plastic(), 0, 0.66, 0.12, 0.05, 0.05, 0.75);
     k.add(new T.CylinderGeometry(0.04, 0.05, 0.9, 10), chrome(), 0.17, 0.32, 0.45, Math.PI / 2 + 0.1, 0, 0);
     k.add(new T.CylinderGeometry(0.025, 0.025, 0.75, 8), chrome(), 0, 0.62, -0.55, 0.45, 0, 0);
   } else {
     k.profile(c, [[-0.72, 0.3], [-0.8, 0.95], [-0.62, 1.0], [-0.48, 0.42], [0.2, 0.36], [0.35, 0.75], [0.8, 0.82], [0.82, 0.42], [0.6, 0.28]], 0.36);
     k.profile(plastic(), [[0.1, 0.82], [0.82, 0.86], [0.82, 0.78], [0.1, 0.76]], 0.32, 0, 0.04);
   }
-  k.box(plastic(), 0, 1.04, -0.6, 0.66, 0.05, 0.05);
-  k.box(lamp(0xfff1c8), 0, 0.98, -0.72, 0.16, 0.1, 0.06);
+  k.box(chrome(), 0, 1.04, -0.6, 0.62, 0.035, 0.035);
+  // Round headlamp in a cowl, mirrors, mudguards and number plates.
+  k.add(new T.SphereGeometry(0.105, 12, 8).scale(1, 0.9, 0.9), bike ? plastic() : c, 0, 0.98, -0.68);
+  k.add(new T.SphereGeometry(0.082, 12, 8).scale(1, 1, 0.5), lamp(0xfff1c8), 0, 0.985, -0.755);
+  for (const s of [-1, 1]) {
+    k.add(new T.CylinderGeometry(0.008, 0.008, 0.2, 6), chrome(), s * 0.25, 1.14, -0.6, 0, 0, -0.25 * s);
+    k.add(new T.SphereGeometry(0.055, 10, 6).scale(1.15, 0.8, 0.3), plastic(), s * 0.275, 1.25, -0.6);
+    k.box(lamp(0xffa21c), s * 0.16, 0.9, -0.7, 0.05, 0.04, 0.04);
+    k.box(plastic(), s * 0.335, 1.04, -0.6, 0.1, 0.062, 0.062);
+  }
+  for (const z of [-0.62, 0.62]) for (let q = 0; q < 5; q++) {
+    const a = -0.85 + q * 0.42 + (z > 0 ? 0.35 : -0.1);
+    k.add(new T.BoxGeometry(0.13, 0.02, 0.15), bike ? plastic() : c, 0, 0.27 + 0.31 * Math.cos(a), z + 0.31 * Math.sin(a), a);
+  }
+  k.box(plate(), 0, 0.66, 0.92, 0.2, 0.13, 0.012);
+  k.box(plate(), 0, bike ? 0.8 : 0.66, bike ? -0.72 : -0.83, 0.2, 0.07, 0.012);
   k.box(lamp(0xc4160c), 0, 0.8, 0.85, 0.12, 0.06, 0.04);
-  k.wheel(0, 0.27, -0.62, 0.27, 0.1);
-  k.wheel(0, 0.27, 0.62, 0.27, 0.1);
+  for (const z of [-0.62, 0.62]) k.wheel(0, 0.27, z, 0.27, 0.095, paint(0x5d6166));
   const g = k.build(live);
   if (riderParts) riderParts(g);
   Object.assign(g.userData, { w: 0.37, l: 0.93, kind: bike ? "motorbike" : "scooter" });

@@ -1,7 +1,7 @@
 import * as T from "./node_modules/three/build/three.module.js";
 import { bus, tipper, car, autoRickshaw, twoWheeler } from "./vehicles.js";
 import { sky } from "./weather.js";
-import { person as figure } from "./people.js";
+import { person as figure, rider } from "./people.js";
 const V = T.Vector3,
   paint = new Map(),
   cube = new T.BoxGeometry(),
@@ -183,33 +183,7 @@ function person(i) {
 // A visitor on foot, used when the rider parks the bike and walks.
 export const pedestrian = (i) => person(i);
 function scooter(i, parked = false) {
-  const g = twoWheeler(i, shading.live, parked ? null : (g) => {
-      oval(g, 0x477f83, 0, 1.08, 0.04, 0.24, 0.38, 0.17);
-      oval(g, black, 0, 1.56, 0, 0.167, 0.193, 0.18);
-      for (const side of [-1, 1]) {
-        rod(
-          g,
-          0x427e80,
-          0.071,
-          [side * 0.18, 1.33, 0.02],
-          [side * 0.31, 1.07, -0.45],
-        );
-        rod(
-          g,
-          black,
-          0.095,
-          [side * 0.16, 0.86, 0.06],
-          [side * 0.25, 0.68, -0.28],
-        );
-        rod(
-          g,
-          black,
-          0.071,
-          [side * 0.25, 0.68, -0.28],
-          [side * 0.23, 0.38, -0.19],
-        );
-      }
-  });
+  const g = twoWheeler(i, shading.live, parked ? null : (g) => g.add(rider(i, shading.live)));
   shadow(g, 0.32, 0.94);
   return g;
 }
