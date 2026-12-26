@@ -37,7 +37,7 @@ CONTRIBUTING.md and RAJWADA-DATA.md first. Verify local and remote state before 
 | File | What it does |
 |---|---|
 | flyovers.js, railway.js, metro.js, airport.js | Decks, trains with gates, metro, aircraft |
-| citadel, lalbagh, annapurna, khajrana, gandhihall, stadium, chappan, shrines, junction, zoo, vijaynagar (.js) | Landmarks |
+| citadel, lalbagh, annapurna, khajrana, gandhihall, stadium, chappan, shrines, junction, zoo, museum, vijaynagar (.js) | Landmarks |
 | officer.js, sarafa.js, floodlight.js, weather.js, daylight.js | Dancing officer, night market, façade light, rain, sun and lamps |
 | passport.js, navigate.js, delivery.js | Stamp book, directions over `routes.json`, Poha Express |
 
@@ -51,8 +51,7 @@ needs the packages listed in open_data.py. Run graphics-heavy checks one at a ti
 ## Open ideas
 
 - No usable outside view was found for White Church, Daly College, M.Y. Hospital, the High
-  Court, Ranjit Hanuman temple and Regional Park. Central Museum has one street view
-  (22.70561, 75.87894, November 2025).
+  Court, Ranjit Hanuman temple and Regional Park.
 - River bridges, the Manik Bagh side arm and the Shastri side arm are still level.
 - The rooms inside Lal Bagh Palace and Kanch Mandir are not modelled.
 - The touch controls have only been tested on emulated phones.

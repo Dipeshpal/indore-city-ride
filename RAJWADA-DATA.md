@@ -140,6 +140,17 @@ The real airfield is closed to the public; the game leaves it open to riders.
 | Aviary | Aerial photo, panorama at 22.70275, 75.87836 (September 2022) | Netted cage on green posts, red path with yellow flowers, tall grass | Round here, about square in reality |
 | Enclosures | None | | Placed on open spots along the mapped footpath. Which animals live there, and where, is a guess |
 
+## Central Museum
+
+`museum.js` draws the museum on A.B. Road on its mapped outline. Viewed on 26 December 2026; no imagery is stored.
+
+| Subject | Source and date | Read from the photo | Uncertain |
+|---|---|---|---|
+| Entrance | Panorama at 22.70561, 75.87894 (November 2025) | Tall cream hall, deep eaves on brackets, red horseshoe frame round a pierced screen, slit windows, red porch, blue board in Hindi and English | Heights, the doors behind the porch |
+| Galleries and court | Aerial photo, same panorama | Lower wings round an inner court, round fountain in the forecourt | Lower windows, sides and back |
+| Sculptures | Map label "Open Air Display" | | Free shapes, not copies of pieces in the collection. Their number and places are invented |
+| Boundary wall | None | The panorama shows a temporary metal fence | A low wall stands there instead |
+
 ## Sarafa at night
 
 `sarafa.js` sets up the food stalls after dark. Dishes, pans and piles follow Commons photos `Sarafa Galli, Indore.jpg`, `Stall at Sarafa Bajar.jpg`, `Street food shop.jpg` (February 2025), `Jaleba.jpg` and `Malpua and mama bati.jpg` (2015). Boards name dishes only, no vendors. The number, order and place of the stalls are free.
