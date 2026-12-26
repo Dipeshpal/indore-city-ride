@@ -18,7 +18,7 @@ Start tour takes you from Sarafa to Palasia via Rajwada, Krishnapura Chhatris, M
 - After dark, Rajwada changes colour storey by storey as it does in reality, and other landmarks are floodlit. Pick Night in the menu to see it.
 - Sarafa turns into its night food market after dark: some seventy stalls with steaming pans under strings of bulbs.
 - Weather: switch to monsoon rain in the menu. Roads get wet and shiny, people open umbrellas, and it thunders now and then.
-- Indore Darshan: open the stamp book (P, or Stamps in the menu) and collect a stamp at each of 24 landmarks by riding there. Stamps and the distance ridden stay in your browser.
+- Indore Darshan: open the stamp book (P, or Stamps in the menu) and collect a stamp at each of 24 landmarks. "Ride" gives directions over real roads: arrows on the road, the next turn in a banner and a line on the map. "Jump" takes you there at once. Stamps and the distance ridden stay in your browser.
 - You can ride on any open ground. Buildings, walls, water and the flyover sides stop the bike, and the palace is for walking.
 - On a phone, Install app adds the ride to the home screen, where it opens full screen and sideways.
 - Press F (or Park & walk) to park the bike and continue on foot; Shift jogs. Near the Rajwada gate the button becomes Park at Rajwada: the bike goes into the marked two-wheeler bay and you start at the gate, free to walk through the passage into the courtyard. Walk back to the bike and press F again to ride.
