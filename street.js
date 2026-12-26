@@ -1,6 +1,7 @@
 import * as T from "./node_modules/three/build/three.module.js";
 import { bus, tipper, car, autoRickshaw, twoWheeler } from "./vehicles.js";
 import { sky } from "./weather.js";
+import { person as figure } from "./people.js";
 const V = T.Vector3,
   paint = new Map(),
   cube = new T.BoxGeometry(),
@@ -149,46 +150,12 @@ export function cycle(scene) {
 }
 const canopyShape = new T.SphereGeometry(.56, 10, 4, 0, Math.PI * 2, 0, 1.15).scale(1, .52, 1).translate(0, -.22, 0);
 function person(i) {
-  const g = new T.Group(),
-    c = [0xc64d37, 0x34689f, 0xf0ae19, 0x158175, 0xf0e4cf, 0x995178][i % 6],
-    skins = [0x8b4d31,0xb87550,0xd39468,0x6d3b2a,0xa9613f,0xc5825b],
-    hairs = [0x161718,0x30231d,0x493124,0x171d25];
-  const complexion=skins[(i*5+2)%skins.length], hair=hairs[(i*3+1)%hairs.length];
+  const { g, man, stick, stride, head, blink, limbs } = figure(i, shading.live);
   shadow(g, 0.21, 0.14);
-  const head=new T.Group(); head.position.set(0,1.58,0); g.add(head);
-  oval(head, complexion, 0, 0, 0, 0.126, 0.168, 0.134);
-  oval(head, hair, 0, 0.1, 0.015, 0.136, 0.094, 0.145);
-  if(i%5===0) oval(head,[0x873c2c,0xe4b647,0x336e68][Math.floor(i/5)%3],0,0.035,0.009,0.137,0.122,0.141);
-  const eyes=[];
-  head.scale.set(.94+.035*(i%4),.96+.03*(i%3),1);
-  if(i%4===1) oval(head,0xb52d25,0,.062,.123,.009,.01,.007);
-  if(i%4===2) oval(head,hair,0,-.052,.132,.05,.012,.009);
-  for(const side of [-1,1]){
-    oval(head,complexion,side*.127,-.015,0,.036,.05,.04);
-    const eye=oval(head,0xf4e5ce,side*.047,.013,.119,.027,.018,.012);
-    const pupil=oval(head,0x211c18,side*.047,.013,.132,.012,.014,.007);
-    oval(head,hair,side*.047,.047,.116,.033,.009,.009);
-    eyes.push({eye,pupil,x:pupil.position.x});
-  }
-  oval(head,complexion,0,-.017,.132,.018,.035,.022);
-  const mouth=oval(head,0x57352f,0,-.075,.126,.035,.008,.009);
-  oval(g, c, 0, 1.14, 0, 0.225, 0.351, 0.145);
-  const limbs = [];
-  for (const side of [-1, 1]) {
-    const leg = new T.Group();
-    leg.position.set(side * 0.106, 0.91, 0); g.add(leg);
-    box(leg, black, 0, -0.405, 0, 0.137, 0.81, 0.16);
-    box(leg, 0x413433, 0, -0.81, -0.03, 0.15, 0.085, 0.25);
-    const arm = new T.Group();
-    arm.position.set(0.219 * side, 1.36, 0); g.add(arm);
-    oval(arm, complexion, 0, -0.3, 0, 0.061, 0.35, 0.064);
-    oval(arm, c, 0, -0.12, 0, 0.073, 0.19, 0.085);
-    limbs.push([leg, arm, side]);
-  }
   // Two in three carry an umbrella when it rains.
   let umbrella;
   g.userData.walk = (t,time) => {
-    if (sky.wet > .4 && i % 3 && !umbrella) {
+    if (sky.wet > .4 && i % 3 && !stick && !umbrella) {
       umbrella = new T.Group();
       const canopy = new T.Mesh(canopyShape, new T.MeshStandardMaterial({ color: [0x1c1f24, 0xb8322a, 0x24498c, 0x2f7d5a, 0x6a3f8a][i % 5], roughness: .7, side: T.DoubleSide }));
       canopy.castShadow = true;
@@ -197,25 +164,19 @@ function person(i) {
       umbrella.add(canopy);
       umbrella.position.set(.2, 0, -.14);
       umbrella.rotation.x = .07;
-      g.add(umbrella);
+      man.add(umbrella);
     }
     if (umbrella) umbrella.visible = sky.wet > .4;
     for (const [l, a, side] of limbs) {
-      l.rotation.x = side * 0.37 * Math.sin(t);
-      a.rotation.x = umbrella?.visible && side > 0 ? 1.15 : -l.rotation.x;
+      const swing = side * 0.37 * Math.sin(t);
+      l.rotation.x = swing * stride;
+      a.rotation.x = umbrella?.visible && side > 0 ? 1.15 : stick && side > 0 ? .3 + .25 * Math.sin(t) : -swing * (.5 + .5 * stride);
     }
     const glance=Math.sin(time*1.14+i);
     head.rotation.y=Math.PI+.18*glance;
     head.rotation.x=.045*Math.sin(time*2+i);
     const phase=(time+i*1.71)%(3.2+.37*(i%5));
-    const openness=Math.min(1,Math.abs(phase-.09)/.09);
-    for(const {eye,pupil,x} of eyes){
-      eye.scale.y=.018*Math.max(.06,openness);
-      pupil.scale.y=.014*openness;
-      pupil.visible=openness>.15;
-      pupil.position.x=x+.006*glance;
-    }
-    mouth.scale.y=.008+.009*Math.max(0,Math.sin(time*2.1+i))**6;
+    blink.visible=phase<.18;
   };
   return g;
 }
