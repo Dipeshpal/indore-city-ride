@@ -1,4 +1,5 @@
 import * as T from "./node_modules/three/build/three.module.js";
+import { pack } from "./buffers.js";
 import { hash } from "./kit.js";
 import { cladding } from "./vijaynagar.js";
 
@@ -262,7 +263,7 @@ function sheet(scene, material) {
       g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
       g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
       g.computeVertexNormals();
-      scene.add(new T.Mesh(g, material));
+      scene.add(new T.Mesh(pack(g), material));
       pos.length = uv.length = 0;
     },
   };

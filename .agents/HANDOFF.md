@@ -56,6 +56,12 @@ needs the packages listed in open_data.py. Run graphics-heavy checks one at a ti
 half-size textures and sky made by `textures.py`. The split must match `quality()` in
 post.js. The title screen stays until the main shaders are built (`compileAsync`).
 
+## Memory
+
+Static geometry goes through `pack()` in buffers.js: small number types, and no copy in main
+memory after upload. Do not read or change such geometry later. ride.js reloads the page when
+the browser restores a lost graphics context.
+
 ## Open ideas
 
 - No usable outside view was found for White Church, Daly College, M.Y. Hospital and

@@ -36,6 +36,7 @@ import { passport, PLACES as STAMPS } from "./passport.js";
 import { delivery } from "./delivery.js";
 import { festival } from "./festival.js";
 import { postcard } from "./postcard.js";
+import { pack } from "./buffers.js";
 import { weather, sky as weatherNow } from "./weather.js";
 import { illuminate, shine } from "./floodlight.js";
 import { bazaar } from "./sarafa.js";
@@ -140,6 +141,9 @@ const liveShadows = tier !== "low",
 shading.live = liveShadows;
 gl.toneMappingExposure = 1.0;
 document.body.append(gl.domElement);
+// The browser may take the graphics card away, above all on phones in the
+// background. The city is not kept twice, so start afresh.
+gl.domElement.addEventListener("webglcontextrestored", () => location.reload());
 const post = pipeline(gl, scene, cam, tier);
 onresize = () => {
   cam.aspect = innerWidth / innerHeight;
@@ -1052,7 +1056,7 @@ function batch(start, end) {
       g.addGroup(first * 3, (i - first) * 3, owner[order[first]]);
       first = i;
     }
-  const mesh = new T.Mesh(g, layers.map((l) => l.material));
+  const mesh = new T.Mesh(pack(g), layers.map((l) => l.material));
   scene.add(mesh);
 }
 flush();

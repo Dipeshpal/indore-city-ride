@@ -26,6 +26,7 @@ for (const name of [
   "bijasan.js",
   "festival.js",
   "postcard.js",
+  "buffers.js",
   "officer.js",
   "passport.js",
   "weather.js",

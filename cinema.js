@@ -1,5 +1,6 @@
 import * as T from "./node_modules/three/build/three.module.js";
 import { glow } from "./daylight.js";
+import { pack } from "./buffers.js";
 
 // Bake eight elevations once. A single atlas keeps the number of draws
 // proportional to visible city sectors, independent of the window count.
@@ -68,7 +69,7 @@ export function glazing(scene) {
       g.setAttribute("position",new T.Float32BufferAttribute(points,3));
       g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
       g.computeVertexNormals();
-      const mesh=new T.Mesh(g,material);
+      const mesh=new T.Mesh(pack(g),material);
       mesh.receiveShadow=true;
       scene.add(mesh);
       points.length=uv.length=0;
