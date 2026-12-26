@@ -205,43 +205,63 @@ export function bus(i, live) {
 }
 
 // Green and yellow three-wheeler with a canvas canopy.
-export function autoRickshaw(i, live) {
-  const k = new Kit(), green = paint(0x1f6a3a), yellow = paint(0xf2bd1d);
-  // Rear tub, floor and the narrow front cowl over the single wheel.
-  k.profile(green, [[-0.3, 0.25], [-0.3, 0.75], [1.2, 0.8], [1.25, 0.32]], 1.3);
-  k.profile(green, [[-1.25, 0.3], [-1.32, 0.62], [-1.2, 1.05], [-0.95, 1.12], [-0.3, 0.75], [-0.3, 0.25]], 0.72);
-  // Canopy: arched roof over the cab and passenger bench.
-  const arc = new T.Shape();
-  arc.moveTo(-0.66, 0);
-  arc.lineTo(-0.66, 0.08);
-  arc.quadraticCurveTo(-0.62, 0.32, 0, 0.36);
-  arc.quadraticCurveTo(0.62, 0.32, 0.66, 0.08);
-  arc.lineTo(0.66, 0);
-  arc.lineTo(0.6, 0);
-  arc.lineTo(0.6, 0.06);
-  arc.quadraticCurveTo(0.56, 0.27, 0, 0.3);
-  arc.quadraticCurveTo(-0.56, 0.27, -0.6, 0.06);
-  arc.lineTo(-0.6, 0);
-  const roof = new T.ExtrudeGeometry(arc, { depth: 2.05, bevelEnabled: false, curveSegments: 10 });
-  k.add(roof, canvas(0x15140f), 0, 1.38, -0.92);
-  k.add(new T.BoxGeometry(1.34, 0.05, 2.07), yellow, 0, 1.4, 0.115);
-  for (const s of [-1, 1]) {
-    k.box(plastic(), s * 0.62, 1.05, -0.85, 0.04, 0.68, 0.04);
-    k.box(plastic(), s * 0.63, 1.05, 1.1, 0.04, 0.68, 0.04);
-    k.box(canvas(0x15140f), s * 0.645, 1.12, 0.75, 0.02, 0.52, 0.65);
-    k.box(yellow, s * 0.66, 0.84, 0.5, 0.02, 0.1, 1.4);
-    k.wheel(s * 0.56, 0.24, 0.85, 0.24, 0.14, paint(0xc8c8c4));
+export function autoRickshaw(i, live, riderParts) {
+  const k = new Kit(), green = paint(0x1f6a3a), yellow = paint(0xf2bd1d), hood = canvas(0x17160f), trim = plastic();
+  // Rounded nose over the single wheel, floor, and the tub with the bench.
+  k.loft(green, [[-1.36, 0.5, 0.78, 0.13], [-1.31, 0.4, 0.93, 0.25], [-1.12, 0.33, 1.04, 0.37], [-0.86, 0.29, 1.07, 0.46], [-0.7, 0.28, 0.98, 0.5]]);
+  k.loft(green, [[-0.74, 0.25, 0.42, 0.5], [0.1, 0.25, 0.42, 0.62], [0.16, 0.25, 0.7, 0.64], [0.34, 0.24, 0.8, 0.66], [1.12, 0.25, 0.84, 0.66], [1.27, 0.32, 0.8, 0.61], [1.31, 0.42, 0.7, 0.54]]);
+  k.box(yellow, 0, 0.78, 1.0, 1.335, 0.07, 0.55);
+  // Windscreen in a yellow frame.
+  k.wedge(glass(), [-0.93, -0.91, 1.02, 0.42], [-0.7, -0.68, 1.6, 0.5]);
+  for (const s of [-1, 1]) k.bar(yellow, [s * 0.44, 1, -0.93], [s * 0.53, 1.63, -0.69], 0.045);
+  k.bar(yellow, [-0.45, 1.02, -0.93], [0.45, 1.02, -0.93], 0.04);
+  k.bar(yellow, [-0.53, 1.62, -0.7], [0.53, 1.62, -0.7], 0.05);
+  k.bar(trim, [0.02, 1.05, -0.95], [0.26, 1.42, -0.81], 0.014);
+  // Hood: an arch of canvas from the windscreen to the back.
+  const arch = (z, w, top) => Array.from({ length: 11 }, (_, q) => { const a = (q / 10) * Math.PI; return [-Math.cos(a) * w, top - 0.24 + 0.24 * Math.sin(a) ** 0.8, z]; }),
+    ribs = [arch(-0.76, 0.56, 1.76), arch(-0.1, 0.63, 1.83), arch(0.7, 0.65, 1.82), arch(1.22, 0.62, 1.74)], cloth = [];
+  for (let r = 1; r < ribs.length; r++) for (let q = 1; q < 11; q++) {
+    const [a, b, c, d] = [ribs[r - 1][q - 1], ribs[r - 1][q], ribs[r][q], ribs[r][q - 1]];
+    cloth.push(...a, ...b, ...c, ...a, ...c, ...d);
   }
-  k.wheel(0, 0.24, -1.05, 0.24, 0.13, paint(0xc8c8c4));
-  k.box(glass(), 0, 1.25, -0.97, 1.0, 0.36, 0.03);
-  k.box(chrome(), 0, 0.98, -0.78, 0.7, 0.03, 0.03);
-  k.box(plastic(), 0, 0.92, 0.45, 1.1, 0.3, 0.45);
-  k.box(lamp(0xfff1c8), 0, 0.92, -1.3, 0.17, 0.17, 0.05);
-  k.box(lamp(0xc4160c), 0.5, 0.55, 1.26, 0.1, 0.08, 0.03);
-  k.box(lamp(0xc4160c), -0.5, 0.55, 1.26, 0.1, 0.08, 0.03);
-  k.box(plate(), 0, 0.42, 1.27, 0.34, 0.1, 0.02);
+  const roof = new T.BufferGeometry();
+  roof.setAttribute("position", new T.Float32BufferAttribute(cloth, 3));
+  roof.computeVertexNormals();
+  k.add(roof, hood);
+  for (const s of [-1, 1]) {
+    k.bar(yellow, [s * 0.565, 1.52, -0.76], [s * 0.645, 1.58, 0.72], 0.04);
+    k.bar(yellow, [s * 0.645, 1.58, 0.72], [s * 0.615, 1.5, 1.22], 0.04);
+    k.bar(trim, [s * 0.63, 0.75, 0.24], [s * 0.64, 1.58, 0.24], 0.035);
+    k.box(hood, s * 0.645, 1.2, 0.98, 0.02, 0.72, 0.5);
+    k.wheel(s * 0.605, 0.25, 0.86, 0.25, 0.14, alloy(0xc8c8c4));
+    k.add(new T.CylinderGeometry(0.31, 0.31, 0.02, 18), trim, s * 0.654, 0.28, 0.86, 0, 0, Math.PI / 2);
+    k.bar(chrome(), [s * 0.46, 1.1, -0.9], [s * 0.66, 1.16, -0.94], 0.012);
+    k.add(new T.SphereGeometry(0.07, 10, 6).scale(0.8, 1, 0.3), trim, s * 0.69, 1.18, -0.94);
+    k.box(lamp(0xc4160c), s * 0.5, 0.62, 1.31, 0.09, 0.13, 0.03);
+    k.box(lamp(0xffa21c), s * 0.27, 0.86, -1.28, 0.05, 0.05, 0.04);
+  }
+  // Back of the hood with its clear window.
+  k.box(hood, 0, 1.2, 1.22, 1.24, 0.72, 0.02);
+  k.box(glass(), 0, 1.32, 1.235, 0.62, 0.26, 0.012);
+  k.box(yellow, 0, 0.98, 1.24, 1.24, 0.045, 0.02);
+  // Mudguard, wheel, lamp, handlebar, benches and the meter.
+  for (let q = 0; q < 6; q++) {
+    const a = -1.1 + q * 0.4;
+    k.add(new T.BoxGeometry(0.2, 0.02, 0.15), trim, 0, 0.27 + 0.3 * Math.cos(a), -1.06 + 0.3 * Math.sin(a), a);
+  }
+  k.wheel(0, 0.25, -1.06, 0.25, 0.12, alloy(0xc8c8c4));
+  k.add(new T.SphereGeometry(0.115, 14, 10).scale(1, 1, 0.55), lamp(0xfff1c8), 0, 0.84, -1.32);
+  k.add(new T.TorusGeometry(0.118, 0.016, 6, 20), chrome(), 0, 0.84, -1.335);
+  k.bar(chrome(), [-0.33, 0.8, -0.58], [0.33, 0.8, -0.58], 0.03);
+  k.box(trim, 0, 0.56, -0.02, 0.62, 0.1, 0.36);
+  k.box(trim, 0, 0.62, 0.78, 1.16, 0.12, 0.44);
+  k.box(trim, 0, 0.95, 1.08, 1.16, 0.5, 0.1);
+  k.box(trim, 0.36, 0.98, -0.76, 0.14, 0.12, 0.1);
+  k.box(plate(), 0, 0.47, 1.33, 0.36, 0.11, 0.015);
+  k.box(plate(), 0, 0.6, -1.37, 0.28, 0.07, 0.015);
   const g = k.build(live);
-  Object.assign(g.userData, { w: 0.66, l: 1.3, kind: "auto" });
+  if (riderParts) riderParts(g);
+  Object.assign(g.userData, { w: 0.68, l: 1.36, kind: "auto" });
   return g;
 }
 
