@@ -15,8 +15,11 @@ const rubber = () => mat("rubber", () => new T.MeshStandardMaterial({ color: 0x1
 const plastic = () => mat("plastic", () => new T.MeshStandardMaterial({ color: 0x232322, roughness: 0.7 }));
 const chrome = () => mat("chrome", () => new T.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 0.22, metalness: 1 }));
 const lamp = (c) => mat("l" + c, () => glow(new T.MeshStandardMaterial({ color: c, emissive: c, roughness: 0.3 }), 0.6, 5));
+const alloy = (c) => mat("a" + c, () => new T.MeshStandardMaterial({ color: c, roughness: 0.5 }));
 const plate = () => mat("plate", () => new T.MeshStandardMaterial({ color: 0xf4f1e6, roughness: 0.5 }));
 const canvas = (c) => mat("c" + c, () => new T.MeshStandardMaterial({ color: c, roughness: 0.85, side: T.DoubleSide }));
+
+const dull = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: T.DoubleSide }), glowing = (material) => material.emissive.getHex() > 0;
 
 class Kit {
   constructor() {
@@ -84,20 +87,28 @@ class Kit {
       new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), to.sub(from).normalize()), new T.Vector3(1, 1, 1))), material);
   }
   build(live) {
-    const g = new T.Group();
+    const g = new T.Group(), groups = new Map();
+    // Glass, lamps, chrome and the paint of the body keep their own material.
+    // All dull parts are joined and carry their colour in the vertices.
     for (const [material, list] of this.parts) {
-      let count = 0;
-      for (const p of list) count += p.attributes.position.count;
-      const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
+      const plain = material.roughness >= 0.45 && !glowing(material), key = plain ? dull : material;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(...list.map((p) => [p, material.color]));
+    }
+    for (const [material, list] of groups) {
+      const count = list.reduce((sum, [p]) => sum + p.attributes.position.count, 0),
+        pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3);
       let o = 0;
-      for (const p of list) {
+      for (const [p, { r, g: green, b }] of list) {
         pos.set(p.attributes.position.array, o * 3);
         nor.set(p.attributes.normal.array, o * 3);
+        for (let i = 0; i < p.attributes.position.count; i++) col.set([r, green, b], (o + i) * 3);
         o += p.attributes.position.count;
       }
       const merged = new T.BufferGeometry();
       merged.setAttribute("position", new T.BufferAttribute(pos, 3));
       merged.setAttribute("normal", new T.BufferAttribute(nor, 3));
+      if (material === dull) merged.setAttribute("color", new T.BufferAttribute(col, 3));
       const mesh = new T.Mesh(merged, material);
       mesh.castShadow = live;
       g.add(mesh);
@@ -140,7 +151,7 @@ export function car(i, live) {
     // Wheels in dark arches.
     for (const q of [-1, 1]) {
       k.add(new T.CylinderGeometry(r + 0.075, r + 0.075, 0.03, 22), trim, s * (w - 0.026), r + 0.02, q * axle, 0, 0, Math.PI / 2);
-      k.wheel(s * (w - 0.085), r, q * axle, r, 0.19, paint(0xa9adb1));
+      k.wheel(s * (w - 0.085), r, q * axle, r, 0.19, alloy(0xa9adb1));
     }
     k.bar(shell, [s * (fw + 0.02), fy + 0.06, f0 + 0.3], [s * (fw + 0.15), fy + 0.07, f0 + 0.27], 0.05);
     k.box(shell, s * (fw + 0.16), fy + 0.08, f0 + 0.27, 0.12, 0.11, 0.08);
@@ -241,7 +252,7 @@ export function twoWheeler(i, live, riderParts) {
   if (bike) {
     k.profile(c, [[-0.25, 0.78], [-0.1, 0.95], [0.25, 0.92], [0.3, 0.78]], 0.3, 0, 0.06);
     k.profile(plastic(), [[0.25, 0.86], [0.85, 0.86], [0.85, 0.8], [0.25, 0.8]], 0.26, 0, 0.03);
-    k.box(paint(0x4a4e52), 0, 0.42, 0.02, 0.2, 0.26, 0.32);
+    k.box(alloy(0x4a4e52), 0, 0.42, 0.02, 0.2, 0.26, 0.32);
     for (let q = 0; q < 4; q++) k.box(chrome(), 0, 0.47 + q * 0.055, -0.08, 0.24, 0.018, 0.2);
     k.box(plastic(), 0, 0.66, 0.12, 0.05, 0.05, 0.75);
     k.add(new T.CylinderGeometry(0.04, 0.05, 0.9, 10), chrome(), 0.17, 0.32, 0.45, Math.PI / 2 + 0.1, 0, 0);
@@ -267,7 +278,7 @@ export function twoWheeler(i, live, riderParts) {
   k.box(plate(), 0, 0.66, 0.92, 0.2, 0.13, 0.012);
   k.box(plate(), 0, bike ? 0.8 : 0.66, bike ? -0.72 : -0.83, 0.2, 0.07, 0.012);
   k.box(lamp(0xc4160c), 0, 0.8, 0.85, 0.12, 0.06, 0.04);
-  for (const z of [-0.62, 0.62]) k.wheel(0, 0.27, z, 0.27, 0.095, paint(0x5d6166));
+  for (const z of [-0.62, 0.62]) k.wheel(0, 0.27, z, 0.27, 0.095, alloy(0x5d6166));
   const g = k.build(live);
   if (riderParts) riderParts(g);
   Object.assign(g.userData, { w: 0.37, l: 0.93, kind: bike ? "motorbike" : "scooter" });
