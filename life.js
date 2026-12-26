@@ -13,10 +13,16 @@ export function life(scene, roosts) {
   }
   const dustGeometry = new T.BufferGeometry();
   dustGeometry.setAttribute("position", new T.BufferAttribute(dust, 3));
-  const sparkle = new T.Points(dustGeometry, new T.PointsMaterial({
+  const mote = new T.PointsMaterial({
     color: 0xffe2b0, size: 0.018, transparent: true, opacity: 0.35,
     depthWrite: false, blending: T.AdditiveBlending,
-  }));
+  });
+  // Round and soft, and gone before one can fill the view.
+  mote.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <fog_vertex>", "#include <fog_vertex>\ngl_PointSize *= smoothstep(0.7, 2.2, -mvPosition.z);");
+    s.fragmentShader = s.fragmentShader.replace("#include <map_particle_fragment>", "#include <map_particle_fragment>\ndiffuseColor.a *= smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5));");
+  };
+  const sparkle = new T.Points(dustGeometry, mote);
   sparkle.frustumCulled = false;
   scene.add(sparkle);
 

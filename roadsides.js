@@ -14,7 +14,7 @@ const FOOT = 0.16, MEDIAN = 0.22, KERB = 0.16, RAIL = 1.05,
   EVERY = 220, GAP = 9,
   BODIES = [0x9e3026, 0xf0e9cc, 0x2b4960, 0x5b5f63, 0x1d1d1f, 0x1d1d1f, 0x7a1f2b, 0xc9ced1];
 
-export function roadsides(scene, { quad, ring, paint, layers, nearest, wall, indexWalls, roadsAt, planted, limit }) {
+export function roadsides(scene, { quad, ring, paint, layers, nearest, wall, indexWalls, roadsAt, planted, limit, shrubs }) {
   const stone = cladding(scene, { roughness: 0.82 }),
     paving = sheet(scene, new T.MeshStandardMaterial({ map: pavers(), roughness: 0.9, side: T.DoubleSide })),
     bars = sheet(scene, new T.MeshStandardMaterial({
@@ -169,8 +169,7 @@ export function roadsides(scene, { quad, ring, paint, layers, nearest, wall, ind
       if (median && !single && a.first && s % 2 === 0) {
         const [x, z] = a.out(a.far), r = 0.45 + 0.4 * hash(x, z, 21);
         if (hash(x, z, 20) < 0.8 && !wall(x, z, 0.9)) {
-          paint(layers.PLASTER);
-          ring(x, z, y, r, [[0, 0.7], [r * 0.8, 1], [r * 1.5, 0.6], [r * 1.7, 0]], hash(x, z, 22) < 0.5 ? 0x4d6b35 : 0x5f7d3d, 6);
+          bushes.push([x, y, z, r, r * 1.75]);
         }
       }
     }
@@ -235,7 +234,13 @@ export function roadsides(scene, { quad, ring, paint, layers, nearest, wall, ind
     });
     indexWalls(solid, tag);
   }
+  const bushes = [];
   function flush(tag) {
+    if (bushes.length) {
+      scene.add(shrubs(bushes));
+      indexWalls(bushes.flatMap(([x, , z, r]) => [x - r * 0.7, 0, z, x + r * 0.7, 0, z, x, 1, z]), tag);
+      bushes.length = 0;
+    }
     stone.flush();
     paving.flush();
     bars.flush((list) => indexWalls(list, tag));

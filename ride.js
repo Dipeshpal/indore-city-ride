@@ -108,6 +108,19 @@ const r=city.r.concat(expansion.r).flatMap(([p,name,width])=>{
           pt[1] = pz + ((pt[1] - pz) * need) / d;
         }
       }
+    // Join the pieces of a straight wall again. Windows need the whole wall.
+    const keep = [dense[0]], join = (i, j) => {
+      const [x, z] = dense[i], dx = dense[j][0] - x, dz = dense[j][1] - z, l = Math.hypot(dx, dz);
+      let worst = 0.12, at = 0;
+      for (let k = i + 1; k < j; k++) {
+        const u = dense[k][0] - x, w = dense[k][1] - z, off = l > 0.01 ? Math.abs(u * dz - w * dx) / l : Math.hypot(u, w);
+        if (off > worst) (worst = off), (at = k);
+      }
+      if (at) join(i, at), join(at, j);
+      else keep.push(dense[j]);
+    };
+    join(0, dense.length - 1);
+    if (keep.length > 3) building[0] = keep;
   }
 }
 // The hand-built world, plus any streamed OSM tile currently loaded.
@@ -1045,6 +1058,8 @@ scene.traverse((o) => {
   if (o.isMesh) o.castShadow = o.receiveShadow = true;
 });
 const tracks = [sarafa, r.find(([, n]) => n === "Rajwada Square")[0], east];
+// Trees and bushes of the hand-built streets, planted once the models exist.
+const greenery = { trees: [], bushes: [] };
 const fronts = decorate({
   scene,
   buildings: b,
@@ -1055,6 +1070,7 @@ const fronts = decorate({
   ring,
   face,
   segments,
+  greenery,
 });
 function sign(text,x,y,z,angle,w,h,color){
   const canvas=document.createElement("canvas");canvas.width=512;canvas.height=96;
@@ -1578,6 +1594,7 @@ const available = new Set(cityMap.tiles), waiting = [],
     planted: (X, Z) => X > 2373 && X < 2442 && Math.abs(Z + 414.7 + (X - 2394.8) * 0.289) < 3,
     // Parked two-wheelers in one 100 m block.
     limit: { low: 14, med: 36, high: 70 }[tier],
+    shrubs: plantTrees.shrubs,
   }),
   // Hand-built streets that get the same roadsides, outside the Rajwada plaza
   // and the flyover, which have their own.
@@ -1587,6 +1604,25 @@ const available = new Set(cityMap.tiles), waiting = [],
   })),
   modelled = (X, Z) => (X > -110 && X < 120 && Z > -130 && Z < 20) || (X > 1150 && X < 1640 && Math.abs(Z + 186 + (X - 1200) * 0.105) < 23),
   originals = new Map(b.map((building) => [building[2].id, building[2]]));
+// One group for every 300 m of street, so that those out of view cost nothing.
+{
+  const groups = new Map(), trunks = [];
+  for (const [list, kind] of [[greenery.trees, "trees"], [greenery.bushes, "bushes"]])
+    for (const spot of list) {
+      const key = Math.floor(spot[0] / 300);
+      if (!groups.has(key)) groups.set(key, { trees: [], bushes: [] });
+      groups.get(key)[kind].push(spot);
+      const [X, Z, r] = kind === "trees" ? [spot[0], spot[1], 0.2] : [spot[0], spot[2], spot[3] * 0.7];
+      trunks.push(X - r, 0, Z, X + r, 0, Z, X, 1, Z);
+    }
+  for (const { trees, bushes } of groups.values()) {
+    const planted = plantTrees(trees.flatMap(([X, Z, high]) => [X * 10, Z * 10, high]), 0, 0);
+    if (bushes.length) planted.push(plantTrees.shrubs(bushes));
+    for (const mesh of planted) mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(...planted);
+  }
+  indexWalls(trunks);
+}
 // Roads grouped by width as reusable canvas paths in world units.
 function drawing(paths) {
   const lines = new Map();

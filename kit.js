@@ -426,8 +426,22 @@ export function grove(wind) {
     // Ashoka: a narrow column, common along walls and drives.
     [plant([0.3, 0.03], [[0, 0.55, 0, 0.32, 0.45, 0.3, 0x557a40]]), 0.42],
   ];
+  const bush = plant([0.3, 0.06], [[0, 0.5, 0, 0.44, 0.42, 0.34, 0x6d8f45], [0.16, 0.36, 0.12, 0.3, 0.3, 0.3, 0x5a7d3a]]);
   const matrix = new T.Matrix4(), turn = new T.Quaternion(), up = new T.Vector3(0, 1, 0), tint = new T.Color();
-  return (flat, ox, oz) => {
+  // Bushes: x, foot, z, radius and height of each.
+  function shrubs(list) {
+    const mesh = new T.InstancedMesh(bush, material, list.length);
+    list.forEach(([x, y, z, r, h], k) => {
+      matrix.compose(new T.Vector3(x, y, z), turn.setFromAxisAngle(up, hash(x, z, 3) * 6.283), new T.Vector3(r * 2.1, h * 1.08, r * 2.1));
+      mesh.setMatrixAt(k, matrix);
+      const g = 0.8 + 0.4 * hash(x, z, 4);
+      mesh.setColorAt(k, tint.setRGB(g * (0.9 + 0.25 * hash(x, z, 5)), g, g * 0.9));
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    return mesh;
+  }
+  const trees = (flat, ox, oz) => {
     const lists = kinds.map(() => []);
     for (let k = 0; k < flat.length; k += 3) {
       const x = ox + flat[k] / 10, z = oz + flat[k + 1] / 10, r = hash(x, z, 1);
@@ -447,4 +461,5 @@ export function grove(wind) {
       return mesh;
     });
   };
+  return Object.assign(trees, { shrubs });
 }

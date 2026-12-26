@@ -1,5 +1,5 @@
 // Coordinates in metres east and south. Each named frontage is individually placed.
-export function landmarks({ block, ring, face, sign, place, rand, planting }) {
+export function landmarks({ block, ring, face, sign, place, rand, planting, greenery }) {
   const red = 0x9c4431,
     sand = 0xeacda0,
     iron = 0x323235,
@@ -144,20 +144,7 @@ export function landmarks({ block, ring, face, sign, place, rand, planting }) {
     for (const z of [-83, -72, -63, -48, -38]) {
       palm(x, z, 7 + rand() * 4);
       for (let i = -2; i <= 2; i++)
-        ring(
-          x + i,
-          z + 1.6,
-          0.31,
-          0.68,
-          [
-            [0, 0.8],
-            [0.6, 1],
-            [1.05, 0.42],
-            [1.15, 0],
-          ],
-          i % 2 ? 0x3b6831 : 0x759739,
-          8,
-        );
+        greenery.bushes.push([x + i, 0.31, z + 1.6, 0.66, 1.15]);
     }
   for (let i = 0; i < 1550; i++) {
     const x = 47 + rand() * 32,
@@ -405,20 +392,7 @@ export function landmarks({ block, ring, face, sign, place, rand, planting }) {
       z = -420.2 - (x - 2394.8) * 0.289 + 5.51;
     if (Math.abs(x - 2395) < 6 || Math.abs(x - 2430) < 6) continue;
     block(x, z, 1.1, 0.66, 0, 0.36, i % 2 ? iron : gold);
-    ring(
-      x,
-      z,
-      0.36,
-      0.47,
-      [
-        [0, 0.58],
-        [0.56, 1],
-        [0.8, 0.45],
-        [0.9, 0],
-      ],
-      i % 2 ? 0x4c7134 : 0x628544,
-      7,
-    );
+    greenery.bushes.push([x, 0.36, z, 0.5, 0.95]);
     for (let j = 0; j < 4; j++)
       block(
         x + rand() * 0.63 - 0.32,

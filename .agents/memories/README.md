@@ -40,3 +40,5 @@ the affected module and how the issue was confirmed. Update obsolete facts in pl
 - The bake moves lanes that maps draw inside a ramp wall. Do not move hand-built lanes:
   the houses beside them are fixed.
 - A material needs its own customProgramCacheKey when onBeforeCompile wraps another one.
+- A wall shorter than 2 m gets no windows in kit.js. The set-back along MG Marg once left
+  walls in 1.5 m pieces, and every house near the main route was blank (26 Dec 2026).
