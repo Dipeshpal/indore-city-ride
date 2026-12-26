@@ -94,16 +94,26 @@ export function navigator({ scene, banner, height, note }) {
   const shape = new T.BufferGeometry(), corner = [[0, 2.6], [1.7, 0.2], [1.7, -1.5], [0, 0.9], [-1.7, -1.5], [-1.7, 0.2]];
   shape.setAttribute("position", new T.Float32BufferAttribute([[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 5]].flat().flatMap((i) => [corner[i][0], 0, -corner[i][1]]), 3));
   const arrows = new T.InstancedMesh(shape, new T.MeshBasicMaterial({ color: 0x38e0a8, transparent: true, opacity: 0.82, side: T.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }), ARROWS),
-    icon = document.createElement("b"), text = document.createElement("span"), quit = document.createElement("button"), matrix = new T.Matrix4(), turn = new T.Quaternion(), up = new T.Vector3(0, 1, 0), place = new T.Vector3(), one = new T.Vector3(1, 1, 1);
+    icon = document.createElement("b"), text = document.createElement("span"), quit = document.createElement("button"), auto = document.createElement("button"), matrix = new T.Matrix4(), turn = new T.Quaternion(), up = new T.Vector3(0, 1, 0), place = new T.Vector3(), one = new T.Vector3(1, 1, 1);
   arrows.frustumCulled = false;
   arrows.visible = false;
   scene.add(arrows);
   quit.textContent = "Stop";
+  auto.title = "Let the bicycle ride there by itself (O)";
+  auto.onclick = () => steer(!cruising);
   quit.setAttribute("aria-label", "Stop directions");
   quit.onclick = () => (stop(), ended?.());
-  banner.append(icon, text, quit);
-  let graph, ended, trip = null, lost = 0, shown = "", asked = 0;
+  banner.append(icon, text, auto, quit);
+  let cruising = false, graph, ended, trip = null, lost = 0, shown = "", asked = 0;
+  // Hands the bars to the route, or back to the rider.
+  function steer(on) {
+    cruising = on;
+    auto.textContent = on ? "Steer" : "Auto";
+    auto.setAttribute("aria-pressed", String(on));
+    auto.blur();
+  }
   function stop() {
+    steer(false);
     trip = null;
     arrows.visible = false;
     banner.hidden = true;
@@ -142,6 +152,11 @@ export function navigator({ scene, banner, height, note }) {
   const far = (m) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`);
   return {
     stop,
+    steer,
+    get cruising() { return cruising && !!trip; },
+    // A point on the route and its direction, some metres ahead of the rider.
+    ahead: (metres) => spot(trip.at + metres),
+    get left() { return trip.total - trip.at; },
     // Called when the player ends the directions.
     set ended(work) { ended = work; },
     // Line for the map, in world units, or null.
@@ -155,6 +170,9 @@ export function navigator({ scene, banner, height, note }) {
       if (call !== asked) return;
       if (!plan({ name, x, z, radius, done, side }, ...from())) return note("No road leads there from here");
       banner.hidden = false;
+      // A delivery has to be ridden.
+      auto.hidden = !!side;
+      steer(false);
       shown = "";
       return trip.total;
     },
