@@ -123,6 +123,8 @@ FAMOUS = {
 }
 # The shop directory puts other places under these names.
 MAPPED = {"Annapurna Temple"}
+# Not in the data under a usable name: x, z in metres from map outlines.
+PLACED = {"Regional Park": (230, 4500), "Ranjeet Hanuman Temple": (-1970, 1960)}
 
 
 # OpenStreetMap bridges drawn as raised decks: the name riders see, the width of
@@ -818,7 +820,7 @@ def areas(places):
         lon, lat = unproject(x, z)
         print(f"{label}: {name!r}, one of {len(hits)}, at {lat:.4f}, {lon:.4f}")
         out.append([round(x), round(z), label])
-    return out
+    return out + [[x, z, label] for label, (x, z) in PLACED.items()]
 
 
 def compact(ring, ox, oz):

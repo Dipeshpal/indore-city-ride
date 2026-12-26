@@ -151,6 +151,18 @@ The real airfield is closed to the public; the game leaves it open to riders.
 | Sculptures | Map label "Open Air Display" | | Free shapes, not copies of pieces in the collection. Their number and places are invented |
 | Boundary wall | None | The panorama shows a temporary metal fence | A low wall stands there instead |
 
+## Ranjeet Hanuman Temple
+
+`hanuman.js` draws the temple in Gumasta Nagar. Its hall stands on a mapped outline that the shop directory labels as a bank; visitors' panoramas inside that outline show the temple. Viewed on 26 December 2026; no imagery is stored.
+
+| Subject | Source and date | Read from the photo | Uncertain |
+|---|---|---|---|
+| Hall | Panorama at 22.70037, 75.83579 (February 2023) | Carved sandstone pillars with brackets, scalloped arches, moulded ceiling, marble floor with red lines, steel railings, shrine in the west wall below an orange board, marigolds | Number and spacing of the pillars, heights |
+| Main shrine | None that shows the figure clearly | | Its place, the frame and the figure of Hanuman are free |
+| Court | Panoramas at 22.70007, 75.83593 and 22.70006, 75.83572 (February 2023) | Tall trees with orange and white bands and round orange seats, tin-roofed shed, yellow pillar with a lantern, benches, red paving | Exact places. The lamp sign is quoted in part |
+| Gate and wall | None | | Invented |
+| Shri Datta shrine | Shop directory | Name and outline | Everything else |
+
 ## Regional Park
 
 `park.js` draws the park on Pipliyapala lake. The lake, paths and buildings are mapped. Viewed on 26 December 2026; no imagery is stored.

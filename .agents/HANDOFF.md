@@ -38,7 +38,7 @@ CONTRIBUTING.md and RAJWADA-DATA.md first. Verify local and remote state before 
 | File | What it does |
 |---|---|
 | flyovers.js, railway.js, metro.js, airport.js | Decks, trains with gates, metro, aircraft |
-| citadel, lalbagh, annapurna, khajrana, gandhihall, stadium, chappan, shrines, junction, zoo, museum, park, vijaynagar (.js) | Landmarks |
+| citadel, lalbagh, annapurna, khajrana, gandhihall, stadium, chappan, shrines, junction, zoo, museum, park, hanuman, vijaynagar (.js) | Landmarks |
 | officer.js, sarafa.js, floodlight.js, weather.js, daylight.js, festival.js | Dancing officer, night market, façade light, rain, sun and lamps, Gair and Diwali |
 | passport.js, navigate.js, delivery.js | Stamp book, directions over `routes.json`, Poha Express |
 
@@ -57,8 +57,8 @@ post.js. The title screen stays until the main shaders are built (`compileAsync`
 
 ## Open ideas
 
-- No usable outside view was found for White Church, Daly College, M.Y. Hospital, the High
-  Court and Ranjit Hanuman temple.
+- No usable outside view was found for White Church, Daly College, M.Y. Hospital and
+  the High Court.
 - River bridges, the Manik Bagh side arm and the Shastri side arm are still level.
 - The rooms inside Lal Bagh Palace and Kanch Mandir are not modelled.
 - The touch controls have only been tested on emulated phones.
