@@ -263,3 +263,22 @@ export function rider(i, live) {
   mesh.castShadow = live;
   return mesh;
 }
+
+// Someone dancing with raised arms, as one shape for a crowd of copies.
+export function dancer(i) {
+  const { head, body, arms, legs, size, shoulder } = figure(i), parts = [[body, 0, 0, 0], [head, 0, 1.6, 0, 0, Math.PI]], data = { position: [], normal: [], color: [] }, bend = new T.Matrix3();
+  [-1, 1].forEach((side, s) => parts.push([legs[s], side * 0.1, 0.9, 0, side * 0.12, 0, side * 0.08], [arms[s], side * shoulder, 1.36, 0, 2.75, 0, side * -0.32]));
+  for (const [g, x, y, z, rx = 0, ry = 0, rz = 0] of parts) {
+    m.compose(new T.Vector3(x, y, z).multiplyScalar(size), turn.setFromEuler(tilt.set(rx, ry, rz)), new T.Vector3(size, size, size));
+    bend.getNormalMatrix(m);
+    const { position: p, normal: q, color: c } = g.attributes;
+    for (let k = 0; k < p.count; k++) {
+      data.position.push(...v.fromBufferAttribute(p, k).applyMatrix4(m));
+      data.normal.push(...n.fromBufferAttribute(q, k).applyMatrix3(bend).normalize());
+      data.color.push(c.getX(k), c.getY(k), c.getZ(k));
+    }
+  }
+  const g = new T.BufferGeometry();
+  for (const [name, values] of Object.entries(data)) g.setAttribute(name, new T.Float32BufferAttribute(values, 3));
+  return g;
+}
