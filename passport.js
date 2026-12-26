@@ -70,7 +70,14 @@ export function passport({ button, panel, toast, go, ride, pause }) {
     const close = make("button", "close", "×"), head = make("header"), n = count();
     close.setAttribute("aria-label", "Close stamp book");
     close.onclick = () => show(false);
-    head.append(make("h2", "", "Indore Darshan"), close);
+    // Somewhere new, or anywhere once every stamp is in.
+    const lucky = make("button", "lucky", "Surprise me");
+    lucky.onclick = () => {
+      const fresh = PLACES.filter(([name]) => !book.stamps[name]), from = fresh.length ? fresh : PLACES, [name, , x, z] = from[Math.floor(Math.random() * from.length)];
+      show(false);
+      go(name, x, z);
+    };
+    head.append(make("h2", "", "Indore Darshan"), lucky, close);
     panel.replaceChildren(head, make("p", "", n === PLACES.length
       ? `All ${n} stamps collected, ${(book.metres / 1000).toFixed(1)} km ridden. You have seen Indore!`
       : `${n} of ${PLACES.length} stamps · ${(book.metres / 1000).toFixed(1)} km ridden. Ride there with directions, or jump and ride a little way, to collect a stamp.`), grid);
