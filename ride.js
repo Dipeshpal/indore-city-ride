@@ -26,6 +26,7 @@ import * as shrines from "./shrines.js";
 import * as junction from "./junction.js";
 import * as airport from "./airport.js";
 import * as zoo from "./zoo.js";
+import * as police from "./officer.js";
 import { railway } from "./railway.js";
 import { flyovers } from "./flyovers.js";
 import { roadsides } from "./roadsides.js";
@@ -350,7 +351,7 @@ const sectorOf = p => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
 let sector;
 const moved = new Set(sampled?.moved);
 // Places with models of their own, and the hand-built outlines they replace.
-const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines, junction, airport, zoo],
+const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines, junction, airport, zoo, police],
   remade = PLACES.flatMap((place) => place.REPLACES || []);
 for (const [points, levels, record] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
   const key = sectorOf(points);
@@ -1187,6 +1188,7 @@ const starts = {
   ghat: [270.7, -102.2, 1.59],
   bridge: [1337.7, -196.9, 1.448],
   regal: [1664, -244, 2.09],
+  officer: [2069.5, -326.6, 0.35],
   palasia: [3221.8, -647.8, 1.76],
 };
 // Tile names, main roads and well-known places for the whole city.
@@ -1204,6 +1206,7 @@ const KNOWN = [
   [2345, 1570, 45, "Indore Zoo"], [2440, 1700, 95, "Indore Zoo"], [2600, 1880, 120, "Indore Zoo"], [2710, 2060, 130, "Indore Zoo"],
 ];
 // Time to the next train at the junction, for the street sign.
+let move = null;
 function arrival() {
   const wait = trains?.due(clock) ?? Infinity;
   return wait === Infinity ? "" : wait < 5 ? " · train at platform" : ` · train in ${Math.floor(wait / 60)}:${String(Math.floor(wait % 60)).padStart(2, "0")}`;
@@ -1528,6 +1531,7 @@ const available = new Set(cityMap.tiles), waiting = [],
     warn: (X, Z) => crowd.events.push({ kind: "horn", strong: true, id: 7, x: X, z: Z }) }),
   planes = airport.flights(scene),
   animals = zoo.animals(scene),
+  dancer = police.officer(scene),
   // Close-up detail is drawn within this many metres of the rider.
   CLOSE = tier === "low" ? 90 : tier === "med" ? 130 : 190,
   sides = roadsides(scene, {
@@ -2216,6 +2220,7 @@ function frame(now) {
   const { road, best: off } = nearest(x, z);
   $("street").textContent =
     aloft ? aloft.name :
+    move ? "High Court Square · " + move :
     Math.abs(x - 1365) < 70 && z > -70 && z < 270 ? "Indore Junction" + arrival() :
     KNOWN.find(([X, Z, r]) => Math.hypot(x - X, z - Z) < r)?.[3] ??
     (x > 5438 && x < 5516 && z > -1486 && z < -1366 ? "Khajrana Ganesh Temple" :
@@ -2380,6 +2385,7 @@ function frame(now) {
   trains?.run(x, z, clock, dt);
   planes(x, z, clock);
   animals(x, z, clock);
+  move = dancer(x, z, clock, dt);
   if (now - previousMap > 80) {
     map();
     previousMap = now;
