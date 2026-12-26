@@ -1,7 +1,7 @@
 import * as T from "./node_modules/three/build/three.module.js";
 import { bus, tipper, car, autoRickshaw, twoWheeler } from "./vehicles.js";
 import { sky } from "./weather.js";
-import { person as figure, rider } from "./people.js";
+import { dyed, person as figure, rider } from "./people.js";
 const V = T.Vector3,
   paint = new Map(),
   cube = new T.BoxGeometry(),
@@ -49,6 +49,26 @@ function shadow(g, w, d) {
   m.position.y = 0.065;
   m.scale.set(w, 0.012, d);
 }
+// Replaces meshes of one group by a single mesh that keeps their colours.
+function join(group, list) {
+  const g = new T.BufferGeometry(), data = { position: [], normal: [], color: [] }, v = new V(), bend = new T.Matrix3();
+  for (const m of list) {
+    m.updateMatrix();
+    bend.getNormalMatrix(m.matrix);
+    const shape = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, { position: p, normal: n } = shape.attributes;
+    for (let i = 0; i < p.count; i++) {
+      data.position.push(...v.fromBufferAttribute(p, i).applyMatrix4(m.matrix));
+      data.normal.push(...v.fromBufferAttribute(n, i).applyMatrix3(bend).normalize());
+      data.color.push(m.material.color.r, m.material.color.g, m.material.color.b);
+    }
+    group.remove(m);
+  }
+  for (const [name, values] of Object.entries(data)) g.setAttribute(name, new T.Float32BufferAttribute(values, 3));
+  const mesh = new T.Mesh(g, dyed);
+  mesh.castShadow = shading.live;
+  group.add(mesh);
+  return mesh;
+}
 export function cycle(scene) {
   const g = new T.Group();
   scene.add(g);
@@ -95,17 +115,54 @@ export function cycle(scene) {
     rod(g, orange, 0.028, a, b);
   box(g, black, 0, 0.97, 0.2, 0.23, 0.08, 0.26);
   box(g, black, 0, 1.06, -0.49, 0.66, 0.04, 0.04);
+  for (const s of [-1, 1]) {
+    oval(g, black, s * 0.3, 1.062, -0.49, 0.06, 0.03, 0.03);
+    rod(g, metal, 0.008, [s * 0.05, 0.38, 0.58], [s * 0.07, 0.8, 0.52]);
+    rod(g, metal, 0.009, [s * 0.07, 0.8, 0.26], [s * 0.07, 0.8, 0.78]);
+  }
+  for (let k = 0; k < 4; k++) rod(g, metal, 0.007, [-0.07, 0.8, 0.33 + k * 0.14], [0.07, 0.8, 0.33 + k * 0.14]);
+  for (const [z, from] of [[-0.58, -1.1], [0.58, -0.5]]) for (let k = 0; k < 6; k++) {
+    const a = from + k * 0.31;
+    box(g, orange, 0, 0.38 + 0.392 * Math.cos(a), z + 0.392 * Math.sin(a), 0.062, 0.014, 0.13).rotation.x = a;
+  }
+  oval(g, 0xc4160c, 0, 0.77, 0.8, 0.032, 0.026, 0.016);
+  oval(g, 0xf4efdf, 0, 0.98, -0.6, 0.04, 0.04, 0.03);
+  oval(g, metal, 0.15, 1.095, -0.49, 0.027, 0.022, 0.027);
+  const ring = part(g, new T.TorusGeometry(0.088, 0.011, 6, 22), metal, 0.035, 0.39, 0.08, 1, 1, 1);
+  ring.rotation.y = Math.PI / 2;
+  rod(g, black, 0.007, [0.035, 0.475, 0.09], [0.035, 0.415, 0.57]);
+  rod(g, black, 0.007, [0.035, 0.305, 0.09], [0.035, 0.345, 0.57]);
   // Everything added from here is the cyclist, except the pedals.
   const bodyStart = g.children.length;
-  oval(g, 0x157c79, 0, 1.31, 0, 0.236, 0.37, 0.15).rotation.x = -0.57;
-  oval(g, black, 0, 1.05, 0.17, 0.213, 0.145, 0.153);
-  oval(g, skin, 0, 1.74, -0.26, 0.14, 0.177, 0.15);
-  oval(g, 0xffb62d, 0, 1.84, -0.26, 0.162, 0.119, 0.193);
+  const shirt = 0x157c79, helmet = 0xffb62d;
+  oval(g, shirt, 0, 1.36, -0.05, 0.198, 0.27, 0.142).rotation.x = -0.57;
+  oval(g, shirt, 0, 1.17, 0.08, 0.172, 0.2, 0.13).rotation.x = -0.45;
+  // A light band across the back.
+  const band = part(g, pipe, 0xf4efdf, 0, 1.3, -0.012, 0.201, 0.036, 0.156);
+  band.rotation.x = -0.57;
+  oval(g, black, 0, 1.03, 0.17, 0.186, 0.135, 0.158);
+  rod(g, skin, 0.055, [0, 1.52, -0.17], [0, 1.66, -0.25]);
+  oval(g, skin, 0, 1.73, -0.275, 0.118, 0.155, 0.13);
+  oval(g, 0x1b1614, 0, 1.745, -0.245, 0.125, 0.125, 0.123);
+  for (const s of [-1, 1]) {
+    oval(g, skin, s * 0.121, 1.715, -0.265, 0.02, 0.037, 0.028);
+    rod(g, black, 0.008, [s * 0.126, 1.79, -0.27], [s * 0.05, 1.59, -0.33]);
+  }
+  // Helmet: shell, raised ribs with dark vents between them, and a rim.
+  oval(g, helmet, 0, 1.815, -0.262, 0.15, 0.108, 0.196);
+  oval(g, black, 0, 1.79, -0.262, 0.153, 0.05, 0.199);
+  oval(g, helmet, 0, 1.812, -0.262, 0.156, 0.052, 0.203);
+  for (const k of [-1, 0, 1]) oval(g, helmet, k * 0.066, 1.872 - 0.014 * Math.abs(k), -0.25, 0.022, 0.066, 0.172);
+  for (const k of [-0.55, 0.55]) oval(g, black, k * 0.066, 1.865, -0.25, 0.018, 0.058, 0.165);
   for (const s of [-1, 1]) {
     const shoulder = [s * 0.18, 1.51, -0.13],
       elbow = [s * 0.264, 1.29, -0.26];
-    rod(g, 0x157c79, 0.072, shoulder, elbow);
-    rod(g, skin, 0.052, elbow, [s * 0.29, 1.07, -0.49]);
+    oval(g, shirt, s * 0.172, 1.5, -0.125, 0.072, 0.075, 0.072);
+    rod(g, shirt, 0.058, shoulder, [s * 0.236, 1.37, -0.21]);
+    rod(g, skin, 0.045, [s * 0.225, 1.4, -0.195], elbow);
+    oval(g, skin, ...elbow, 0.043, 0.043, 0.043);
+    rod(g, skin, 0.039, elbow, [s * 0.29, 1.08, -0.47]);
+    oval(g, black, s * 0.29, 1.085, -0.485, 0.047, 0.042, 0.055);
     legs.push({
       s,
       thigh: rod(g, black, 0.084, seat, crank),
@@ -114,8 +171,13 @@ export function cycle(scene) {
       pedal: rod(g, metal, 0.017, crank, seat),
     });
   }
-  const pedals = new Set(legs.map((l) => l.pedal)),
-    body = g.children.slice(bodyStart).filter((m) => !pedals.has(m));
+  // Whatever keeps its place is joined: the frame, the rider and each wheel.
+  const moving = new Set([...wheels, ...legs.flatMap(({ thigh, shin, shoe, pedal }) => [thigh, shin, shoe, pedal])]),
+    still = (list) => join(g, list.filter((m) => m.isMesh && !moving.has(m) && !m.material.transparent)),
+    parts = g.children.slice(), rider = still(parts.slice(bodyStart)),
+    body = [rider, ...legs.flatMap(({ thigh, shin, shoe }) => [thigh, shin, shoe])];
+  still(parts.slice(0, bodyStart));
+  for (const wheel of wheels) join(wheel, wheel.children.slice());
   let spin = 0;
   g.rotation.order = "YXZ";
   return (x, y, z, yaw, v, dt, show, seated = true, lean = 0) => {
