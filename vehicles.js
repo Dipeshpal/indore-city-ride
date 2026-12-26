@@ -216,3 +216,34 @@ export function twoWheeler(i, live, riderParts) {
   Object.assign(g.userData, { w: 0.37, l: 0.93, kind: bike ? "motorbike" : "scooter" });
   return g;
 }
+
+// Small waste tipper that collects from door to door. Indore's have a separate
+// compartment for each kind of waste; the colours are the reported ones, the
+// body itself is generic.
+export function tipper(live) {
+  const k = new Kit(), body = paint(0xf0b81c), h = 1.95, w = 1.5;
+  k.profile(body, [[-h, 0.42], [-h - 0.03, 0.95], [-h + 0.3, 1.18], [-h + 0.62, 1.84], [-0.72, 1.86], [-0.72, 0.42]], w, 0, 0.05);
+  k.profile(glass(), [[-h + 0.33, 1.2], [-h + 0.6, 1.72], [-0.86, 1.72], [-0.86, 1.2]], w + 0.02, 0, 0);
+  k.add(new T.BoxGeometry(w - 0.2, 0.54, 0.05), glass(), 0, 1.54, -h + 0.38, 0.45);
+  k.box(plastic(), 0, 0.5, 0.6, w - 0.1, 0.16, 2.7);
+  // Wet, dry, sanitary, plastic, e-waste and hazardous, front to back.
+  [0x2f8a3e, 0x2464b4, 0xe8c51f, 0xd8d6cc, 0x7d8387, 0x26282a].forEach((c, i) => {
+    const z = [-0.2, 0.75, 1.32, 1.32, 1.72, 1.72][i], long = [1, 0.82, 0.34, 0.34, 0.34, 0.34][i], half = i > 1;
+    k.box(paint(c), half ? (i % 2 ? 0.37 : -0.37) : 0, 1.15, z, half ? 0.72 : 1.48, 1.1, long);
+  });
+  k.box(paint(0xf4f1e8), 0, 1.14, 1.92, 1.1, 0.42, 0.03);
+  for (const s of [-1, 1]) {
+    k.box(paint(0xf4f1e8), s * 0.752, 1.2, 0.28, 0.02, 0.4, 1.5);
+    for (const z of [-1.35, 1.15]) k.wheel(s * 0.62, 0.29, z, 0.29, 0.18, plastic());
+    k.box(lamp(0xfff1c8), s * 0.52, 0.78, -h - 0.08, 0.24, 0.16, 0.05);
+    k.box(lamp(0xc4160c), s * 0.62, 0.62, 1.93, 0.16, 0.16, 0.05);
+    k.box(plastic(), s * 0.86, 1.4, -h + 0.42, 0.12, 0.22, 0.07);
+  }
+  // Loudspeaker on the cab roof.
+  k.box(plastic(), 0, 1.93, -1.02, 0.5, 0.18, 0.26);
+  k.box(plate(), 0, 0.55, -h - 0.05, 0.5, 0.12, 0.02);
+  k.box(plate(), 0, 0.42, 1.95, 0.5, 0.12, 0.02);
+  const g = k.build(live);
+  Object.assign(g.userData, { w: 0.78, l: h, kind: "car" });
+  return g;
+}

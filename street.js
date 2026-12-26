@@ -1,5 +1,5 @@
 import * as T from "./node_modules/three/build/three.module.js";
-import { bus, car, autoRickshaw, twoWheeler } from "./vehicles.js";
+import { bus, tipper, car, autoRickshaw, twoWheeler } from "./vehicles.js";
 import { sky } from "./weather.js";
 const V = T.Vector3,
   paint = new Map(),
@@ -252,7 +252,14 @@ function scooter(i, parked = false) {
   shadow(g, 0.32, 0.94);
   return g;
 }
+// Actor id of the waste tippers. audio.js plays their tune.
+export const TIPPER = -10;
 function vehicle(i) {
+  if (i === TIPPER) {
+    const g = tipper(shading.live);
+    shadow(g, 1.9, 4.2);
+    return g;
+  }
   if (i < 0) {
     const g = bus(-i, shading.live);
     shadow(g, 2.9, 10);
@@ -424,6 +431,7 @@ export function traffic(scene, tracks, ground, roads) {
       // Reuse a small set of looks so that riding on never piles up models.
       a.id = 1000 + ((i * 7 + Math.abs(Math.round(a.total * 3))) % 60);
       if (a.wide && !a.walk && i % 7 === 3) a.id = -1 - (i % 4);
+      else if (!a.walk && i % 21 === 5) a.id = TIPPER;
       a.variant = (a.walk ? "p" : "v") + a.id;
       if (!idle.has(a.variant)) idle.set(a.variant, []);
     }
