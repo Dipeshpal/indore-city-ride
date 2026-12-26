@@ -31,6 +31,7 @@ import { railway } from "./railway.js";
 import { passport } from "./passport.js";
 import { weather, sky as weatherNow } from "./weather.js";
 import { illuminate, shine } from "./floodlight.js";
+import { bazaar } from "./sarafa.js";
 import { flyovers } from "./flyovers.js";
 import { roadsides } from "./roadsides.js";
 import { install } from "./install.js";
@@ -1540,6 +1541,7 @@ const available = new Set(cityMap.tiles), waiting = [],
   planes = airport.flights(scene),
   animals = zoo.animals(scene),
   dancer = police.officer(scene),
+  nightMarket = bazaar(scene, sarafa, signboards, lamp),
   // Close-up detail is drawn within this many metres of the rider.
   CLOSE = tier === "low" ? 90 : tier === "med" ? 130 : 190,
   sides = roadsides(scene, {
@@ -2137,6 +2139,7 @@ function frame(now) {
   const everyone = crowd(x, z, clock, dt, { x: Math.sin(yaw) * v, z: -Math.cos(yaw) * v, deck: aloft }),
     actors = everyone.filter((o) => (o.deck || null) === aloft);
   if (trains && !aloft) actors.push(...trains.bodies);
+  actors.push(...nightMarket.bodies);
   impact = 0;
   soft = false;
   // A moving train throws a rider clear of the track.
@@ -2409,6 +2412,7 @@ function frame(now) {
   yellowLine?.run(x, z, clock);
   trains?.run(x, z, clock, dt);
   shine(day.dark, clock);
+  nightMarket.run(x, z, clock, day.dark);
   climate.update(cam.position, ground(x, z), !aloft && ((overpass.find(x, z)?.h ?? 0) > 4 || insidePalace(x, z, -46.4) || mandir(x, z)), clock, dt, day.dark);
   planes(x, z, clock);
   animals(x, z, clock);

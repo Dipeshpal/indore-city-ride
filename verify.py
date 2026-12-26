@@ -102,6 +102,11 @@ with sync_playwright() as p:
  for(let c=0;c<60;c+=.5)assert(dancer(2070,-327,c,.05),'officer dances')
  // Aircraft fly without errors through a whole round.
  for(let c=0;c<400;c+=4)planes(-4900,-700,c)
+ // Sarafa's stalls stand only at night, and leave the middle of the street open.
+ nightMarket.run(-250,4,0,1)
+ assert(nightMarket.bodies.length&&!strike(-250,4,nightMarket.bodies,0),'night market')
+ nightMarket.run(-250,4,0,0)
+ assert(!nightMarket.bodies.length,'market gone by day')
  // Railway: a train waits at the junction, and gates come down before one passes.
  trains.run(1365,60,725,1)
  assert(trains.bodies.some(o=>o.kind==='train'&&!o.speed),'train at the platform')

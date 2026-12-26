@@ -24,6 +24,7 @@ for (const name of [
   "passport.js",
   "weather.js",
   "floodlight.js",
+  "sarafa.js",
   "flyovers.js",
   "roadsides.js",
   "install.js",
