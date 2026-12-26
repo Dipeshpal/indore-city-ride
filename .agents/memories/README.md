@@ -28,3 +28,15 @@ the affected module and how the issue was confirmed. Update obsolete facts in pl
   uses indices from city.json before sorting. See [coverage notes](../../RAJWADA-DATA.md).
 - At bridge approaches, check the road audit and visually inspect both parapets.
   Parallel lanes once caused valid wall sections to be removed.
+
+## Landmarks and scenes
+
+- Flat paving that casts shadows speckles itself in low sun. cladding() keeps geometry
+  below 0.13 m in a mesh of its own that casts none (26 Dec 2026).
+- Exponential fog hides everything past about 400 m. Aircraft in flight use a material
+  without fog, and the camera's far plane is 4,500 m.
+- Trains and animals take their place from the clock alone. In railway.js, PHASE was
+  chosen by a sweep so that no two trains meet on single track; repeat it if a route changes.
+- The bake moves lanes that maps draw inside a ramp wall. Do not move hand-built lanes:
+  the houses beside them are fixed.
+- A material needs its own customProgramCacheKey when onBeforeCompile wraps another one.
