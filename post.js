@@ -73,6 +73,7 @@ export function pipeline(gl, scene, cam, tier) {
   ));
   composer.addPass(new EffectPass(cam, new SMAAEffect({ preset: SMAAPreset.HIGH })));
   return {
+    target: composer.inputBuffer,
     render: (dt) => composer.render(dt),
     resize: (w, h) => composer.setSize(w, h),
   };
