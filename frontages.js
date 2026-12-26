@@ -14,6 +14,7 @@ export function decorate({
   face,
   segments,
   buildings,
+  greenery,
 }) {
   const planting = plantingPlan(buildings);
   const shades = [0x9c2734, 0x154451, 0x236852, 0x203c73, 0xd35928];
@@ -122,24 +123,7 @@ export function decorate({
             w = k === 0 ? 4.96 : k === 1 ? 5.74 : 8.7;
           if (k === 2 && (index % 3 === 0 || (X > 1800 && rand() < 0.61))) {
             const radii = [2 + rand(), 2 + rand(), 2 + rand()];
-            planting.queue(A, B, 1 + Math.max(...radii), () => {
-              block(A, B, 0.35, 0.35, 0, 5, 0x69452f);
-              for (let j = 0; j < 3; j++)
-                ring(
-                  A + j - 1,
-                  B,
-                  3 + j * 0.38,
-                  radii[j],
-                  [
-                    [0, 0.3],
-                    [1, 1],
-                    [3, 0.82],
-                    [4.3, 0],
-                  ],
-                  j === 0 ? 0x376548 : 0x588045,
-                  8,
-                );
-            });
+            planting.queue(A, B, 1 + Math.max(...radii), () => greenery.trees.push([A, B, 6 + radii[0]]));
             continue;
           }
           if (k === 2 && !clear(A + dx * 2.2, B + dz * 2.2, 5.25)) continue;
@@ -369,20 +353,7 @@ export function decorate({
     );
     for (let j = 0; j < 32; j++) {
       const a0 = (j * Math.PI) / 16;
-      ring(
-        x + (r - 2) * Math.cos(a0),
-        z + (r - 2) * Math.sin(a0),
-        0.69,
-        1.25,
-        [
-          [0, 0.88],
-          [0.8, 1],
-          [1.3, 0.32],
-          [1.4, 0],
-        ],
-        0x347248,
-        8,
-      );
+      greenery.bushes.push([x + (r - 2) * Math.cos(a0), 0.69, z + (r - 2) * Math.sin(a0), 1.2, 1.5]);
 
       const a = (j * Math.PI) / 16;
       block(
@@ -397,7 +368,7 @@ export function decorate({
     }
   }
   storefronts({ block, sign, place });
-  landmarks({ block, ring, face, sign, place, rand, planting });
+  landmarks({ block, ring, face, sign, place, rand, planting, greenery });
   rajwada({block,ring,face,sign,place});
   planting.plant();
   return (x, z) => {
