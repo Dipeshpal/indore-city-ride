@@ -180,6 +180,19 @@ The hill itself is not modelled: the ground is flat.
 
 `sirpur.js` adds life to Sirpur Lake on Dhar Road, a Ramsar wetland. The shores and the lane between the two waters are mapped and match an aerial photo viewed on 26 December 2026. That great cormorants live here is shown by the Commons photo `Great Cormorant at Sirpur Lake, Indore, Madhya Pradesh.jpg` (February 2020). Egrets, ducks and coots are common on such lakes; their number and places are free. The gate, rails, boards and lookout are invented. The aerial photo shows green plant cover on the eastern water, drawn here as floating leaves.
 
+## King Edward Medical School, Nehru Stadium and Sarwate Bus Stand
+
+Viewed on 27 December 2026; no imagery is stored. Aerial photos are Esri World Imagery.
+
+| Place | Sources | Modelled | Estimated |
+|---|---|---|---|
+| King Edward Medical School (`kingedward.js`) | Aerial photo, Street View of November 2025 on M.Y. Hospital Road (`CHTPon0w0oHaNXhLllalKw`, `t1FGjS47IwL8X7bWfUs8EQ`), two Commons photos of 2016 | Cross-shaped plan, gable with the great window, spires, carriage porch, painted wall and gate no. 5 | Heights, scaled from the street photos, the number of windows, the west end and the name on the porch |
+| Nehru Stadium (`nehru.js`) | Mapped outlines, aerial photo, panorama by a visitor of 2017 at the porch, Street View of November 2025 at gate 7 | Open terraces on three sides, pavilion with ribbed roofs, porch and ramps, painted outer wall | Heights, seat colours, numbers of the other gates, masts, windows. The players are invented |
+| Sarwate Bus Stand (`busstand.js`) | Aerial photo, panorama by a visitor of March 2022 | Wedge-shaped terminal, finned tower, red letters on the rising fascia, steps, mural, striped canopies | Heights, the walls towards the bays, bay numbers, coaches and their colours |
+
+The mapped outline of the school lies about ten metres off. Two sight lines from the
+street cross at the place that the aerial shows, so the model stands there.
+
 ## Regional Park
 
 `park.js` draws the park on Pipliyapala lake. The lake, paths and buildings are mapped. Viewed on 26 December 2026; no imagery is stored.
