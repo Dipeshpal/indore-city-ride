@@ -193,6 +193,19 @@ Viewed on 27 December 2026; no imagery is stored. Aerial photos are Esri World I
 The mapped outline of the school lies about ten metres off. Two sight lines from the
 street cross at the place that the aerial shows, so the model stands there.
 
+## M.G.M. Medical College, Holkar Science College and ISKCON Temple
+
+Viewed on 27 December 2026; no imagery is stored. Aerial photos are Esri World Imagery.
+
+| Place | Sources | Modelled | Estimated |
+|---|---|---|---|
+| M.G.M. Medical College (`mgm.js`) | Aerial photo, Street View of November 2025 (`fDALElSzlYr7Bp3T5I8aKw`) | White front with the round window, stepped wings, letters on the roof, pierced wall, railing in the colours of the flag | Heights, the entrance (hidden by plants), the rows of windows, all blocks behind. The bust is plain on purpose |
+| Holkar Science College (`holkarcollege.js`) | Mapped outlines, aerial photo, panorama by a visitor of November 2019 | Two cream halls with pilasters and arched windows, green roofs, the arched porch, boundary wall | Heights, number of windows, the fronts of the second hall, the name on the porch |
+| ISKCON Temple (`iskcon.js`) | Aerial photo, Street View of October 2025 on the lane (`WJahxPMLgF1npDJarUN5Fg`, `aVlqqnwCrVl-aNXbx2ngQg`) | Street wall with emblem and board, white spire with red bands, three-arched gate, low rooms on the lane | Heights, the sides of the shrine, stall, flags. The new temple is known only from above, so its walls stay bare concrete |
+
+Geeta Bhawan has no view of its outside in Street View, only rooms of clinics nearby, so it
+keeps its plain blocks.
+
 ## Regional Park
 
 `park.js` draws the park on Pipliyapala lake. The lake, paths and buildings are mapped. Viewed on 26 December 2026; no imagery is stored.

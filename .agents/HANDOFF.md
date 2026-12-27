@@ -38,7 +38,7 @@ CONTRIBUTING.md and RAJWADA-DATA.md first. Verify local and remote state before 
 | File | What it does |
 |---|---|
 | flyovers.js, railway.js, metro.js, airport.js | Decks, trains with gates, metro, aircraft |
-| citadel, lalbagh, annapurna, khajrana, gandhihall, stadium, chappan, shrines, junction, zoo, museum, park, hanuman, bijasan, sirpur, kingedward, nehru, busstand, vijaynagar (.js) | Landmarks |
+| citadel, lalbagh, annapurna, khajrana, gandhihall, stadium, chappan, shrines, junction, zoo, museum, park, hanuman, bijasan, sirpur, kingedward, nehru, busstand, mgm, holkarcollege, iskcon, vijaynagar (.js) | Landmarks |
 | festival.js, weather.js, park.js `leisure`, sirpur.js `sanctuary` | Moving things that are built on the first visit and hidden when far |
 | officer.js, sarafa.js, floodlight.js, weather.js, daylight.js, festival.js | Dancing officer, night market, façade light, rain, sun and lamps, Gair and Diwali |
 | mirror.js | Second view from below for wet streets, lakes and the river, and rain puddles (`reflective`) |
@@ -79,8 +79,7 @@ the browser restores a lost graphics context.
 
 - No usable outside view was found for White Church, Daly College, M.Y. Hospital and
   the High Court.
-- Good candidates with a mapped outline or a visitor's panorama: Holkar Science College
-  (1694, 2422), M.G.M. Medical College (2862, 423), ISKCON (7852, -4268).
+- Geeta Bhawan Temple also has no outside view. Photos by the owner would help.
 - River bridges, the Manik Bagh side arm and the Shastri side arm are still level.
 - The rooms inside Lal Bagh Palace and Kanch Mandir are not modelled.
 - The touch controls have only been tested on emulated phones. Firefox runs everything. In
