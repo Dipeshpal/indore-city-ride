@@ -53,13 +53,13 @@ export function wall(X, Z, r = 0.34) {
   }
   return false;
 }
-export function contact(X, Z, actors) {
+export function contact(X, Z, actors, r = 0.34) {
   for (const { x, z, dx, dz, width, length } of actors) {
     const u = X - x,
       w = Z - z;
     if (
-      Math.abs(u * dx + w * dz) < length + 0.34 &&
-      Math.abs(u * dz - w * dx) < width + 0.34
+      Math.abs(u * dx + w * dz) < length + r &&
+      Math.abs(u * dz - w * dx) < width + r
     )
       return true;
   }
@@ -67,10 +67,10 @@ export function contact(X, Z, actors) {
 }
 // The surface a rider at X, Z runs into: its outward normal and, for a person
 // or vehicle, which one.
-export function strike(X, Z, actors, r = 0.4) {
+export function strike(X, Z, actors, r = 0.4, pad = 0.38) {
   for (const body of actors) {
     const u = X - body.x, w = Z - body.z, along = u * body.dx + w * body.dz, across = u * body.dz - w * body.dx,
-      a = body.length + 0.38 - Math.abs(along), b = body.width + 0.38 - Math.abs(across);
+      a = body.length + pad - Math.abs(along), b = body.width + pad - Math.abs(across);
     if (a <= 0 || b <= 0) continue;
     if (body.walk) {
       const far = Math.hypot(u, w) || 1;
@@ -86,11 +86,11 @@ export function strike(X, Z, actors, r = 0.4) {
   }
   return hit;
 }
-export function velocity(v, pedal, brake, cap, dt) {
+export function velocity(v, pedal, brake, cap, dt, pull = 1) {
   const slow = brake ? 10 : pedal === 0 ? 0.48 + 0.012 * v * v : 0;
   if (slow) return Math.sign(v) * Math.max(0, Math.abs(v) - slow * dt);
   // Above the cap (boost released or a lower gear chosen) coast down to it.
   if (v > cap) return Math.max(cap, v - 3.5 * dt);
-  const a = pedal > 0 ? (v < 0 ? 9 : 6.5 - 0.005 * v * v) : v > 0 ? -10 : -3;
+  const a = pedal > 0 ? (v < 0 ? 9 : pull * (6.5 - 0.005 * v * v)) : v > 0 ? -10 : -3;
   return Math.max(-3, Math.min(cap, v + dt * a));
 }

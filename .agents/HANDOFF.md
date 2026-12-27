@@ -45,7 +45,8 @@ CONTRIBUTING.md and RAJWADA-DATA.md first. Verify local and remote state before 
 | shafts.js | Sun shafts through the shadow map and halos of street lamps, half size |
 | particles.js | One pool for wheel dust, spray, exhaust and leaves: `bits.emit(kind, …)` |
 | people.js | Clothes and figures of the pedestrians, six meshes each |
-| passport.js, navigate.js, delivery.js, postcard.js | Stamp book, directions over `routes.json`, Poha Express, postcards |
+| garage.js | Vehicles of the player: `RIDES` holds speed, steering, size and camera of each. `ride.now` is the one in use |
+| passport.js, navigate.js, delivery.js, fares.js, postcard.js | Stamp book, directions over `routes.json`, Poha Express, auto-rickshaw fares, postcards |
 
 ## Checks
 

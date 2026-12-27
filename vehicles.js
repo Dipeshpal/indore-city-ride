@@ -229,6 +229,8 @@ export function autoRickshaw(i, live, riderParts) {
     const [a, b, c, d] = [ribs[r - 1][q - 1], ribs[r - 1][q], ribs[r][q], ribs[r][q - 1]];
     cloth.push(...a, ...b, ...c, ...a, ...c, ...d);
   }
+  // The end of the arch above the back.
+  for (let q = 1; q < 11; q++) cloth.push(...ribs[3][q - 1], ...ribs[3][q], 0, 1.5, 1.22);
   const roof = new T.BufferGeometry();
   roof.setAttribute("position", new T.Float32BufferAttribute(cloth, 3));
   roof.computeVertexNormals();

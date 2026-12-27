@@ -3,7 +3,7 @@ import {mapControls} from "./map.js";
 import { sound } from "./audio.js";
 import { indexWalls, forgetWalls, wall, contact, strike, velocity } from "./physics.js";
 import { HDRLoader } from "./node_modules/three/examples/jsm/loaders/HDRLoader.js";
-import { cycle, traffic, shading, pedestrian } from "./street.js";
+import { traffic, shading, pedestrian } from "./street.js";
 import { courtyard, insidePalace } from "./palace.js";
 import { life } from "./life.js";
 import { decorate } from "./frontages.js";
@@ -44,6 +44,8 @@ import * as police from "./officer.js";
 import { railway } from "./railway.js";
 import { passport, PLACES as STAMPS } from "./passport.js";
 import { delivery } from "./delivery.js";
+import { fares } from "./fares.js";
+import { garage } from "./garage.js";
 import { festival } from "./festival.js";
 import { postcard } from "./postcard.js";
 import { pack } from "./buffers.js";
@@ -1108,7 +1110,7 @@ flush();
 scene.children.at(-1).castShadow = scene.children.at(-1).receiveShadow = true;
 // Pigeons in front of the palace, in the courtyard and by the Chhatris.
 const ambient = life(scene, [[34, -28, 14], [36, -64, 12], [-17, -46.4, 10], [296, -100, 12]]);
-const rider = cycle(scene),
+const ride = garage(scene, { select: document.getElementById("vehicle"), changed: () => mounted() }),
   crowd = traffic(scene, tracks, (X, Z, deck) => (deck && overpass.at(deck, X, Z)?.h) || ground(X, Z) + sides.lift(X, Z), r);
 
 const $ = (id) => document.getElementById(id),
@@ -1366,7 +1368,7 @@ $("jump").onchange = (e) => {
 };
 $("tour").onclick = () => {
   if (tour) return stop();
-  tiffin.end();
+  jobless();
   way.stop();
   spawn(...starts.market);
   distance = 0;
@@ -1465,7 +1467,7 @@ function walkable(X, Z) {
 function toggleWalk() {
   if (tour) return;
   if (!walking) {
-    if (Math.abs(v) > 1.5) return note("Slow down to park the bike");
+    if (Math.abs(v) > 1.5) return note(`Slow down to park the ${ride.now.word}`);
     if (atRajwada()) {
       // Leave the bike in the marked bay on the paved plaza, facing out so
       // it can ride straight off, and start at the gate steps.
@@ -1473,7 +1475,7 @@ function toggleWalk() {
       x = 17.2;
       z = -46.4;
       yaw = -Math.PI / 2;
-      note("Bike parked at Rajwada. Walk in with W, press F by the bike to ride");
+      note(`Parked at Rajwada. Walk in with W, press F by the ${ride.now.word} to ride`);
     } else {
       Object.assign(parked, { x, z, yaw, deck: aloft });
       const sx = x + Math.cos(yaw) * 0.9, sz = z + Math.sin(yaw) * 0.9;
@@ -1484,7 +1486,7 @@ function toggleWalk() {
   } else {
     // Anywhere on the Rajwada plaza counts as next to the bay.
     const reach = Math.hypot(PARK_BAY.x - parked.x, PARK_BAY.z - parked.z) < 1 && atRajwada() ? 30 : 6;
-    if (Math.hypot(x - parked.x, z - parked.z) > reach) return note("Walk back to your bike to ride");
+    if (Math.hypot(x - parked.x, z - parked.z) > reach) return note(`Walk back to your ${ride.now.word} to ride`);
     x = parked.x;
     z = parked.z;
     yaw = parked.yaw;
@@ -1493,7 +1495,7 @@ function toggleWalk() {
   }
   offer = false;
   $("walk").classList.remove("offer");
-  $("walk").textContent = walking ? "Ride bike" : "Park & walk";
+  $("walk").textContent = walking ? `Ride ${ride.now.word}` : "Park & walk";
   $("bike").style.display = mode || walking ? "none" : "";
 }
 function stroll(dt, actors) {
@@ -1527,7 +1529,7 @@ $("view").onclick = () => {
   mode = (mode + 1) % 3;
   air = mode === 2;
   look = tilt = 0;
-  $("view").textContent = ["Full bike", "Aerial view", "First person"][mode];
+  $("view").textContent = ["Outside view", "Aerial view", "First person"][mode];
   $("bike").style.display = mode || walking ? "none" : "";
 };
 const mobile = matchMedia("(max-width:970px), (any-pointer:coarse)");
@@ -1567,7 +1569,7 @@ mobile.addEventListener("change", layoutControls);
 $("menu").onclick = () => setMenu(true);
 $("shade").onclick = $("dismiss").onclick = () => setMenu(false);
 $("settings").addEventListener("click", e => {
-  if (mobile.matches && e.target.matches("#view,#walk,#tour,#bell,#landscape,#deliver")) setMenu(false);
+  if (mobile.matches && e.target.matches("#view,#walk,#tour,#bell,#landscape,#deliver,#fares")) setMenu(false);
 });
 $("jump").addEventListener("change", () => { if (mobile.matches) setMenu(false); });
 $("goto").onclick = () => {
@@ -1597,10 +1599,11 @@ onkeydown = (e) => {
   if (k === "f" && !e.repeat) toggleWalk();
   if (k === "t" && !e.repeat) tuner.toggle();
   if ((k === "n" || k === "q") && !e.repeat) tuner.next(1);
+  if (k === "x" && !e.repeat) ride.next();
   if (k === "z" && !e.repeat) board.classList.toggle("wide");
   if (k === "p" && !e.repeat) stampBook.show();
   if (k === "k" && !e.repeat) card.show(true);
-  if (k === "o" && !e.repeat && way.goal && !walking && !tiffin.job) way.steer(!way.cruising);
+  if (k === "o" && !e.repeat && way.goal && !walking && !tiffin.job && !meter.job) way.steer(!way.cruising);
   if (k === "c" && !e.repeat) look = tilt = 0;
   if (k === " ") e.preventDefault();
 };
@@ -2391,8 +2394,8 @@ const audio = sound($("audio")),
   stampBook = passport({
     button: $("stamps"), panel: $("passport"), toast: $("stamped"),
     pause: () => (setMenu(false), releaseControls()),
-    tour: () => (tiffin.end(), tour && stop(), walking && toggleWalk(), tourOn()),
-    ride: (name, X, Z, r) => (touring = null, tiffin.end(), way).to(name, X, Z, r, () => [x, z]),
+    tour: () => (jobless(), tour && stop(), walking && toggleWalk(), tourOn()),
+    ride: (name, X, Z, r) => (touring = null, jobless(), way).to(name, X, Z, r, () => [x, z]),
     go(name, X, Z) {
       if (touring) touring = null, way.stop();
       const stop = [...$("jump").options].find((o) => o.value && (o.value === SHORT[name] || o.textContent === name));
@@ -2420,6 +2423,15 @@ const audio = sound($("audio")),
     },
   }),
   tiffin = delivery({ button: $("deliver"), places: STAMPS, way, note, from: () => [x, z] }),
+  meter = fares({
+    button: $("fares"), places: STAMPS, way, note, scene, from: () => [x, z], seat: (n) => (ride.load = n),
+    // A free spot beside the road, facing it.
+    kerb(X, Z, dx, dz) {
+      const spots = [2, 3, 4, 5, 6, 7.5].flatMap((d) => [d, -d]).map((d) => [X + dz * d, Z - dx * d]),
+        at = spots.find(([a, b]) => nearest(a, b).best > 0.3 && !wall(a, b, 0.5) && inBounds(a, b) && safeCrossing(a, b)) || spots[0];
+      return [at[0], ground(...at) + sides.lift(...at), at[1], Math.atan2(X - at[0], at[1] - Z)];
+    },
+  }),
   party = festival({
     scene, tier, select: $("festival"), lamps: lampsNear, note, sound: (e) => crowd.events.push(e),
     clear: (X, Z, r) => !wall(X, Z, Math.max(0.2, r)) && (r < 0 || nearest(X, Z).best > r),
@@ -2435,7 +2447,27 @@ const audio = sound($("audio")),
       gl.shadowMap.needsUpdate = true;
     },
   });
-way.ended = () => (touring = null, tiffin.end());
+way.ended = () => (touring = null, jobless());
+function jobless() {
+  tiffin.end();
+  meter.end();
+}
+// One job at a time.
+$("deliver").addEventListener("click", () => meter.end(), true);
+$("fares").addEventListener("click", () => (tour && stop(), (touring = null), tiffin.end()), true);
+// Another vehicle under the player, with its horn and its jobs.
+let hinted = false;
+function mounted(quiet = false) {
+  const auto = ride.name === "auto";
+  meter.end();
+  $("fares").hidden = !auto;
+  $("bell").textContent = ride.now.horn ? "Horn" : "Bell";
+  if (walking) $("walk").textContent = `Ride ${ride.now.word}`;
+  if (quiet) return;
+  note($("vehicle").selectedOptions[0].textContent + (auto && !hinted ? ". Press Auto fares to carry passengers" : ""), 3500);
+  hinted ||= auto;
+}
+mounted(true);
 const skyShown = skyFile.then(showSky);
 // Shops and homes light the old streets; two floodlights face the palace.
 for (const [X, Z] of [[25, -57], [25, -36]]) lamp("main", X, 6, Z, false, 0.25);
@@ -2529,21 +2561,22 @@ function mood(now) {
   moodAt = now;
 }
 // What stops the rider at X, Z: on a flyover only traffic and the parapets.
-function meet(X, Z, actors) {
+function meet(X, Z, actors, body) {
   const on = onDeck(X, Z);
-  if (!on) return strike(X, Z, actors);
+  if (!on) return strike(X, Z, actors, body + 0.06, body + 0.04);
   const way = -Math.sign(on.off);
-  return strike(X, Z, actors, 0) || (Math.abs(on.off) > aloft.width / 2 - 1.1 && !armAt(X, Z) ? { nx: on.nx * way, nz: on.nz * way } : null);
+  return strike(X, Z, actors, 0, body + 0.04) || (Math.abs(on.off) > aloft.width / 2 - 1.1 && !armAt(X, Z) ? { nx: on.nx * way, nz: on.nz * way } : null);
 }
 // Run into something at `speed` metres a second, straight on.
 function knock(hit, speed) {
   if (speed < 0.8 || clock - knocked < 0.3) return;
   knocked = clock;
   impact = speed;
+  meter.bump(speed);
   soft = !!hit?.body?.walk;
   jolt = Math.min(1, speed / 9);
   if (hit?.body) crowd.struck(hit.body, -hit.nx, -hit.nz, speed);
-  else if (!hit) note(mandir(x + Math.sin(yaw), z - Math.cos(yaw)) ? "Press F to park the bike and walk into the temple" : inBounds(x + Math.sin(yaw) * 2, z - Math.cos(yaw) * 2) ? "Not this way: water or a walled edge" : "Edge of the map");
+  else if (!hit) note(mandir(x + Math.sin(yaw), z - Math.cos(yaw)) ? `Press F to park the ${ride.now.word} and walk into the temple` : inBounds(x + Math.sin(yaw) * 2, z - Math.cos(yaw) * 2) ? "Not this way: water or a walled edge" : "Edge of the map");
   navigator.vibrate?.(Math.round(30 + 110 * jolt));
   if (speed > 8 && !walking) {
     fallen = FALL;
@@ -2626,27 +2659,30 @@ function frame(now) {
     steering +=
       ((held("d", "arrowright") - held("a", "arrowleft")) * up - steering) *
       (1 - Math.exp(-14 * dt));
-    const cap = keys.shift ? 100 / 3.6 : cruiseSpeed();
-    v = velocity(v, pedal, keys[" "] || fallen, cap, dt);
+    const { top, pull, turn, arc, half, nose } = ride.now, cap = keys.shift ? top / 3.6 : cruiseSpeed();
+    v = velocity(v, pedal, keys[" "] || fallen, cap, dt, pull);
+    // A wide vehicle that stands in a tight spot may squeeze out of it.
+    const fits = (s) => !contact(x + Math.sin(yaw) * s, z - Math.cos(yaw) * s, actors, half) && (upThere(x, z) || !wall(x + Math.sin(yaw) * s, z - Math.cos(yaw) * s, half)),
+      body = [0, nose, -nose].every(fits) ? half : 0.34;
     const steps = Math.max(1, Math.ceil((Math.abs(v) * dt) / 0.14));
     for (let i = 0; i < steps; i++) {
       yaw +=
         ((steering * dt) / steps) *
         (v < -0.2 ? -1 : 1) *
-        Math.min(1.96, 10 / Math.max(1, Math.abs(v)));
+        Math.min(turn, arc / Math.max(1, Math.abs(v)));
       const dx = Math.sin(yaw),
         dz = -Math.cos(yaw);
       const X = x + (dx * v * dt) / steps,
         Z = z + (dz * v * dt) / steps;
-      const ahead = Math.sign(v) * 0.56;
+      const ahead = Math.sign(v) * nose;
       if (!v) continue;
       const blocked = (px, pz) => {
         const fx = px + dx * ahead,
           fz = pz + dz * ahead;
         return (
-          (!upThere(px, pz) && (wall(fx, fz) || wall(px, pz))) ||
-          contact(fx, fz, actors) ||
-          contact(px, pz, actors) ||
+          (!upThere(px, pz) && (wall(fx, fz, body) || wall(px, pz, body))) ||
+          contact(fx, fz, actors, body) ||
+          contact(px, pz, actors, body) ||
           !rideable(px, pz) ||
           (!upThere(fx, fz) && !safeCrossing(fx, fz))
         );
@@ -2655,7 +2691,7 @@ function frame(now) {
         // How squarely the bike meets the surface decides the rest: a glancing
         // hit scrapes along it and turns the bars, a square one throws it back.
         const way = Math.sign(v), mx = dx * way, mz = dz * way,
-          hit = meet(X + dx * ahead, Z + dz * ahead, actors) || meet(X, Z, actors),
+          hit = meet(X + dx * ahead, Z + dz * ahead, actors, body) || meet(X, Z, actors, body),
           into = hit ? -(mx * hit.nx + mz * hit.nz) : 1,
           other = hit?.body?.speed || 0,
           closing = hit ? Math.max(0, Math.abs(v) * into + other * ((hit.body?.dx ?? 0) * hit.nx + (hit.body?.dz ?? 0) * hit.nz)) : Math.abs(v);
@@ -2695,7 +2731,7 @@ function frame(now) {
     }
   }
   audio(
-    { x, z, yaw: yaw + look, speed: v, walking, braking: keys[" "] || keys.s },
+    { x, z, yaw: yaw + look, speed: v, walking, braking: keys[" "] || keys.s, throttle: keys.w || keys.arrowup || keys.shift, motor: ride.now.clip ? ride.now : null },
     dt,
     { actors: everyone, events: crowd.events.splice(0), hit: impact, soft, wings: flock, dark: day.dark, rain: weatherNow.wet },
   );
@@ -2794,7 +2830,7 @@ function frame(now) {
           Math.max(0, -Math.sin(heading)) +
         gaze * 0.6 +
         tilt;
-  const reach = walking ? 2.7 : 3.65;
+  const [above, behind, eyes] = ride.now.eye, reach = walking ? 2.7 : behind;
   // Looking down, the camera rises over the rider. Looking up, it stays where
   // it is and only turns, or the view would seem to sink.
   const orbit = Math.min(angle, -0.2);
@@ -2807,13 +2843,13 @@ function frame(now) {
   }
   cam.position.set(
     x - Math.sin(heading) * back,
-    height + (air ? 58 : chase ? (walking ? 1.55 : 1.32) - reach * Math.sin(orbit) : walking ? 1.62 : 1.7),
+    height + (air ? 58 : chase ? (walking ? 1.55 : above) - reach * Math.sin(orbit) : walking ? 1.62 : eyes),
     z + Math.cos(heading) * back,
   );
   // Lean the view into turns, more at speed.
   let roll = air ? 0 : -steering * Math.min(1, Math.abs(v) / 12) * (chase ? 0.035 : 0.06);
   // Down quickly, a moment on the ground, then up again.
-  const down = side * T.MathUtils.smoothstep(FALL - fallen, 0, 0.35) * T.MathUtils.smoothstep(fallen, 0, 0.6);
+  const down = ride.now.tip * side * T.MathUtils.smoothstep(FALL - fallen, 0, 0.35) * T.MathUtils.smoothstep(fallen, 0, 0.6);
   jolt *= Math.exp(-dt * 5);
   if (!air) {
     const shake = calm.matches ? 0 : jolt;
@@ -2858,7 +2894,7 @@ function frame(now) {
   }
 
   if (walking) {
-    rider(parked.x, (parked.deck && overpass.at(parked.deck, parked.x, parked.z)?.h) || ground(parked.x, parked.z) + sides.lift(parked.x, parked.z), parked.z, parked.yaw, 0, dt, true, false);
+    ride.draw(parked.x, (parked.deck && overpass.at(parked.deck, parked.x, parked.z)?.h) || ground(parked.x, parked.z) + sides.lift(parked.x, parked.z), parked.z, parked.yaw, 0, dt, true, false);
     visitor.visible = chase || air;
     visitor.position.set(x, height, z);
     visitor.rotation.y = -yaw;
@@ -2866,7 +2902,7 @@ function frame(now) {
     visitor.userData.walk(Math.abs(v) > 0.1 ? stride : 0, clock);
   } else {
     visitor.visible = false;
-    rider(x, height, z, yaw, v, dt, chase || air, true, 1.25 * down);
+    ride.draw(x, height, z, yaw, v, dt, chase || air, true, 1.25 * down + ride.now.lean * steering * Math.min(1, Math.abs(v) / 13));
   }
 
   fronts(x, z);
@@ -2878,6 +2914,7 @@ function frame(now) {
   document.body.classList.toggle("quiet", calmFor > 2.5);
   way.update(x, z, clock, dt);
   tiffin.update(dt, x, z);
+  meter.update(x, z, walking ? 9 : v, clock);
   nightMarket.run(x, z, clock, day.dark);
   climate.update(cam.position, ground(x, z), !aloft && ((overpass.find(x, z)?.h ?? 0) > 4 || insidePalace(x, z, -46.4) || mandir(x, z)), clock, dt, day.dark);
   planes(x, z, clock);
