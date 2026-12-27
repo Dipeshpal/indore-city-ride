@@ -1155,12 +1155,12 @@ canvas.onpointerdown = (e) => {
 canvas.onpointermove = (e) => {
   if (e.pointerId === drag) {
     // Sideways, a finger drags the scene as in Street View and a mouse turns
-    // the head. Up and down, the view follows both: up shows the sky. Browsers
+    // the head. Up and down is inverted for both: down shows the sky. Browsers
     // disagree on the units of movementX, so measure from the last position.
     const [a, b] = finger;
     finger = [e.clientX, e.clientY];
     look += (e.pointerType === "touch" ? -1 : 1) * (e.clientX - a) * 0.005;
-    tilt = T.MathUtils.clamp(tilt - (e.clientY - b) * 0.004, -1, 0.85);
+    tilt = T.MathUtils.clamp(tilt + (e.clientY - b) * 0.004, -1, 0.85);
   }
 };
 canvas.onlostpointercapture = () => {

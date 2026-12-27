@@ -183,6 +183,7 @@ with sync_playwright() as p:
  t.keyboard.press('v')
  t.mouse.move(456,330);t.mouse.down();t.mouse.move(557,356,steps=4)
  assert abs(t.evaluate('stats()[2]'))>.1
+ assert t.evaluate('stats()[3]')>.05,'dragging down looks up'
  t.mouse.up()
  t.keyboard.down('w');t.wait_for_function('stats()[4]>0',timeout=90000)
  assert t.evaluate('stats()[4]')>0
