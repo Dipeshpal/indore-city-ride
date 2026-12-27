@@ -12,7 +12,22 @@ const CREAM = 0xe8e2cf, DARK = 0x3c4145, FIN = 0x2c3033, STONE = 0x55595a, PALE 
   p = (u, v) => [A[0] + E[0] * u + N[0] * v, A[1] + E[1] * u + N[1] * v],
   TIP = [1414, 470],
   // Rounded capitals, five rows of dots to a letter.
-  FONT = { S: ["1111", "1000", "1111", "0001", "1111"], A: ["1111", "1001", "1111", "1001", "1001"], R: ["1110", "1001", "1110", "1010", "1001"], W: ["10001", "10001", "10101", "11011", "10001"], T: ["11111", "00100", "00100", "00100", "00100"], E: ["1111", "1000", "1110", "1000", "1111"], B: ["1110", "1001", "1110", "1001", "1110"], U: ["1001", "1001", "1001", "1001", "1111"], N: ["1001", "1101", "1011", "1001", "1001"], D: ["1110", "1001", "1001", "1001", "1110"], " ": ["00", "00", "00", "00", "00"] };
+  FONT = { S: ["1111", "1000", "1111", "0001", "1111"], A: ["1111", "1001", "1111", "1001", "1001"], R: ["1110", "1001", "1110", "1010", "1001"], W: ["10001", "10001", "10101", "11011", "10001"], T: ["11111", "00100", "00100", "00100", "00100"], E: ["1111", "1000", "1110", "1000", "1111"], B: ["1110", "1001", "1110", "1001", "1110"], U: ["1001", "1001", "1001", "1001", "1111"], N: ["1001", "1101", "1011", "1001", "1001"], D: ["1110", "1001", "1001", "1001", "1110"], " ": ["00", "00", "00", "00", "00"],
+    M: ["10001", "11011", "10101", "10001", "10001"], H: ["1001", "1001", "1111", "1001", "1001"], G: ["1111", "1000", "1011", "1001", "1111"], I: ["1", "1", "1", "1", "1"], O: ["1111", "1001", "1001", "1001", "1111"], L: ["1000", "1000", "1000", "1000", "1111"], C: ["1111", "1000", "1000", "1000", "1111"] };
+// Letters that stand clear of a front, centred on u. `y` gives their foot.
+export function letters(g, text, { u, y, dot, out, depth, color }) {
+  const wide = [...text].reduce((s, c) => s + FONT[c][0].length + 1, -1) * dot;
+  u -= wide / 2;
+  for (const c of text) {
+    FONT[c].forEach((row, r) => {
+      for (const run of row.matchAll(/1+/g)) {
+        const a = u + run.index * dot;
+        g.box(a, a + run[0].length * dot + 0.01, y(a) + (4 - r) * dot * 0.93, dot * 0.95, out, depth, color);
+      }
+    });
+    u += (FONT[c][0].length + 1) * dot;
+  }
+}
 
 function terminal(k, signs) {
   const { solid, quad, light, raise } = k, { front } = tools(k, signs), up = ([x, z], y) => [x, y, z], f = front(A, B);
@@ -62,17 +77,7 @@ function terminal(k, signs) {
     for (const u of [u0, u1]) quad(c(u, 0, back), c(u, 0, out), c(u, 1.7, out), c(u, 1.7, back), DARK);
   }
   // Red letters stand clear of the fascia.
-  const text = "SARWATE BUS STAND", dot = 0.262, wide = [...text].reduce((s, c) => s + FONT[c][0].length + 1, -1) * dot;
-  let u = (u0 + u1) / 2 - wide / 2;
-  for (const c of text) {
-    FONT[c].forEach((row, r) => {
-      for (const run of row.matchAll(/1+/g)) {
-        const a = u + run.index * dot, b = a + run[0].length * dot;
-        g.box(a, b + 0.01, rise(a) + 0.24 + (4 - r) * dot * 0.93, dot * 0.95, 3.02, 0.16, RED);
-      }
-    });
-    u += (FONT[c][0].length + 1) * dot;
-  }
+  letters(g, "SARWATE BUS STAND", { u: (u0 + u1) / 2, y: (a) => rise(a) + 0.24, dot: 0.262, out: 3.02, depth: 0.16, color: RED });
   g.board("सरवटे बस स्टैण्ड", 6, FLOOR + 7.1, 6.4, 0.9, DARK, 0.76);
 
   // Plinth with broad steps, planted ledge and steel rails.

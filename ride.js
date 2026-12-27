@@ -37,6 +37,9 @@ import * as sirpur from "./sirpur.js";
 import * as kingedward from "./kingedward.js";
 import * as nehru from "./nehru.js";
 import * as busstand from "./busstand.js";
+import * as mgm from "./mgm.js";
+import * as holkarcollege from "./holkarcollege.js";
+import * as iskcon from "./iskcon.js";
 import * as police from "./officer.js";
 import { railway } from "./railway.js";
 import { passport, PLACES as STAMPS } from "./passport.js";
@@ -393,7 +396,7 @@ const sectorOf = p => Math.floor(p[0][0]/180)*1000+Math.floor(p[0][1]/180);
 let sector;
 const moved = new Set(sampled?.moved);
 // Places with models of their own, and the hand-built outlines they replace.
-const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines, junction, airport, zoo, police, museum, park, hanuman, bijasan, sirpur, kingedward, nehru, busstand],
+const PLACES = [khajrana, citadel, lalbagh, annapurna, gandhihall, stadium, chappan, shrines, junction, airport, zoo, police, museum, park, hanuman, bijasan, sirpur, kingedward, nehru, busstand, mgm, holkarcollege, iskcon],
   remade = PLACES.flatMap((place) => place.REPLACES || []);
 for (const [points, levels, record] of b.sort((a,b)=>sectorOf(a[0])-sectorOf(b[0]))) {
   const key = sectorOf(points);
@@ -1305,7 +1308,7 @@ const KNOWN = [
   [5255, -205, 75, "Bengali Square"], [4850, -1515, 34, "Khajrana Square"], [8310, -3130, 135, "Phoenix Citadel"], [-810, 1985, 100, "Lal Bagh Palace"],
   [-1748, 3090, 42, "Annapurna Temple"], [1220, -240, 42, "Gandhi Hall"], [2535, -700, 92, "Holkar Stadium"], [3045, -690, 50, "Chappan Dukan"],
   [-1352, -288, 18, "Bada Ganpati"], [-602, 187, 14, "Kanch Mandir"], [2488, 1408, 34, "Central Museum"], [230, 4470, 200, "Regional Park"], [-1968, 1978, 48, "Ranjeet Hanuman Temple"], [-5785, -1338, 85, "Bijasan Tekri"], [-3800, 1610, 150, "Sirpur Lake"], [-5180, -1080, 150, "Indore Airport"],
-  [2728, 638, 34, "King Edward Medical School"], [2700, 975, 128, "Nehru Stadium"], [1390, 462, 46, "Sarwate Bus Stand"],
+  [2728, 638, 34, "King Edward Medical School"], [2700, 975, 128, "Nehru Stadium"], [1390, 462, 46, "Sarwate Bus Stand"], [2885, 403, 36, "M.G.M. Medical College"], [1708, 2468, 34, "Holkar Science College"], [1602, 2532, 34, "Holkar Science College"], [7850, -4285, 48, "ISKCON Temple"],
   [2345, 1570, 45, "Indore Zoo"], [2440, 1700, 95, "Indore Zoo"], [2600, 1880, 120, "Indore Zoo"], [2710, 2060, 130, "Indore Zoo"],
 ];
 // Time to the next train at the junction, for the street sign.
@@ -1337,6 +1340,9 @@ const VIEWS = {
   "King Edward Medical School": [2694, 652, 0.98],
   "Nehru Stadium": [2702, 935, 3.05],
   "Sarwate Bus Stand": [1363, 489.6, 0.5],
+  "M.G.M. Medical College": [2916, 403, -1.57],
+  "Holkar Science College": [1729, 2475.6, -0.85],
+  "ISKCON Temple": [7870, -4249, -0.3],
 };
 const destinations = document.createElement("optgroup");
 destinations.label = "Mapped shops";
