@@ -7,6 +7,7 @@ dist/
 .vercel/
 *.jpg
 !assets/**/*.jpg
+!docs/views/*.jpg
 .env*
 __pycache__/
 .claude/settings.local.json

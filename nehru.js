@@ -142,8 +142,8 @@ function pavilion(k, signs) {
   // Porch on pairs of piers, with ramps up to the first floor on both sides.
   const slab = (p, y, h, c) => solid(p, h, c, y);
   slab(box(2703.6, 2718.4, 1111, 1131), 5.8, 0.25, CREAM);
-  for (const [a, b] of [[2703.6, 2704], [2718, 2718.4]]) slab(box(a, b, 1111, 1131), 5.6, 1.1, OLIVE);
-  slab(box(2703.6, 2718.4, 1130.6, 1131), 5.6, 1.1, OLIVE);
+  for (const [a, b] of [[2703.6, 2704], [2718, 2718.4]]) slab(box(a, b, 1111, 1130.6), 5.6, 1.1, OLIVE);
+  slab(box(2703.55, 2718.45, 1130.6, 1131.05), 5.6, 1.1, OLIVE);
   for (const x of [2705, 2706.4, 2715.6, 2717]) for (const z of [1118, 1129.4]) post([x, z], 0, 5.8, 0.26, WHITE);
   const porch = front([2703.6, 1131], [2718.4, 1131]);
   porch.board("जवाहरलाल नेहरू स्टेडियम", porch.L / 2, 6.15, 10, 0.9, 0x5f6b24, 0.08);
@@ -225,4 +225,4 @@ export const MODELS = [
   { at: [2614, 950], draw: terraces },
   { at: [2700, 1090], draw: pavilion },
 ];
-export const SCENES = [{ at: [2702, 965], draw: field }];
+export const SCENES = [{ at: [2702, 965], draw: field, bare: [[[2630, 1050], [2690, 1068], [2757, 1056], [2790, 1050], [2786, 1086], [2770, 1097], [2726, 1111], [2726, 1134], [2696, 1134], [2632, 1092]]] }];
