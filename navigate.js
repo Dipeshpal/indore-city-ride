@@ -99,7 +99,7 @@ export function navigator({ scene, banner, height, note }) {
   arrows.visible = false;
   scene.add(arrows);
   quit.textContent = "Stop";
-  auto.title = "Let the bicycle ride there by itself (O)";
+  auto.title = "Ride there by itself (O)";
   auto.onclick = () => steer(!cruising);
   quit.setAttribute("aria-label", "Stop directions");
   quit.onclick = () => (stop(), ended?.());
@@ -156,6 +156,11 @@ export function navigator({ scene, banner, height, note }) {
     get cruising() { return cruising && !!trip; },
     // A point on the route and its direction, some metres ahead of the rider.
     ahead: (metres) => spot(trip.at + metres),
+    // Where the road passes the goal, and its direction there.
+    get kerb() {
+      const { path } = trip, [a, b] = path.at(-2), [u, v] = path.length > 2 ? path.at(-3) : [2 * a - path[1][0], 2 * b - path[1][1]], l = Math.hypot(a - u, b - v) || 1;
+      return [a, b, (a - u) / l, (b - v) / l];
+    },
     get left() { return trip.total - trip.at; },
     // Called when the player ends the directions.
     set ended(work) { ended = work; },
@@ -170,7 +175,7 @@ export function navigator({ scene, banner, height, note }) {
       if (call !== asked) return;
       if (!plan({ name, x, z, radius, done, side }, ...from())) return note("No road leads there from here");
       banner.hidden = false;
-      // A delivery has to be ridden.
+      // Jobs have to be ridden.
       auto.hidden = !!side;
       steer(false);
       shown = "";

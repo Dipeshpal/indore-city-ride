@@ -34,7 +34,7 @@ function rod(g, c, r, a, b) {
   link(m, new V(...a), new V(...b));
   return m;
 }
-function shadow(g, w, d) {
+export function shadow(g, w, d) {
   const m = new T.Mesh(
     ball,
     new T.MeshBasicMaterial({
@@ -183,7 +183,7 @@ export function cycle(scene) {
   return (x, y, z, yaw, v, dt, show, seated = true, lean = 0) => {
     g.visible = show;
     for (const m of body) m.visible = seated;
-    g.position.set(x, y + 0.2 * Math.abs(lean), z);
+    g.position.set(x, y + 0.2 * Math.max(0, Math.abs(lean) - 0.4), z);
     g.rotation.set(0, -yaw, -lean);
     spin += (dt * v) / 0.34;
     for (const wheel of wheels) wheel.rotation.x = -spin;

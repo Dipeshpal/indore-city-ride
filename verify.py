@@ -120,6 +120,15 @@ with sync_playwright() as p:
  assert(tiffin.job&&way.line,'delivery starts')
  tiffin.update(.1,0,0);tiffin.update(.1,900,0)
  assert(!tiffin.job&&!way.line,'jump ends delivery')
+ // Every vehicle can be chosen. The auto pulls less and carries passengers for a fare.
+ {const from=[x,z],until=async(ok)=>{for(let k=0;k<400&&!ok();k++)await new Promise(r=>setTimeout(r,20))}
+ for(const kind of ['scooter','motorbike','auto']){ride.choose(kind);assert(ride.name===kind&&$('vehicle').value===kind,'vehicle '+kind);ride.draw(x,0,z,0,0,0,true)}
+ assert(!$('fares').hidden&&$('bell').textContent==='Horn','auto has fares and a horn')
+ assert(velocity(5,1,false,30,.1,ride.now.pull)<velocity(5,1,false,30,.1),'auto pulls less');
+ [x,z]=[42,-45];meter.update(x,z,9,0);$('fares').click();await until(()=>meter.job?.there===false)
+ Object.assign(meter.job,{stop:[x,z],there:true});meter.update(x,z,0,1);await until(()=>meter.job?.long)
+ assert(meter.job.riding&&meter.job.long>300,'passengers board')
+ ride.choose('bicycle');assert(!meter.job&&!way.line&&$('fares').hidden,'no fares on the bicycle');[x,z]=from}
  // Boats stay clear of the shore, and the fountain plays after dark.
  const tune=[];crowd.events.length=0
  for(let c=0;c<600;c+=.2){lakeside(300,4550,c,1);for(const e of crowd.events.splice(0))if(e.kind==='flute')tune.push(e.hz)}

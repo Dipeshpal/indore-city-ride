@@ -8,7 +8,7 @@ const JINGLE = [523, 523, 587, 659, 0, 659, 587, 523, 587, 587, 659, 784, 0, 659
 const FILES = ["crowd", "motorbike", "scooter", "sparrows", "koel", "horn", "beep"], ENGINES = 4;
 
 export function sound(button) {
-  let ctx, master, wind, road, patter, pour, crowd, sparrows, crickets, hiss, engines = [], clips = {}, phase = 0, enabled = true,
+  let ctx, master, wind, road, patter, pour, crowd, sparrows, crickets, hiss, own = null, mine = null, engines = [], clips = {}, phase = 0, enabled = true,
     last = -2, nextHonk = 4, nextKoel = 6, nextTune = 0, tuneAt = 0, stepped = 0;
   const gain = (level, out) => {
     const g = ctx.createGain();
@@ -143,6 +143,8 @@ export function sound(button) {
   }
   function bell() {
     start();
+    // Motor vehicles have a horn instead.
+    if (mine) return void (clips[mine.horn] && enabled && source(clips[mine.horn], gain(0.4, master)).start());
     for (const t of [0, 0.15]) {
       note(1450, 0.76, 0.19, t);
       note(2210, 0.5, 0.09, t);
@@ -165,9 +167,11 @@ export function sound(button) {
     if (document.hidden) ctx?.suspend();
     else if (ctx && enabled) ctx.resume();
   });
-  // me: x, z, yaw, speed, walking, braking. scene: actors, events, hit (m/s),
+  // me: x, z, yaw, speed, walking, braking, throttle and motor, which is null on
+  // the bicycle. scene: actors, events, hit (m/s),
   // soft (hit a person), wings (birds taking off), dark (0 day to 1 night).
   return (me, dt, { actors, events, hit, soft, wings, dark, rain = 0 }) => {
+    mine = me.motor;
     if (!ctx || !enabled) return;
     const t = ctx.currentTime, s = me.walking ? 0 : Math.abs(me.speed), ease = (param, value, time = 0.2) => param.setTargetAtTime(value, t, time);
     ease(wind.gain, 0.003 + s * 0.011, 0.15);
@@ -175,6 +179,17 @@ export function sound(button) {
     ease(patter.gain, 0.055 * rain, 0.6);
     ease(pour.gain, 0.05 * rain, 0.6);
     ease(crickets.gain, dark > 0.6 && rain < 0.5 ? 0.022 : 0, 1);
+
+    // The engine under the rider, idling at a stop.
+    if (engines.length && own?.clip !== mine?.clip) {
+      own?.voice.stop();
+      own = mine && { clip: mine.clip, level: gain(0, master) };
+      if (own) own.voice = repeat(own.clip, own.level);
+    }
+    if (own) {
+      ease(own.level.gain, me.walking ? 0 : 0.1 + Math.min(0.14, s * 0.012), 0.15);
+      if (mine) ease(own.voice.playbackRate, mine.rev * (0.68 + 0.036 * s + (me.throttle ? 0.12 : 0)), 0.16);
+    }
 
     // The nearest vehicles each keep one engine voice.
     const far = (o) => Math.hypot(o.x - me.x, o.z - me.z), riding = actors.filter((o) => !o.walk && !o.parked && far(o) < 55).sort((a, b) => far(a) - far(b)),
@@ -261,7 +276,7 @@ export function sound(button) {
     phase += dt * s * 1.8;
     if (phase >= 1) {
       phase %= 1;
-      note(670, 0.022, 0.024);
+      if (!mine) note(670, 0.022, 0.024);
     }
     if (hit && t - last > 0.25) {
       last = t;

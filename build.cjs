@@ -44,6 +44,8 @@ for (const name of [
   "sarafa.js",
   "navigate.js",
   "delivery.js",
+  "garage.js",
+  "fares.js",
   "flyovers.js",
   "roadsides.js",
   "install.js",
