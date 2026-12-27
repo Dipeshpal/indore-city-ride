@@ -321,6 +321,8 @@
 @media(min-width:971px) and (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)){
   #touch{display:none}
   #map:not(.large),#dash{bottom:42px}
+  #map:not(.large){width:250px;border:2px solid #0c1f1d;box-shadow:0 0 0 1px #ffffff40,0 6px 22px #0007;transition:width .2s}
+  #map.wide:not(.large){width:400px}
 }
 #credits{color:#ffda93;font-size:13px;text-decoration:none}
 body>#credits{position:fixed;left:20px;top:128px;background:#102927de;border-radius:18px;padding:6px 14px}
@@ -365,7 +367,8 @@ body>canvas.cursorIdle:last-child{cursor:none}
 #postcard button{min-height:44px;padding:8px 18px}
 #postcard button[hidden]{display:none}
 #settings,#credits,footer{transition:opacity .7s}
-body.quiet :is(#settings,#credits,footer){opacity:0;pointer-events:none}
+body.quiet :is(#settings,#credits),body.quiet footer span,body.locked :is(#settings,#credits),body.locked footer span{opacity:0;pointer-events:none}
+footer span{transition:opacity .7s}
 #splash{position:fixed;inset:0;z-index:50;display:grid;place-content:center;justify-items:center;gap:6px;background:radial-gradient(circle at 50% 42%,#1f4a45,#0d211f);text-align:center;transition:opacity .5s}
 #splash.gone{opacity:0;pointer-events:none}
 #splash svg{position:static;width:104px;height:104px;margin:0 0 12px;transform:none;animation:roll 1.5s linear infinite;will-change:transform}
@@ -512,15 +515,16 @@ body.quiet :is(#settings,#credits,footer){opacity:0;pointer-events:none}
     <dt><kbd>Shift</kbd></dt><dd>Boost to 100 km/h</dd>
     <dt><kbd>Space</kbd></dt><dd>Brake</dd>
     <dt><kbd>F</kbd></dt><dd>Park the bike and walk (Rajwada: walk inside)</dd>
-    <dt><kbd>B</kbd></dt><dd>Bell</dd>
-    <dt><kbd>T</kbd><kbd>N</kbd></dt><dd>Radio, next station</dd>
+    <dt><kbd>E</kbd></dt><dd>Bell</dd>
+    <dt><kbd>Q</kbd><kbd>T</kbd></dt><dd>Next radio station, radio on or off</dd>
     <dt><kbd>V</kbd></dt><dd>Camera view</dd>
-    <dt><kbd>M</kbd></dt><dd>Map and Go to</dd>
+    <dt><kbd>C</kbd></dt><dd>Hold to look behind</dd>
+    <dt><kbd>M</kbd><kbd>Z</kbd></dt><dd>City map, bigger side map</dd>
     <dt><kbd>P</kbd></dt><dd>Stamp book</dd>
     <dt><kbd>K</kbd></dt><dd>Postcard of this view</dd>
     <dt><kbd>O</kbd></dt><dd>Auto-ride while following directions</dd>
     <dt><kbd>R</kbd></dt><dd>Reset</dd>
-    <dt>Drag</dt><dd>Look around</dd>
+    <dt>Mouse</dt><dd>Click, then move to look. Left: bell, right: zoom, wheel: radio, <kbd>Esc</kbd> frees it</dd>
   </dl>
   <p>Press any key to start · <kbd>H</kbd> shows this again</p>
 </aside>
@@ -542,8 +546,8 @@ body.quiet :is(#settings,#credits,footer){opacity:0;pointer-events:none}
     <a href="https://www.openstreetmap.org/copyright"
       >© OpenStreetMap contributors, Overture Maps · ODbL</a
     ><span
-      >WASD ride · Shift boost to 100 · B bell · Space brake · F walk · Drag to look · V camera · K postcard ·
-      M map · R reset · H keys</span
+      >WASD ride · Shift boost · Space brake · Click for mouse look · E bell · F walk · C look behind · V camera · Q radio ·
+      M map · H all keys</span
     >
   </footer>
   <script type="module" src="ride.js"></script>

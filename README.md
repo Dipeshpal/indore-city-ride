@@ -21,10 +21,11 @@ Run `npm ci` and `npm start` with Node and Python 3 installed. Open http://127.0
 Start tour takes you from Sarafa to Palasia via Rajwada, Krishnapura Chhatris, Mahatma Gandhi Marg, Shastri Flyover and Regal. The speed selector sets the tour pace and manual top speed. Use Go to for individual stops.
 
 - WASD or arrows to ride. Space brakes. The default limit is 60 km/h. Hold W or the up arrow to accelerate. Shift boosts to 100 km/h. Steering or pedalling takes over from the tour.
-- Drag to look around. On touch screens a sideways swipe drags the scene. Up and down is inverted for mouse and touch: drag down to look up. Release for automatic centering or press C. V cycles through full bike, aerial and first person. R returns to Rajwada.
+- Click the view to look around with the mouse alone. Then the left button rings the bell, the right button zooms, the wheel changes the radio station and Esc frees the mouse. Dragging works too. On foot with a captured mouse, W, A, S and D follow the camera. Hold C to look behind.
+- On touch screens a sideways swipe drags the scene. Up and down is inverted for mouse and touch: drag down to look up. Release for automatic centering or press C. V cycles through full bike, aerial and first person. R returns to Rajwada.
 - With a mouse, the buttons fade while you ride and come back when you move it.
-- Click the map or press M for the full route. North is up. Gold indicates the tour and mint marks your heading.
-- Press B for the bicycle bell. Engines, horns, voices and birds sound from where they are. Sound starts on interaction and can be muted.
+- The side map turns with the view and shows landmarks, the route and north. Press Z to make it bigger. Click it or press M for the full route. North is up. Gold indicates the tour and mint marks your heading.
+- Press E for the bicycle bell. Indian radio plays from the first tap or key; Q changes the station and T switches it off, which the game remembers. Engines, horns, voices and birds sound from where they are. Sound starts on interaction and can be muted.
 - Press T for live Indian radio and N for the next station. The list comes from the free Radio Browser directory. Nothing is requested until the radio is turned on; then your browser contacts the directory and the station.
 - The time menu follows the real sun in Indore (Indian time) or stays at morning, afternoon, sunset or night. Add `?time=night` to a link to share one.
 - People and vehicles make room for you, brake or honk. Glancing off a wall scrapes along it; a fast square hit throws you off the bike for two seconds.

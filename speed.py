@@ -6,6 +6,7 @@ with sync_playwright() as p:
  t=b.new_page(viewport={'width':640,'height':400})
  errors=[]
  t.on('pageerror',lambda e:errors.append(str(e)))
+ t.route('**/*radio-browser.info/**',lambda r:r.abort())
  t.goto(sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:5185/')
  t.wait_for_function('document.querySelector("#street")?.innerText.includes("Rajwada")')
  assert t.locator('#gear').input_value()=='16.666667'

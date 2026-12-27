@@ -159,7 +159,7 @@ export function sound(button) {
   window.addEventListener("pointerdown", start);
   window.addEventListener("keydown", (e) => {
     start();
-    if (e.code === "KeyB" && !e.repeat) bell();
+    if ((e.code === "KeyB" || e.code === "KeyE") && !e.repeat) bell();
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) ctx?.suspend();
