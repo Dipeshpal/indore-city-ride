@@ -1,6 +1,7 @@
 name: Ride checks
 on:
   push:
+    branches: [main]
   pull_request:
     branches: [main]
 permissions:
@@ -10,7 +11,15 @@ concurrency:
   cancel-in-progress: true
 jobs:
   validate:
-    name: Build and ride
+    name: Build and ride (${{ matrix.check.name }})
+    # Each check draws the city in software, so they run side by side.
+    strategy:
+      fail-fast: false
+      matrix:
+        check:
+          - { name: roads, run: python audit.py }
+          - { name: ride, run: python verify.py }
+          - { name: speed, run: "python speed.py http://127.0.0.1:5186/" }
     env:
       RIDE_BROWSER: chrome
     timeout-minutes: 20
@@ -26,11 +35,9 @@ jobs:
       - run: npm run build
       - run: python -m pip install playwright==1.55.0
       - run: google-chrome --version
-      - name: Check roads, traffic, tour and production bundle
+      - name: Check ${{ matrix.check.name }}
         run: |
           python -m http.server 5185 --bind 127.0.0.1 &
           python -m http.server 5186 --directory dist --bind 127.0.0.1 &
           sleep 1
-          python audit.py
-          python verify.py
-          python speed.py http://127.0.0.1:5186/
+          ${{ matrix.check.run }}
