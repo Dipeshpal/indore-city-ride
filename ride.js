@@ -1149,19 +1149,58 @@ function showCursor(){
 for(const event of ["pointerenter","pointermove","pointerdown","pointerup"])
   canvas.addEventListener(event,showCursor);
 showCursor();
-let finger;
+let finger, travel = 0;
+// A click hands the mouse to the game, as in games of the open-world kind: it
+// then looks around without a button held. The left button rings the bell, the
+// right one zooms and the wheel changes the radio station. Esc gives it back.
+let locked = false, aim = false, relock = false, spun = 0;
+const turnView = (dx, dy, k) => {
+  look += dx * k;
+  tilt = T.MathUtils.clamp(tilt + dy * k * 0.8, -1, 0.85);
+};
+function capture() {
+  try { canvas.requestPointerLock()?.catch?.(() => {}); } catch {}
+}
+document.addEventListener("pointerlockchange", () => {
+  locked = document.pointerLockElement === canvas;
+  aim = false;
+  document.body.classList.toggle("locked", locked);
+  if (locked) note("Mouse looks around · Esc frees it", 2600);
+});
+canvas.oncontextmenu = (e) => e.preventDefault();
+canvas.onwheel = (e) => {
+  if (!locked || performance.now() - spun < 350) return;
+  spun = performance.now();
+  tuner.next(e.deltaY > 0 ? 1 : -1);
+};
+canvas.onclick = (e) => {
+  if (!locked && travel < 6 && e.pointerType === "mouse") capture();
+};
+canvas.onpointerup = (e) => e.button === 2 && (aim = false);
 canvas.onpointerdown = (e) => {
+  if (locked) {
+    if (e.button === 2) aim = true;
+    else if (e.button === 0) $("bell").click();
+    return;
+  }
   canvas.setPointerCapture(e.pointerId);
   drag = e.pointerId;
+  travel = 0;
   finger = [e.clientX, e.clientY];
 };
 canvas.onpointermove = (e) => {
-  if (e.pointerId === drag) {
+  if (locked) {
+    // Both buttons down count as one press, so read the right one here too.
+    aim = !!(e.buttons & 2);
+    turnView(e.movementX, e.movementY, aim ? 0.0013 : 0.0026);
+    released = performance.now();
+  } else if (e.pointerId === drag) {
     // Sideways, a finger drags the scene as in Street View and a mouse turns
     // the head. Up and down is inverted for both: down shows the sky. Browsers
     // disagree on the units of movementX, so measure from the last position.
     const [a, b] = finger;
     finger = [e.clientX, e.clientY];
+    travel += Math.abs(e.clientX - a) + Math.abs(e.clientY - b);
     look += (e.pointerType === "touch" ? -1 : 1) * (e.clientX - a) * 0.005;
     tilt = T.MathUtils.clamp(tilt + (e.clientY - b) * 0.004, -1, 0.85);
   }
@@ -1170,7 +1209,7 @@ canvas.onlostpointercapture = () => {
   drag = null;
   released = performance.now();
 };
-canvas.ondblclick = () => (look = tilt = 0);
+canvas.ondblclick = () => locked || (look = tilt = 0);
 const places = [
   [-300, 6, "Sarafa"],
   [36, -46, "Rajwada"],
@@ -1455,8 +1494,17 @@ function stroll(dt, actors) {
   const held = (a, b) => Number(keys[a] || keys[b] || false),
     pedal = held("w", "arrowup") - held("s", "arrowdown"),
     target = pedal * (keys.shift ? 6 : 2.8) * (pedal < 0 ? 0.6 : 1);
-  v += (target - v) * Math.min(1, dt * 6);
-  yaw += (held("d", "arrowright") - held("a", "arrowleft")) * 2.8 * dt;
+  const side = held("d", "arrowright") - held("a", "arrowleft");
+  if (locked) {
+    // Walk where the camera looks: the visitor turns, the view stays.
+    const goes = pedal || side, turn = goes ? Math.atan2(side, pedal) + look : 0, swing = Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 11));
+    yaw += swing;
+    look -= swing;
+    v += ((goes ? (keys.shift ? 6 : 2.8) : 0) - v) * Math.min(1, dt * 7);
+  } else {
+    v += (target - v) * Math.min(1, dt * 6);
+    yaw += side * 2.8 * dt;
+  }
   const X = x + Math.sin(yaw) * v * dt,
     Z = z - Math.cos(yaw) * v * dt;
   const clear = (px, pz) => walkable(px, pz) && !contact(px, pz, actors);
@@ -1483,6 +1531,11 @@ addEventListener("pointerdown", (e) => e.target.closest("#keys") || ($("keys").h
 const controls = [...document.querySelectorAll("[data-k]")];
 const presses = new Map();
 function releaseControls() {
+  // Panels need the pointer; the game takes it again once they are closed.
+  if (locked) {
+    relock = document.hasFocus();
+    document.exitPointerLock();
+  }
   presses.clear();
   for (const key of Object.keys(keys)) keys[key] = false;
   for (const button of controls) button.classList.remove("held");
@@ -1537,11 +1590,12 @@ onkeydown = (e) => {
   if (k === "r") spawn();
   if (k === "f" && !e.repeat) toggleWalk();
   if (k === "t" && !e.repeat) tuner.toggle();
-  if (k === "n" && !e.repeat) tuner.next();
+  if ((k === "n" || k === "q") && !e.repeat) tuner.next(1);
+  if (k === "z" && !e.repeat) board.classList.toggle("wide");
   if (k === "p" && !e.repeat) stampBook.show();
   if (k === "k" && !e.repeat) card.show(true);
   if (k === "o" && !e.repeat && way.goal && !walking && !tiffin.job) way.steer(!way.cruising);
-  if (k === "c") look = tilt = 0;
+  if (k === "c" && !e.repeat) look = tilt = 0;
   if (k === " ") e.preventDefault();
 };
 onkeyup = (e) => (keys[e.key.toLowerCase()] = false);
@@ -2093,11 +2147,136 @@ async function drop(X,Z){
   }
  }
 }
+// Radar: the streets around the rider, turned so that the way ahead is up.
+// The rider stands low in it, to show more of what comes. Landmarks are gold
+// and the goal of the directions waits at the rim until it comes into reach.
+// Streets and houses are kept in cells of 200 m, so that only those near the
+// rider are drawn. A tile adds its own once it has loaded.
+const PLOT = 200, plots = new Map(), charted = new Set();
+function plotAt(X, Z) {
+  const id = Math.floor(X / PLOT) + "_" + Math.floor(Z / PLOT);
+  if (!plots.has(id)) plots.set(id, { houses: new Path2D(), lanes: new Map() });
+  return plots.get(id);
+}
+function chartHouse(p) {
+  const { houses } = plotAt(...p[0]);
+  p.forEach(([X, Z], i) => houses[i ? "lineTo" : "moveTo"](X, Z));
+  houses.closePath();
+}
+function chartLane(X, Z, U, W, width) {
+  const n = Math.ceil(Math.hypot(U - X, W - Z) / PLOT) || 1;
+  for (let i = 0; i < n; i++) {
+    const at = (t) => [X + ((U - X) * t) / n, Z + ((W - Z) * t) / n], { lanes } = plotAt(...at(i + 0.5));
+    if (!lanes.has(width)) lanes.set(width, new Path2D());
+    lanes.get(width).moveTo(...at(i));
+    lanes.get(width).lineTo(...at(i + 1));
+  }
+}
+for (const [p] of b) chartHouse(p);
+for (const s of segments) chartLane(s.x, s.z, s.x + s.a, s.z + s.d, s.width);
+for (const { points, width } of overpass.decks) for (let i = 1; i < points.length; i++) chartLane(...points[i - 1], ...points[i], width);
+let zoomed = 1.9, charting = "";
+function radar() {
+  const wide = board.classList.contains("wide"), W = wide ? 760 : 480, H = W * 0.75, px = W / 2, py = H * 0.64, fat = mobile.matches ? 1.7 : 1;
+  if (board.width !== W || board.height !== H) (board.width = W), (board.height = H);
+  // Faster riding shows more of the way ahead.
+  for (const [id, tile] of streamed) if (tile.ready && !charted.has(id)) {
+    charted.add(id);
+    for (const { points } of tile.buildings) chartHouse(points);
+    for (const s of tile.roads) chartLane(s.x, s.z, s.x + s.a, s.z + s.d, s.width);
+  }
+  zoomed += ((walking ? 2.6 : 2 - Math.min(0.85, Math.abs(v) * 0.036)) - zoomed) * 0.06;
+  const view = yaw + look + (keys.c && !air ? Math.PI : 0), now = [x, z, view, zoomed].map((q) => q.toFixed(2)) + [W, charted.size, !!way.line, tour];
+  if (now === charting) return;
+  charting = now;
+  const scale = zoomed, cos = Math.cos(view), sin = Math.sin(view),
+    spot = (X, Z) => [px + ((X - x) * cos + (Z - z) * sin) * scale, py + ((Z - z) * cos - (X - x) * sin) * scale];
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#17302d";
+  ctx.fillRect(0, 0, W, H);
+  ctx.setTransform(scale * cos, -scale * sin, scale * sin, scale * cos, px - (x * cos + z * sin) * scale, py - (z * cos - x * sin) * scale);
+  ctx.lineJoin = ctx.lineCap = "round";
+  ctx.fillStyle = "#2f7393";
+  for (const tile of streamed.values()) for (const lake of tile.lakes || []) {
+    ctx.beginPath();
+    for (const p of lake) ctx.lineTo(...p);
+    ctx.fill();
+  }
+  ctx.strokeStyle = "#2f7393";
+  ctx.lineWidth = 30;
+  for (const p of water) {
+    ctx.beginPath();
+    for (const q of p) ctx.lineTo(...q);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#294a45";
+  const far = Math.hypot(W, H) * 0.6 / scale, near = [], sets = [];
+  for (let i = Math.floor((x - far) / PLOT); i <= Math.floor((x + far) / PLOT); i++)
+    for (let j = Math.floor((z - far) / PLOT); j <= Math.floor((z + far) / PLOT); j++) if (plots.has(i + "_" + j)) near.push(plots.get(i + "_" + j));
+  for (const { houses } of near) ctx.fill(houses);
+  for (const { lanes } of near) sets.push(["#8ba19c", 2, lanes]);
+  sets.push(["#c3cbcb", 2, railPath], ["#e3b63a", 3, metroPath]);
+  if (tour) sets.push(["#ffc358", 5, tourLine]);
+  if (way.line) sets.push(["#0c4a38", 11, [[11, way.line]]], ["#4ff0bc", 7, [[7, way.line]]]);
+  for (const [color, thin, lines] of sets) {
+    ctx.strokeStyle = color;
+    for (const [width, line] of lines) {
+      ctx.lineWidth = Math.max((thin * fat) / scale, width);
+      ctx.stroke(line);
+    }
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // Something beyond the rim is drawn on the rim, in its direction.
+  const rim = (a, b, gap) => {
+    const u = a - px, w = b - py, k = Math.min(1, (u > 0 ? W - gap - px : px - gap) / (Math.abs(u) || 1), (w > 0 ? H - gap - py : py - gap) / (Math.abs(w) || 1));
+    return [px + u * k, py + w * k];
+  };
+  const dot = (a, b, size, color, edge = "#0c1f1d") => {
+    ctx.beginPath();
+    ctx.arc(a, b, size * fat, 0, 7);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = 3 * fat;
+    ctx.strokeStyle = edge;
+    ctx.stroke();
+  };
+  for (const [name, , X, Z] of STAMPS) {
+    const [a, b] = spot(X, Z);
+    if (a > 0 && a < W && b > 0 && b < H) dot(a, b, 8, stampBook.has(name) ? "#e9e2cf" : "#ffbd50");
+  }
+  if (way.goal) dot(...rim(...spot(way.goal.x, way.goal.z), 18 * fat), 11, "#4ff0bc", "#ffffff");
+  const [na, nb] = rim(px + sin * -4e3, py - cos * 4e3, 17 * fat);
+  dot(na, nb, 13, "#0c1f1d", "#ffffffaa");
+  ctx.fillStyle = "white";
+  ctx.font = `bold ${17 * fat}px system-ui`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("N", na, nb + 1);
+  ctx.textBaseline = "alphabetic";
+  ctx.translate(px, py);
+  ctx.rotate(yaw - view);
+  ctx.scale(fat, fat);
+  ctx.fillStyle = "white";
+  ctx.strokeStyle = "#0c1f1d";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, -19);
+  ctx.lineTo(13, 14);
+  ctx.lineTo(0, 7);
+  ctx.lineTo(-13, 14);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.fill();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+const tourLine = drawing([[path, 7]]);
 const atlas=mapControls(board,()=>[x,z],drop,map,releaseControls,CITY);
 function map() {
-  const big = board.classList.contains("large"),
-    W = big ? board.clientWidth*2 : 480,
-    H = big ? board.clientHeight*2 : 360;
+  if (!board.classList.contains("large")) return radar();
+  charting = "";
+  const big = true,
+    W = board.clientWidth*2,
+    H = board.clientHeight*2;
   if (board.width !== W || board.height !== H) {
     board.width = W;
     board.height = H;
@@ -2380,6 +2559,10 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
+  if (relock) {
+    relock = false;
+    capture();
+  }
   const touchBoost = keys.shift && [...presses.values()].includes("shift");
 
   const held = (a, b) => Number(keys[a] || keys[b] || false);
@@ -2571,12 +2754,14 @@ function frame(now) {
     }
   $("speed").textContent = Math.round(Math.abs(v) * 3.6);
 
-  if (drag === null && now - released > 1100) {
+  // A captured mouse keeps the view where it is until the bicycle rides on.
+  if (drag === null && now - released > (locked ? 1500 : 1100) && (!locked || (!walking && Math.abs(v) > 2))) {
+    look = Math.atan2(Math.sin(look), Math.cos(look));
     look *= Math.exp(-elapsed * 5);
     tilt *= Math.exp(-elapsed * 5);
   }
   gaze *= Math.exp((-Math.abs(v) * dt) / 14);
-  const heading = yaw + look + (mode === 1 ? 0.29 : 0),
+  const heading = yaw + look + (mode === 1 ? 0.29 : 0) + (keys.c && !air ? Math.PI : 0),
     // Ease the wheels up a kerb instead of jumping it.
     height = onDeck(x, z)?.h || ground(x, z) + (kerb += (sides.lift(x, z) - kerb) * (1 - Math.exp(-dt * 16))),
     chase = mode === 1;
@@ -2634,12 +2819,12 @@ function frame(now) {
   cam.rotation.set(angle, -heading, roll, "YXZ");
   scene.fog.density = air ? 0.0016 : 0.0049;
   // Widen the lens with speed so boosts read as motion.
-  const fov = (air ? 62 : chase ? 58 : 70) + (air ? 0 : Math.min(9, Math.abs(v) * 0.32));
+  const fov = ((air ? 62 : chase ? 58 : 70) + (air ? 0 : Math.min(9, Math.abs(v) * 0.32))) * (aim ? 0.55 : 1);
   // A near plane matched to the view keeps depth precision for road paint
   // a few centimetres above the ground; too small a value makes it flicker.
   const near = air ? 4 : chase ? 0.2 : 0.08;
   if (Math.abs(cam.fov - fov) > 0.05 || cam.near !== near) {
-    cam.fov += (fov - cam.fov) * Math.min(1, dt * 4);
+    cam.fov += (fov - cam.fov) * Math.min(1, dt * (aim ? 9 : 4));
     cam.near = near;
     cam.updateProjectionMatrix();
   }
@@ -2696,7 +2881,8 @@ function frame(now) {
   lakeside(x, z, clock, day.dark);
   party.run(x, z, yaw, clock, dt, day.dark);
   move = dancer(x, z, clock, dt);
-  if (now - previousMap > 80) {
+  // The radar turns with the view, so it needs more pictures than a still map.
+  if (now - previousMap > (tier === "high" ? 30 : 60)) {
     map();
     previousMap = now;
   }

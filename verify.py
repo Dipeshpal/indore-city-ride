@@ -11,6 +11,8 @@ with sync_playwright() as p:
  t.on('pageerror',lambda e:errors.append(str(e)))
  # A missing texture or model renders silently wrong, so fail on any 4xx/5xx.
  t.on('response',lambda r:r.status>=400 and errors.append(f'{r.status} {r.url}'))
+ # The radio is on from the start; stations on the internet are not under test.
+ t.route('**/*radio-browser.info/**',lambda r:r.abort())
  js=Path('ride.js').read_text(encoding='utf8')+"""
  window.stats=()=>[x,z,look,tilt,v,mode]
  window.testRide=()=>{
@@ -185,6 +187,8 @@ with sync_playwright() as p:
  assert abs(t.evaluate('stats()[2]'))>.1
  assert t.evaluate('stats()[3]')>.05,'dragging down looks up'
  t.mouse.up()
+ assert not t.evaluate('!!document.pointerLockElement'),'a drag leaves the mouse free'
+ assert t.locator('#radio').inner_text().startswith('Radio')
  t.keyboard.down('w');t.wait_for_function('stats()[4]>0',timeout=90000)
  assert t.evaluate('stats()[4]')>0
  t.keyboard.up('w');t.keyboard.down('Space');t.wait_for_function('Math.abs(stats()[2])<.06 && stats()[4]===0',timeout=90000)
