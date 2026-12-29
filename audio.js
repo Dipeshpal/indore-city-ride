@@ -7,7 +7,80 @@ import { TIPPER } from "./street.js";
 const JINGLE = [523, 523, 587, 659, 0, 659, 587, 523, 587, 587, 659, 784, 0, 659, 587, 0, 880, 784, 659, 784, 0, 659, 587, 523, 587, 659, 587, 523, 523, 0, 0, 0];
 const FILES = ["crowd", "motorbike", "scooter", "sparrows", "koel", "horn", "beep"], ENGINES = 4;
 
-export function sound(button) {
+// Devanagari for Hindi voices, Roman Hindi for English-only devices.
+const LINES = [
+  ["भिया, कैसे हो यार?", "Bhiya, kaise ho yaar?"],
+  ["और भिया, क्या सीन है?", "Aur bhiya, kya scene hai?"],
+  ["कहाँ जा रिये हो भिया?", "Kahaan ja riye ho bhiya?"],
+  ["अपन तो छप्पन जा रिये हैं।", "Apan toh Chhappan ja riye hain."],
+  ["भिया, पोहे में सेव ज़्यादा डालना!", "Bhiya, pohe mein sev zyada daalna!"],
+  ["अरे ओ भिया, सुनो तो!", "Arre o bhiya, suno toh!"],
+  ["काय को टेंशन ले रिया है?", "Kaay ko tension le riya hai?"],
+  ["अरे, ये तो भोत भयंकर है!", "Arre, yeh toh bhot bhayankar hai!"],
+  ["भिया, एक कट चाय लगाना!", "Bhiya, ek cut chai lagaana!"],
+  ["चलो यार, सराफ़ा चलते हैं।", "Chalo yaar, Sarafa chalte hain."],
+  ["हाँ नी तो, और क्या!", "Haan ni toh, aur kya!"],
+  ["बड़े, कहाँ गायब हो आजकल?", "Bade, kahaan gayab ho aajkal?"],
+];
+
+function streetTalk(caption) {
+  const synth = window.speechSynthesis;
+  let due = 3, active, lastSpeaker, lastLine, bag = [];
+  function stop() {
+    if (!active) return;
+    active = null;
+    synth.cancel();
+  }
+  function update(t, actors, me, far) {
+    if (document.hidden) return;
+    if (active) {
+      if (t > active.until || !actors.some(o => o.model === active.model && o.deck === me.deck && far(o) < 36)) stop();
+      return;
+    }
+    if (t < due) return;
+    due = t + 1;
+    if (synth?.speaking || synth?.pending) return;
+    const nearby = actors.filter(o => o.walk && o.deck === me.deck && far(o) < 16);
+    if (!nearby.length) return;
+    const others = nearby.filter(o => o.model !== lastSpeaker);
+    const pick = list => list[Math.floor(Math.random() * list.length)];
+    const speaker = pick(others.length ? others : nearby);
+    lastSpeaker = speaker.model;
+    due = t + 12 + Math.random() * 14;
+    if (!bag.length) bag = LINES.slice();
+    const line = pick(bag.filter(l => l !== lastLine));
+    bag.splice(bag.indexOf(line), 1);
+    lastLine = line;
+    const voices = synth?.getVoices() ?? [];
+    const hindi = voices.filter(v => /^hi([-_]|$)/i.test(v.lang));
+    const indian = voices.filter(v => /^en[-_]IN$/i.test(v.lang));
+    const pool = hindi.length ? hindi : indian.length ? indian : voices.filter(v => /^en/i.test(v.lang));
+    if (!synth || !window.SpeechSynthesisUtterance) return caption(line[1]);
+    if (!hindi.length) caption(line[1]);
+    // Some mobile engines expose no voice list but can still resolve hi-IN.
+    const speech = new SpeechSynthesisUtterance(line[hindi.length || !pool.length ? 0 : 1]);
+    if (pool.length) speech.voice = pool[Math.abs(speaker.id) % pool.length];
+    speech.lang = speech.voice?.lang || "hi-IN";
+    speech.volume = 0.65 / (1 + (far(speaker) / 11) ** 2);
+    speech.rate = 1.04;
+    active = { speech, model: speaker.model, until: t + 6 };
+    speech.onend = speech.onerror = event => {
+      if (active?.speech !== speech) return;
+      active = null;
+      if (event.type === "error" && hindi.length) caption(line[1]);
+    };
+    try {
+      synth.speak(speech);
+    } catch {
+      active = null;
+      if (hindi.length) caption(line[1]);
+    }
+  }
+  return { update, stop };
+}
+
+export function sound(button, caption) {
+  const talk = streetTalk(caption);
   let ctx, master, wind, road, patter, pour, crowd, sparrows, crickets, hiss, own = null, mine = null, engines = [], clips = {}, phase = 0, enabled = true,
     last = -2, nextHonk = 4, nextKoel = 6, nextTune = 0, tuneAt = 0, stepped = 0;
   const gain = (level, out) => {
@@ -155,7 +228,10 @@ export function sound(button) {
     enabled = !enabled;
     button.textContent = enabled ? "Sound on" : "Muted";
     button.setAttribute("aria-pressed", String(enabled));
-    if (!enabled) ctx?.suspend();
+    if (!enabled) {
+      talk.stop();
+      ctx?.suspend();
+    }
     else bell();
   };
   window.addEventListener("pointerdown", start);
@@ -164,7 +240,10 @@ export function sound(button) {
     if ((e.code === "KeyB" || e.code === "KeyE") && !e.repeat) bell();
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) ctx?.suspend();
+    if (document.hidden) {
+      talk.stop();
+      ctx?.suspend();
+    }
     else if (ctx && enabled) ctx.resume();
   });
   // me: x, z, yaw, speed, walking, braking, throttle and motor, which is null on
@@ -228,6 +307,7 @@ export function sound(button) {
     }
 
     // People talking, louder in a busy street.
+    if (ctx.state === "running") talk.update(t, actors, me, far);
     const people = actors.reduce((sum, o) => sum + (o.walk ? 1 / (1 + (far(o) / 9) ** 2) : 0), 0);
     if (crowd) ease(crowd.gain, Math.min(0.3, 0.02 + people * 0.075), 0.5);
     if (sparrows) ease(sparrows.gain, 0.09 * (1 - Math.min(1, dark * 1.6)) * (1 - 0.8 * rain), 1);
