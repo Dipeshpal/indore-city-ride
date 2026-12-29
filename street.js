@@ -501,6 +501,7 @@ export function traffic(scene, tracks, ground, roads, shastri) {
         model: g.uuid,
         variant: a.variant,
         kind: g.userData.kind,
+        voiceRole: g.userData.voiceRole,
         x: p.x + d.y * (offset + a.dodge),
         z: p.y - d.x * (offset + a.dodge),
         dx: d.x,
