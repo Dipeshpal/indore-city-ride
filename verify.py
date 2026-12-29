@@ -231,8 +231,8 @@ with sync_playwright() as p:
  print(t.evaluate('stats()'))
  assert abs(t.evaluate('stats()[2]'))<.06 and t.evaluate('stats()[4]')==0
  t.keyboard.up('Space');t.keyboard.press('v')
- t.wait_for_function('stats()[5]===2 && !document.querySelector("#locator").hidden',timeout=15000)
- assert t.locator('#locator').is_visible()
+ assert t.evaluate('stats()[5]')==2,'aerial view follows chase'
+ t.locator('#locator').wait_for(state='visible',timeout=15000)
  t.keyboard.press('b')
  t.click('#audio')
  assert t.locator('#audio').inner_text()=='Muted'
