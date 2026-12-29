@@ -22,11 +22,28 @@ with sync_playwright() as p:
  t.screenshot(path='mobile.jpg')
  # The page must follow a phone turned upright, with the controls on top.
  c=b.new_context(**p.devices['Pixel 7 landscape']);t=c.new_page()
- t.goto('http://127.0.0.1:5185');t.tap('#installLater',timeout=60000)
+ t.goto('http://127.0.0.1:5185');t.wait_for_function('document.querySelector("#street").textContent.includes("Rajwada")',timeout=60000)
  t.set_viewport_size({'width':412,'height':780});t.wait_for_timeout(1500)
  assert t.evaluate('[innerWidth,document.body.lastElementChild.clientWidth]')==[412,412]
  for id in ['menu','bike','bell']:
   assert t.evaluate("id=>{const e=document.getElementById(id);return !e.offsetParent&&getComputedStyle(e).display==='none'||e.getBoundingClientRect().right<=412}",id),id
  for k in 'adw':
   assert t.evaluate("k=>{const e=document.querySelector(`#touch [data-k=\"${k}\"]`),r=e.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e}",k),k
+ t.tap('[data-k="w"]')
+ assert t.locator('[data-k="w"]').get_attribute('aria-pressed')=='true'
+ t.tap('[data-k=" "]')
+ assert t.locator('[data-k="w"]').get_attribute('aria-pressed')=='false'
+ t.tap('#menu')
+ t.select_option('#inputMode','joystick')
+ t.tap('#dismiss')
+ t.set_viewport_size({'width':780,'height':412})
+ t.wait_for_timeout(500)
+ assert t.locator('#stick').is_visible() and not t.locator('[data-k="a"]').is_visible()
+ r=t.locator('#stick').bounding_box()
+ x,y=r['x']+r['width']/2,r['y']+r['height']/2
+ t.mouse.move(x,y);t.mouse.down();t.mouse.move(x+30,y)
+ assert t.locator('[data-k="w"]').get_attribute('aria-pressed')=='true'
+ t.mouse.move(x,y+36)
+ assert t.locator('[data-k="w"]').get_attribute('aria-pressed')=='false'
+ t.mouse.up()
  print('Phone layout passed')

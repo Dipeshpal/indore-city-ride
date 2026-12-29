@@ -39,7 +39,7 @@ export function delivery({ button, places, way, note, from, scene, roadside, gro
   async function bring() {
     if (!job) return;
     const [x, z] = from(), reach = places.filter(([name, , X, Z]) => name !== job.kitchen && Math.hypot(X - x, Z - z) > 500 && Math.hypot(X - x, Z - z) < 3300),
-      [name, , X, Z, r] = reach[Math.floor(Math.random() * reach.length)], mine = job;
+      [name, , X, Z] = reach[Math.floor(Math.random() * reach.length)], mine = job;
     const long = await way.to(name, X, Z, 6, from, { roadside, canFinish, done: paid, side: () => (job?.left > 0 ? `Hot for ${clock(job.left)}` : "Gone cold") });
     if (job !== mine) return;
     if (!long) return end();

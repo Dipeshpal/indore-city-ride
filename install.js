@@ -1,7 +1,7 @@
 // Offers phones the ride as an installed app, which opens full screen and
-// sideways (see manifest.webmanifest). Android browsers hand over a native
+// in either orientation. Android browsers hand over a native
 // prompt; iPhones only install from the Share menu, so explain that instead.
-const $ = (id) => document.getElementById(id), KEY = "installAsked", WEEK = 7 * 864e5;
+const $ = (id) => document.getElementById(id);
 let prompt;
 // Listen from the start: the browser may offer this before the city is built.
 addEventListener("beforeinstallprompt", (e) => {
@@ -24,13 +24,11 @@ export function install(fullscreen) {
   }
   function later() {
     show(false);
-    // Private windows may refuse storage; then it simply asks again next time.
-    try { localStorage.setItem(KEY, Date.now()); } catch {}
   }
   $("installNow").onclick = async () => {
     if (!prompt) {
       $("installText").textContent = apple
-        ? "Tap the Share button in your browser, then Add to Home Screen. Open the ride from its new icon and hold the phone sideways."
+        ? "Tap the Share button in your browser, then Add to Home Screen. Open the ride from its new icon."
         : "Open your browser menu (⋮) and tap Install app or Add to Home screen. Then open the ride from its new icon.";
       return;
     }
@@ -51,7 +49,4 @@ export function install(fullscreen) {
   if (app) fullscreen.hidden = true;
   if (!phone || app) return;
   $("installOpen").hidden = false;
-  let asked = 0;
-  try { asked = Number(localStorage.getItem(KEY)) || 0; } catch {}
-  if (Date.now() - asked > WEEK) show(true);
 }
