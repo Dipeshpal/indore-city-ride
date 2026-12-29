@@ -266,6 +266,24 @@ const layers = [
       .replace("#include <map_fragment>", `#include <map_fragment>
         diffuseColor.rgb *= mix(0.8, 1.14, texture2D(map, vMapUv * 0.071 + 0.31).g);
         ${grime ? "diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(0.05, 1.7, vGrimeY));" : ""}`);
+    // Road-local metres follow the bends. Keep paint, kerbs and stone out
+    // of the wheel paths, and use the existing asphalt texture for grit.
+    if (name === "asphalt_02") {
+      shader.vertexShader = "attribute vec2 roadBand; varying vec2 vRoad;\n" + shader.vertexShader
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\n vRoad = roadBand;");
+      shader.fragmentShader = "varying vec2 vRoad;\n" + shader.fragmentShader
+        .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+          if (vRoad.y > 2.5) {
+            float grit = texture2D(map, vMapUv * .29 + .17).g;
+            float halfLane = vRoad.y / max(2., floor(vRoad.y / 1.7 + .5));
+            float lane = abs(mod(vRoad.x, 2. * halfLane) - halfLane);
+            float wear = 1. - smoothstep(.08, .57, abs(lane - .73 + (grit - .4) * .32));
+            float dust = 1. - smoothstep(.04, .95, vRoad.y - abs(vRoad.x) + grit * .23);
+            diffuseColor.rgb *= vec3(.87,.89,.92) * (1. - wear * .25);
+            diffuseColor.rgb += dust * (.035 + .12 * grit) * vec3(1.,.72,.42);
+            roughnessFactor = mix(roughnessFactor, .46, .52 * wear);
+          }`);
+    }
   };
   if (tier !== "low" && (name === "red_sandstone_pavement" || name === "asphalt_02")) reflective(material, { puddles: true });
   return { material: illuminate(material, name), scale };
@@ -309,6 +327,13 @@ const vertices = [],
   colors = [],
   segments = [];
 const tints = new Map();
+// Record only asphalt triangles. Other material batches need no extra buffer.
+const roadBands = new Map();
+function roadSurface(halfWidth) {
+  if (halfWidth <= 2.5) return;
+  roadBands.set(vertices.length, [halfWidth, halfWidth, -halfWidth]);
+  roadBands.set(vertices.length + 9, [halfWidth, -halfWidth, -halfWidth]);
+}
 function face(a, b, c, color) {
   if (stoneAuto) {
     const { s: sat, l } = new T.Color(color).getHSL({});
@@ -384,6 +409,7 @@ const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 function flush() {
   if (!vertices.length) return;
   batch(0, vertices.length);
+  roadBands.clear();
   vertices.length = colors.length = marks.length = 0;
   opening = layer;
 }
@@ -524,6 +550,7 @@ for (const [p, name, width] of r)
         }
       }
     }
+    roadSurface(width / 2);
     stripe(width / 2, 0.03, 0xa1a0a1, -0.8, l + 0.8);
     if (width >= 7)
       for (let j = 1; j < l - 1; j += 5) stripe(0.07, 0.05, 0xffffff, j, j + 2);
@@ -1056,6 +1083,17 @@ function batch(start, end) {
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.BufferAttribute(pos, 3));
   g.setAttribute("color", new T.BufferAttribute(col, 3));
+  if (owner.includes(ASPHALT)) {
+    const bands = new Float32Array(kept * 6);
+    for (let i = 0; i < kept; i++) {
+      const offsets = roadBands.get(start + order[i] * 9);
+      if (offsets) for (let j = 0; j < 3; j++) {
+        bands[6*i + 2*j] = offsets[j];
+        bands[6*i + 2*j + 1] = offsets[0];
+      }
+    }
+    g.setAttribute("roadBand", new T.BufferAttribute(bands, 2));
+  }
   g.computeVertexNormals();
   const norm = g.attributes.normal.array,
     uv = new Float32Array((pos.length / 3) * 2);
@@ -1890,6 +1928,7 @@ function* buildTile(id, data) {
             pt = (t, s) => [x + (a * t) / l + s * X, y, z + (d * t) / l + s * Z];
           quad(pt(start, 1), pt(end, 1), pt(end, -1), pt(start, -1), c);
         };
+        roadSurface(width / 2);
         strip(width / 2, 0.03, 0xa1a0a1, -0.8, l + 0.8);
         if (width >= 6) for (let q = 1; q < l - 1; q += 5) strip(0.07, 0.05, 0xffffff, q, q + 2);
       }
@@ -2518,7 +2557,8 @@ let steering = 0,
   impact = 0, soft = false, flock = 0;
 // After a knock: camera shake left, and a fall as seconds left and which side.
 let jolt = 0, fallen = 0, side = 1, knocked = -1;
-stand = () => (jolt = fallen = steering = 0);
+let chaseTurn = 0, chaseSpeed = 0, brakeDive = 0;
+stand = () => (jolt = fallen = steering = chaseTurn = chaseSpeed = brakeDive = 0);
 const calm = matchMedia("(prefers-reduced-motion:reduce)"), FALL = 1.9;
 const bits = particles(scene, { low: 160, med: 420, high: 900 }[tier], calm), airLight = new T.Color(), reflect = mirror(gl, scene, 0.5),
   due = { wheel: 0, smoke: 0, leaf: 0 };
@@ -2825,7 +2865,15 @@ function frame(now) {
     tilt *= Math.exp(-elapsed * 5);
   }
   gaze *= Math.exp((-Math.abs(v) * dt) / 14);
-  const heading = yaw + look + (mode === 1 ? 0.29 : 0) + (keys.c && !air ? Math.PI : 0),
+  // Show the bicycle in three-quarter view at rest, then line up behind
+  // the rider. A small, damped lag lets the bike turn before the camera.
+  const tracking = mode === 1 && !walking && !calm.matches && !fallen;
+  const pace = tracking ? T.MathUtils.smoothstep(Math.abs(v), 0, 23) : 0;
+  chaseSpeed = T.MathUtils.damp(chaseSpeed, pace, 4, dt);
+  chaseTurn = T.MathUtils.damp(chaseTurn, tracking ? steering * Math.min(1, Math.abs(v)/6) : 0, 6, dt);
+  brakeDive = T.MathUtils.damp(brakeDive, tracking && keys[" "] ? Math.min(1, Math.abs(v)/8) : 0, 9, dt);
+  const orbitYaw = walking ? 0.29 : 0.22 * (1 - T.MathUtils.smoothstep(chaseSpeed, 0, .48)) - chaseTurn * .115;
+  const heading = yaw + look + (mode === 1 ? orbitYaw : 0) + (keys.c && !air ? Math.PI : 0),
     // Ease the wheels up a kerb instead of jumping it.
     height = onDeck(x, z)?.h ?? (kerb += (sides.lift(x, z) - kerb) * (1 - Math.exp(-dt * 16))),
     chase = mode === 1;
@@ -2836,7 +2884,7 @@ function frame(now) {
   const angle = air
     ? -0.95
     : chase
-      ? T.MathUtils.clamp(-0.275 + tilt + Math.max(gaze, spires * 0.27), -1, 0.6)
+      ? T.MathUtils.clamp((walking ? -.275 : -.18 + chaseSpeed * .045 - brakeDive * .035) + tilt + Math.max(gaze, spires * .27) * (walking ? 1 : .28), -1, .6)
       : 0.035 +
         0.255 *
           (1 - T.MathUtils.smoothstep(Math.hypot(x - 2420, z + 427), 8, 50)) *
@@ -2852,7 +2900,7 @@ function frame(now) {
           Math.max(0, -Math.sin(heading)) +
         gaze * 0.6 +
         tilt;
-  const [above, behind, eyes] = ride.now.eye, reach = walking ? 2.7 : behind;
+  const [above, behind, eyes] = ride.now.eye, reach = walking ? 2.7 : behind + .9 + .32 * chaseSpeed - .25 * brakeDive;
   // Looking down, the camera rises over the rider. Looking up, it stays where
   // it is and only turns, or the view would seem to sink.
   const orbit = Math.min(angle, -0.2);
@@ -2865,11 +2913,11 @@ function frame(now) {
   }
   cam.position.set(
     x - Math.sin(heading) * back,
-    height + (air ? 58 : chase ? (walking ? 1.55 : above) - reach * Math.sin(orbit) : walking ? 1.62 : eyes),
+    height + (air ? 58 : chase ? (walking ? 1.55 : above - .13 * chaseSpeed) - reach * Math.sin(orbit) : walking ? 1.62 : eyes),
     z + Math.cos(heading) * back,
   );
   // Lean the view into turns, more at speed.
-  let roll = air ? 0 : -steering * Math.min(1, Math.abs(v) / 12) * (chase ? 0.035 : 0.06);
+  let roll = air || calm.matches ? 0 : chase ? -chaseTurn * .048 : -steering * Math.min(1, Math.abs(v) / 12) * .06;
   // Down quickly, a moment on the ground, then up again.
   const down = ride.now.tip * side * T.MathUtils.smoothstep(FALL - fallen, 0, 0.35) * T.MathUtils.smoothstep(fallen, 0, 0.6);
   jolt *= Math.exp(-dt * 5);
@@ -2883,7 +2931,7 @@ function frame(now) {
   cam.rotation.set(angle, -heading, roll, "YXZ");
   scene.fog.density = air ? 0.0016 : 0.0049;
   // Widen the lens with speed so boosts read as motion.
-  const fov = ((air ? 62 : chase ? 58 : 70) + (air ? 0 : Math.min(9, Math.abs(v) * 0.32))) * (aim ? 0.55 : 1);
+  const fov = ((air ? 62 : chase ? 58 : 70) + (air || calm.matches ? 0 : Math.min(9, Math.abs(v) * 0.32))) * (aim ? 0.55 : 1);
   // A near plane matched to the view keeps depth precision for road paint
   // a few centimetres above the ground; too small a value makes it flicker.
   const near = air ? 4 : chase ? 0.2 : 0.08;
@@ -2924,7 +2972,8 @@ function frame(now) {
     visitor.userData.walk(Math.abs(v) > 0.1 ? stride : 0, clock);
   } else {
     visitor.visible = false;
-    ride.draw(x, height, z, yaw, v, dt, chase || air, true, 1.25 * down + ride.now.lean * steering * Math.min(1, Math.abs(v) / 13));
+    ride.draw(x, height, z, yaw, v, dt, chase || air, true, 1.25 * down + ride.now.lean * steering * Math.min(1, Math.abs(v) / 13),
+      !fallen && !keys[" "] && (tour || way.cruising || touchBoost || keys.w || keys.arrowup || keys.s || keys.arrowdown));
   }
 
   fronts(x, z);
