@@ -1545,9 +1545,9 @@ function toggleWalk() {
 }
 function stroll(dt, actors) {
   const held = (a, b) => Number(keys[a] || keys[b] || false),
-    pedal = held("w", "arrowup") - held("s", "arrowdown"),
+    pedal = stickBrake ? 0 : (cruise ? 1 : held("w", "arrowup")) - held("s", "arrowdown"),
     target = pedal * (keys.shift ? 6 : 2.8) * (pedal < 0 ? 0.6 : 1);
-  const side = held("d", "arrowright") - held("a", "arrowleft");
+  const side = stickTurn || held("d", "arrowright") - held("a", "arrowleft");
   if (locked) {
     // Walk where the camera looks: the visitor turns, the view stays.
     const goes = pedal || side, turn = goes ? Math.atan2(side, pedal) + look : 0, swing = Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 11));
@@ -1579,16 +1579,70 @@ $("view").onclick = () => {
 };
 const mobile = matchMedia("(max-width:970px), (any-pointer:coarse)");
 // Show the keyboard controls on desktop until the first key or click.
-if (!mobile.matches) $("keys").hidden = false;
 addEventListener("pointerdown", (e) => e.target.closest("#keys") || ($("keys").hidden = true));
 const controls = [...document.querySelectorAll("[data-k]")];
 const presses = new Map();
+const stick = $("stick"), layout = $("inputMode"), rideButton = document.querySelector('[data-k="w"]');
+let stickPointer = null, stickTurn = 0, stickBrake = false, cruise = false, triedScreen = false;
+function drive(on) {
+  cruise = on;
+  rideButton.textContent = on ? "Coast" : "Ride";
+  rideButton.setAttribute("aria-pressed", String(on));
+}
+function centerStick() {
+  stickPointer = null;
+  stickTurn = 0;
+  stickBrake = false;
+  stick.style.removeProperty("--dx");
+  stick.style.removeProperty("--dy");
+  stick.classList.remove("braking");
+}
+try { if (localStorage.getItem("ride-input") === "joystick") layout.value = "joystick"; } catch {}
+layout.onchange = () => {
+  releaseControls();
+  $("touch").classList.toggle("analog", layout.value === "joystick");
+  try { localStorage.setItem("ride-input", layout.value); } catch {}
+};
+layout.onchange();
+function slideStick(e) {
+  if (stickPointer !== e.pointerId) return;
+  const r = stick.getBoundingClientRect(), radius = r.width*.32;
+  const u = (e.clientX-r.left-r.width/2)/radius, w = (e.clientY-r.top-r.height/2)/radius;
+  const scale = radius / Math.max(1,Math.hypot(u,w));
+  stick.style.setProperty("--dx",u*scale+"px");
+  stick.style.setProperty("--dy",w*scale+"px");
+  stickTurn = Math.sign(u)*Math.min(1,Math.max(0,(Math.abs(u)-.12)/.88));
+  stickBrake = w > .48;
+  stick.classList.toggle("braking",stickBrake);
+  if (stickBrake || keys[" "] || keys.s) drive(false);
+  else if (w < -.32 || Math.abs(u) > .18) drive(true);
+}
+stick.onpointerdown = e => {
+  if (stickPointer !== null || e.button !== 0) return;
+  stickPointer = e.pointerId;
+  stick.setPointerCapture(stickPointer);
+  slideStick(e);
+};
+stick.onpointermove = slideStick;
+stick.onlostpointercapture = e => { if (stickPointer === e.pointerId) centerStick(); };
+$("touch").addEventListener("pointercancel",releaseControls);
+matchMedia("(orientation:portrait)").addEventListener("change",releaseControls);
+// Touch activation becomes available on release. Respect manual exit.
+$("touch").addEventListener("pointerup", e => {
+  if (triedScreen || !mobile.matches || e.pointerType !== "touch") return;
+  triedScreen = true;
+  if (document.fullscreenEnabled && !document.fullscreenElement && !matchMedia("(display-mode:standalone)").matches)
+    document.documentElement.requestFullscreen().catch(() => {});
+});
+// Start behind the rider on every device. V still cycles all three views.
+$("view").click();
 function releaseControls() {
   // Panels need the pointer; the game takes it again once they are closed.
   if (locked) {
     relock = document.hasFocus();
     document.exitPointerLock();
   }
+  centerStick(); drive(false);
   presses.clear();
   for (const key of Object.keys(keys)) keys[key] = false;
   for (const button of controls) button.classList.remove("held");
@@ -1608,6 +1662,11 @@ function layoutControls() {
     $("touch").insertBefore($("bell"), $("openMap"));
   }
 }
+$("more").onclick = () => {
+  const expanded = $("settings").classList.toggle("expanded");
+  $("more").setAttribute("aria-expanded",String(expanded));
+  $("more").textContent = expanded ? "Less" : "More";
+};
 layoutControls();
 mobile.addEventListener("change", layoutControls);
 $("menu").onclick = () => setMenu(true);
@@ -1637,6 +1696,7 @@ onkeydown = (e) => {
   if (atlas.open) return;
   if (k === "h" && !e.repeat) return ($("keys").hidden = !$("keys").hidden);
   $("keys").hidden = true;
+  if (k === " " || k === "s" || k === "arrowdown") drive(false);
   keys[k] = true;
   if (k === "v" && !e.repeat) $("view").click();
   if (k === "r") spawn();
@@ -1658,6 +1718,10 @@ for (const el of controls) {
   el.oncontextmenu = e => e.preventDefault();
   el.onpointerdown = e => {
     if (e.button !== 0) return;
+    if (mobile.matches) {
+      if (el.dataset.k === "w") drive(!cruise);
+      if (el.dataset.k === " " || el.dataset.k === "s") drive(false);
+    }
     el.setPointerCapture(e.pointerId);
     presses.set(e.pointerId, el.dataset.k);
     keys[el.dataset.k] = true;
@@ -2482,7 +2546,14 @@ const audio = sound($("audio"), line => {
       onresize();
     },
   }),
-  tiffin = delivery({ button: $("deliver"), places: STAMPS, way, note, from: () => [x, z] }),
+  tiffin = delivery({
+    button: $("deliver"), scene, way, note, from: () => [x,z], roadside,
+    places: STAMPS.map(([name, label, X, Z]) => {
+      const [a,b] = name === "Nehru Stadium" ? [2698,808] : VIEWS[name] || [X,Z];
+      return [name,label,a,b];
+    }),
+    ground: (a,b) => sides.lift(a,b), canFinish: () => !aloft,
+  }),
   meter = fares({
     button: $("fares"), places: STAMPS, way, note, scene, from: () => [x, z], seat: (n) => (ride.load = n),
     // A free spot beside the road, facing it.
@@ -2508,6 +2579,35 @@ const audio = sound($("audio"), line => {
     },
   });
 way.ended = () => (touring = null, jobless());
+// Walk back along the route to a clear stop, with a clear path to the verge.
+function roadside(path, loadedOnly = false) {
+  let left = 140;
+  for (let i=path.length-1;i>0 && left>0;i--) {
+    const [X,Z]=path[i], [u,w]=path[i-1], l=Math.hypot(X-u,Z-w);
+    if (l<.1) continue;
+    const dx=(X-u)/l, dz=(Z-w)/l;
+    for (let s=0;s<Math.min(l,left);s+=3) {
+      const x=X-dx*s, z=Z-dz*s;
+      const loaded = inBounds(x,z);
+      if (loadedOnly && !loaded) continue;
+      if (overpass.find(x,z) || shastri.find(x,z) || wall(x,z,.9) || !safeCrossing(x,z) || inLake(x,z)) continue;
+      for (const side of [-1,1]) {
+        for (let d=.5;d<=10;d+=.5) {
+          const a=x+side*dz*d, b=z-side*dx*d;
+          if (wall(a,b,.45) || !safeCrossing(a,b) || inLake(a,b)) break;
+          if (d<2 || (loaded ? !inBounds(a,b) || nearest(a,b).best<.2 : d<4)) continue;
+          path.length=i+1;
+          const stop = {x,z,a,b};
+          // Distant tiles have no walls or kerb widths yet. Keep the original
+          // approach so a detour cannot move the customer to a different gate.
+          if (!loaded) stop.refine = () => inBounds(x,z) && roadside(path.slice(), true);
+          return stop;
+        }
+      }
+    }
+    left-=l;
+  }
+}
 function jobless() {
   tiffin.end();
   meter.end();
@@ -2540,7 +2640,7 @@ $("landscape").onclick = async () => {
   try {
     if (document.fullscreenElement) return await document.exitFullscreen();
     await document.documentElement.requestFullscreen();
-    await screen.orientation?.lock?.("landscape");
+    triedScreen = true;
   } catch {
     if (!document.fullscreenElement) {
       $("dropnote").textContent = "Full screen unavailable in this browser";
@@ -2558,7 +2658,7 @@ let steering = 0,
 // After a knock: camera shake left, and a fall as seconds left and which side.
 let jolt = 0, fallen = 0, side = 1, knocked = -1;
 let chaseTurn = 0, chaseSpeed = 0, brakeDive = 0;
-stand = () => (jolt = fallen = steering = chaseTurn = chaseSpeed = brakeDive = 0);
+stand = () => (drive(false), jolt = fallen = steering = chaseTurn = chaseSpeed = brakeDive = 0);
 const calm = matchMedia("(prefers-reduced-motion:reduce)"), FALL = 1.9;
 const bits = particles(scene, { low: 160, med: 420, high: 900 }[tier], calm), airLight = new T.Color(), reflect = mirror(gl, scene, 0.5),
   due = { wheel: 0, smoke: 0, leaf: 0 };
@@ -2663,12 +2763,13 @@ function frame(now) {
     relock = false;
     capture();
   }
+  const braking = keys[" "] || stickBrake, power = cruise && !braking;
   const touchBoost = keys.shift && [...presses.values()].includes("shift");
 
   const held = (a, b) => Number(keys[a] || keys[b] || false);
   if (
     tour &&
-    (touchBoost ||
+    (cruise || stickPointer !== null || touchBoost ||
     [
       "a",
       "s",
@@ -2699,8 +2800,8 @@ function frame(now) {
     v = 0;
     knock({ nx: train.dz * side, nz: -train.dx * side, body: train }, 10);
   }
-  if (tour && keys[" "]) stop();
-  if ((way.cruising || touring) && (walking || tour || fallen || touchBoost || ["a", "s", "d", "w", " ", "arrowleft", "arrowright", "arrowup", "arrowdown"].some((k) => keys[k]))) touring = null, way.steer(false);
+  if (tour && braking) stop();
+  if ((way.cruising || touring) && (walking || tour || fallen || cruise || stickPointer !== null || touchBoost || ["a", "s", "d", "w", " ", "arrowleft", "arrowright", "arrowup", "arrowdown"].some((k) => keys[k]))) touring = null, way.steer(false);
   // Brake for the pause between two stages of the auto tour.
   if (touring && !way.cruising && v > 0) v = Math.max(0, v - 7 * dt);
   if (tour) guide(dt);
@@ -2716,12 +2817,12 @@ function frame(now) {
       if (near) note("Rajwada: press F or tap Park at Rajwada to walk inside");
     }
     fallen = Math.max(0, fallen - dt);
-    const up = fallen ? 0 : 1, pedal = ((touchBoost ? 1 : held("w", "arrowup")) - held("s", "arrowdown")) * up;
+    const up = fallen ? 0 : 1, pedal = ((touchBoost || power ? 1 : held("w", "arrowup")) - held("s", "arrowdown")) * up;
     steering +=
-      ((held("d", "arrowright") - held("a", "arrowleft")) * up - steering) *
+      ((stickTurn || held("d", "arrowright") - held("a", "arrowleft")) * up - steering) *
       (1 - Math.exp(-14 * dt));
     const { top, pull, turn, arc, half, nose } = ride.now, cap = keys.shift ? top / 3.6 : cruiseSpeed();
-    v = velocity(v, pedal, keys[" "] || fallen, cap, dt, pull);
+    v = velocity(v, pedal, braking || fallen, cap, dt, pull);
     // A wide vehicle that stands in a tight spot may squeeze out of it.
     const fits = (s) => !contact(x + Math.sin(yaw) * s, z - Math.cos(yaw) * s, actors, half) && (upThere(x, z) || !wall(x + Math.sin(yaw) * s, z - Math.cos(yaw) * s, half)),
       body = [0, nose, -nose].every(fits) ? half : 0.34;
@@ -2792,7 +2893,7 @@ function frame(now) {
     }
   }
   audio(
-    { x, z, deck: aloft || null, yaw: yaw + look, speed: v, walking, braking: keys[" "] || keys.s, throttle: keys.w || keys.arrowup || keys.shift, motor: ride.now.clip ? ride.now : null },
+    { x, z, deck: aloft || null, yaw: yaw + look, speed: v, walking, braking: braking || keys.s, throttle: power || keys.w || keys.arrowup || keys.shift, motor: ride.now.clip ? ride.now : null },
     dt,
     { actors: everyone, events: crowd.events.splice(0), hit: impact, soft, wings: flock, dark: day.dark, rain: weatherNow.wet },
   );
@@ -2865,15 +2966,13 @@ function frame(now) {
     tilt *= Math.exp(-elapsed * 5);
   }
   gaze *= Math.exp((-Math.abs(v) * dt) / 14);
-  // Show the bicycle in three-quarter view at rest, then line up behind
-  // the rider. A small, damped lag lets the bike turn before the camera.
+  // Keep the chase camera directly behind the rider, even through turns.
   const tracking = mode === 1 && !walking && !calm.matches && !fallen;
   const pace = tracking ? T.MathUtils.smoothstep(Math.abs(v), 0, 23) : 0;
   chaseSpeed = T.MathUtils.damp(chaseSpeed, pace, 4, dt);
   chaseTurn = T.MathUtils.damp(chaseTurn, tracking ? steering * Math.min(1, Math.abs(v)/6) : 0, 6, dt);
-  brakeDive = T.MathUtils.damp(brakeDive, tracking && keys[" "] ? Math.min(1, Math.abs(v)/8) : 0, 9, dt);
-  const orbitYaw = walking ? 0.29 : 0.22 * (1 - T.MathUtils.smoothstep(chaseSpeed, 0, .48)) - chaseTurn * .115;
-  const heading = yaw + look + (mode === 1 ? orbitYaw : 0) + (keys.c && !air ? Math.PI : 0),
+  brakeDive = T.MathUtils.damp(brakeDive, tracking && braking ? Math.min(1, Math.abs(v)/8) : 0, 9, dt);
+  const heading = yaw + look + (keys.c && !air ? Math.PI : 0),
     // Ease the wheels up a kerb instead of jumping it.
     height = onDeck(x, z)?.h ?? (kerb += (sides.lift(x, z) - kerb) * (1 - Math.exp(-dt * 16))),
     chase = mode === 1;
@@ -2973,7 +3072,7 @@ function frame(now) {
   } else {
     visitor.visible = false;
     ride.draw(x, height, z, yaw, v, dt, chase || air, true, 1.25 * down + ride.now.lean * steering * Math.min(1, Math.abs(v) / 13),
-      !fallen && !keys[" "] && (tour || way.cruising || touchBoost || keys.w || keys.arrowup || keys.s || keys.arrowdown));
+      !fallen && !braking && (power || tour || way.cruising || touchBoost || keys.w || keys.arrowup || keys.s || keys.arrowdown));
   }
 
   fronts(x, z);
@@ -2984,7 +3083,7 @@ function frame(now) {
   calmFor = Math.abs(v) > 1.5 && !mobile.matches ? calmFor + dt : 0;
   document.body.classList.toggle("quiet", calmFor > 2.5);
   way.update(x, z, clock, dt);
-  tiffin.update(dt, x, z);
+  tiffin.update(dt, x, z, clock);
   meter.update(x, z, walking ? 9 : v, clock);
   nightMarket.run(x, z, clock, day.dark);
   climate.update(cam.position, height, !aloft && (((overpass.find(x, z) || shastri.find(x, z))?.h ?? 0) > 4 || insidePalace(x, z, -46.4) || mandir(x, z)), clock, dt, day.dark);

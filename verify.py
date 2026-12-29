@@ -120,6 +120,12 @@ with sync_playwright() as p:
  assert(tiffin.job&&way.line,'delivery starts')
  tiffin.update(.1,0,0);tiffin.update(.1,900,0)
  assert(!tiffin.job&&!way.line,'jump ends delivery')
+ await way.to('Nehru Stadium',2698,808,6,()=>[3044,-690],{roadside})
+ const curb=way.goal?.stop
+ await arrive(2698,808)
+ way.update(2698,708,0,.01)
+ assert(curb && !curb.refine && way.goal.stop===curb && curb.z<866 && curb.b<866 && !wall(curb.x,curb.z,.6) && !wall(curb.a,curb.b,.4),'Nehru roadside handoff')
+ way.stop()
  // Every vehicle can be chosen. The auto pulls less and carries passengers for a fare.
  {const from=[x,z],until=async(ok)=>{for(let k=0;k<400&&!ok();k++)await new Promise(r=>setTimeout(r,20))}
  for(const kind of ['scooter','motorbike','auto']){ride.choose(kind);assert(ride.name===kind&&$('vehicle').value===kind,'vehicle '+kind);ride.draw(x,0,z,0,0,0,true)}
@@ -212,7 +218,7 @@ with sync_playwright() as p:
  after=stamps();t.reload();t.wait_for_function('!!window.testRide');assert stamps()==after,stamps()
  assert not t.locator('text=Fix a building').count()
  t.select_option('#jump','market')
- t.keyboard.press('v')
+ assert t.evaluate('stats()[5]')==1,'start in centered chase view'
  t.mouse.move(456,330);t.mouse.down();t.mouse.move(557,356,steps=4)
  assert abs(t.evaluate('stats()[2]'))>.1
  assert t.evaluate('stats()[3]')>.05,'dragging down looks up'
@@ -224,8 +230,9 @@ with sync_playwright() as p:
  t.keyboard.up('w');t.keyboard.down('Space');t.wait_for_function('Math.abs(stats()[2])<.06 && stats()[4]===0',timeout=90000)
  print(t.evaluate('stats()'))
  assert abs(t.evaluate('stats()[2]'))<.06 and t.evaluate('stats()[4]')==0
- t.keyboard.up('Space');t.keyboard.press('v');t.wait_for_timeout(400)
- assert t.locator('#locator').is_visible()
+ t.keyboard.up('Space');t.keyboard.press('v')
+ assert t.evaluate('stats()[5]')==2,'aerial view follows chase'
+ t.locator('#locator').wait_for(state='visible',timeout=15000)
  t.keyboard.press('b')
  t.click('#audio')
  assert t.locator('#audio').inner_text()=='Muted'

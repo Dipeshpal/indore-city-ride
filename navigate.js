@@ -121,8 +121,16 @@ export function navigator({ scene, banner, height, note }) {
   function plan(goal, x, z) {
     const path = graph.find(x, z, goal.x, goal.z);
     if (!path || path.length < 1) return false;
-    // From the last road straight to the door.
-    path.push([goal.x, goal.z]);
+    // Lock deliveries to a reachable road. A reroute must keep the same stop.
+    if (goal.roadside && !goal.stop) {
+      const stop = goal.roadside(path);
+      if (!stop) return false;
+      Object.assign(goal, { stop, x: stop.x, z: stop.z });
+    }
+    if (goal.stop) {
+      if (path.length < 2) path.unshift([x,z]);
+      path[path.length-1] = [goal.x,goal.z];
+    } else path.push([goal.x, goal.z]);
     const marks = [0], line = new Path2D();
     path.forEach(([a, b], i) => {
       line[i ? "lineTo" : "moveTo"](a, b);
@@ -169,11 +177,11 @@ export function navigator({ scene, banner, height, note }) {
     get goal() { return trip?.goal || null; },
     // Resolves to the length of the way. `done` is called on arrival, and `side`
     // gives words to show in front of the directions.
-    async to(name, x, z, radius, from, { done, side } = {}) {
+    async to(name, x, z, radius, from, { done, side, roadside, canFinish } = {}) {
       const call = ++asked;
       try { graph ||= await network(); } catch { return note("Directions need a connection. Try again"); }
       if (call !== asked) return;
-      if (!plan({ name, x, z, radius, done, side }, ...from())) return note("No road leads there from here");
+      if (!plan({ name, x, z, radius, done, side, roadside, canFinish }, ...from())) return note("No road leads there from here");
       banner.hidden = false;
       // Jobs have to be ridden.
       auto.hidden = !!side;
@@ -183,8 +191,18 @@ export function navigator({ scene, banner, height, note }) {
     },
     update(x, z, clock, dt) {
       if (!trip) return;
-      const { path, marks, goal } = trip;
-      if (Math.hypot(x - goal.x, z - goal.z) < goal.radius) {
+      const { goal } = trip;
+      if (goal.stop?.refine && Math.hypot(x-goal.x,z-goal.z) < 220) {
+        const curb = goal.stop.refine();
+        if (curb && plan({ ...goal, x: curb.x, z: curb.z }, x, z)) {
+          // The customer and the route share this stop.
+          Object.assign(goal.stop, curb);
+          delete goal.stop.refine;
+          return;
+        }
+      }
+      const { path, marks } = trip;
+      if (Math.hypot(x - goal.x, z - goal.z) < goal.radius && (!goal.canFinish || goal.canFinish())) {
         stop();
         if (goal.done) goal.done();
         else note("You have arrived: " + goal.name, 3500);

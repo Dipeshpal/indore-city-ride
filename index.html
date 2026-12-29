@@ -411,6 +411,53 @@ footer span{transition:opacity .7s}
 @keyframes stampIn{from{transform:translateX(-50%) scale(1.5);opacity:0}}
 @media(prefers-reduced-motion:reduce){#stamped{animation:none}}
 @media(max-height:420px){#passport header{padding:7px 14px 0}#passport h2{font-size:17px}#passport p{padding:0 14px 6px;font-size:12px}#passport .extras{padding:0 14px 8px}.stamps{padding:0 14px 12px}}
+/* Keep primary actions on the ride, and group less frequent settings. */
+#stick,#more,#inputMode{display:none}
+@media(min-width:971px) and (not (any-pointer:coarse)){
+  #settings{gap:6px;align-content:flex-start}
+  #settings :is(button,select){font-size:13px;min-height:40px;padding:8px 12px;border-radius:14px}
+  #more{display:block;order:1}
+  #settings:not(.expanded)>:not(#goto,#jump,#view,#deliver,#audio,#radio,#more,#vehicle,#nextStation){display:none}
+  #settings.expanded{padding:10px;box-sizing:border-box;background:#102927ed;border-radius:18px;max-width:min(710px,100vw - 270px);max-height:70vh;overflow:auto}
+  #more[aria-expanded=true]{background:#ffc35d;color:#132924}
+  body>header{max-width:196px}
+  body>header h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:970px),(any-pointer:coarse){
+  #inputMode{display:block;background:#ffc35d;color:#112c27;font-weight:750}
+  #settings #jump{position:absolute;width:1px}
+  #menuTitle{align-self:center}
+  #touch{--pad:clamp(56px,16vmin,78px);grid-template-columns:var(--pad) var(--pad) 1fr var(--pad) var(--pad);
+    grid-template-rows:clamp(44px,11vmin,52px) var(--pad);gap:9px}
+  #touch button{background:#102927bc;box-shadow:0 2px 9px #0003,inset 0 0 0 1px #ffffff4a;backdrop-filter:blur(5px)}
+  #touch button[data-k="a"],#touch button[data-k="d"]{border-radius:20px;font-size:32px}
+  #touch button[data-k="d"]{grid-area:2/5}
+  #touch button[data-k=" "]{grid-area:1/1;border-radius:24px}
+  #touch button[data-k="s"]{grid-area:2/2;font-size:11px}
+  #touch button[data-k="w"]{grid-area:2/4;font-size:14px}
+  #touch button[data-k="w"][aria-pressed=true]{background:#64e7b6}
+  #touch button[data-k="shift"]{grid-area:1/5;border-radius:24px;font-size:12px}
+  #touch.analog [data-k="a"],#touch.analog [data-k="d"]{display:none}
+  #touch.analog [data-k=" "]{grid-area:1/4}
+  #touch.analog [data-k="s"]{grid-area:2/4}
+  #touch.analog [data-k="w"]{grid-area:2/5}
+  #touch.analog #stick{display:flex;grid-area:1/1/3/3;align-self:end;justify-content:space-between;align-items:center;flex-direction:column;
+    height:100%;aspect-ratio:1;box-sizing:border-box;border-radius:50%;padding:8px;background:#0a2724b8;
+    border:2px solid #ffffffbc;position:relative;pointer-events:auto;touch-action:none;font-size:10px;letter-spacing:1px}
+  #stick:before,#stick:after{position:absolute;top:50%;transform:translateY(-55%);font-size:23px;content:"\2039";left:10%}
+  #stick:after{content:"\203a";left:auto;right:10%}
+  #stick i{position:absolute;top:32%;left:32%;width:36%;height:36%;border-radius:50%;background:#ffda93;box-shadow:0 2px 7px #0006;transform:translate(var(--dx,0),var(--dy,0))}
+  #stick.braking{background:#892f2cde}
+  #route{white-space:normal;line-height:1.25;gap:5px;max-width:min(480px,calc(100vw - 2 * var(--mini) - 40px))}
+  #route button{padding:5px 9px}
+  #dropnote:not(:empty){white-space:normal;width:max-content;max-width:80vw;top:35%;font-size:12px;text-align:center}
+  #map:not(.large){border-radius:50%;aspect-ratio:1;object-fit:cover}
+  footer{top:calc(var(--top) + var(--mini) + 3px)}
+}
+@media(max-width:480px){
+  #route{top:calc(var(--top) + 106px);max-width:94vw;width:max-content}
+  #touch{--pad:clamp(52px,16vw,72px);gap:6px}
+}
 </style>
   <script type="importmap">
     { "imports": {
@@ -442,6 +489,8 @@ footer span{transition:opacity .7s}
   <nav id="settings" aria-label="Ride settings">
     <strong id="menuTitle">Ride settings</strong>
     <button id="dismiss" aria-label="Close menu">&times;</button>
+    <select id="inputMode" aria-label="Steering controls"><option value="buttons">Buttons</option><option value="joystick">Joystick</option></select>
+    <button id="more" aria-expanded="false">More</button>
     <button id="goto" aria-label="Choose a place on the map">Go to…</button>
     <select id="jump" aria-label="Jump to location">
       <option value="">Go to…</option>
@@ -532,9 +581,10 @@ footer span{transition:opacity .7s}
   </svg>
   <div id="dash"><b id="speed">0</b> km/h</div>
 <div id="touch">
+<div id="stick" role="group" aria-label="Drag to steer, up to ride, down to brake"><span>AUTO</span><i></i><span>BRAKE</span></div>
 <button data-k="a" aria-label="Steer left">←</button><button data-k="d" aria-label="Steer right">→</button>
 <button id="bell">Bell</button><button id="openMap">Map</button>
-<button data-k="s" aria-label="Reverse">Reverse</button><button data-k=" " aria-label="Brake with space">Brake</button><button data-k="w" aria-label="Pedal">Ride ↑</button><button data-k="shift" aria-label="Boost with shift">Boost ⇧</button>
+<button data-k="s" aria-label="Reverse">Reverse</button><button data-k=" " aria-label="Brake with space">Brake</button><button data-k="w" aria-pressed="false">Ride ↑</button><button data-k="shift" aria-label="Boost with shift">Boost ⇧</button>
 </div>
 <div id="maphelp">Tap to ride here · Drag to pan · Pinch or scroll to zoom</div>
 <div id="mapbar"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="locate">Find me</button><button id="fit">Full route</button><button id="closeMap">Close</button></div>
@@ -562,7 +612,7 @@ footer span{transition:opacity .7s}
 <section id="install" role="dialog" aria-labelledby="installTitle" hidden>
   <img src="icons/icon-192.png" alt="" />
   <h2 id="installTitle">Play it as an app</h2>
-  <p id="installText" role="status">Install Indore City Ride to open it full screen and sideways, without the browser bars.</p>
+  <p id="installText" role="status">Install Indore City Ride to open it full screen in either orientation, without the browser bars.</p>
   <div class="actions">
     <button id="installNow">Install app</button><button id="installPlay">Full screen now</button><button id="installLater">Not now</button>
   </div>
@@ -572,7 +622,7 @@ footer span{transition:opacity .7s}
 <section id="passport" role="dialog" aria-label="Indore Darshan stamp book" hidden></section>
 <div id="stamped" role="status" hidden></div>
 <div id="route" hidden></div>
-<div id="rotateTip" role="status">Turn your phone sideways for a wider view</div>
+
   <footer>
     <a href="https://www.openstreetmap.org/copyright"
       >© OpenStreetMap contributors, Overture Maps · ODbL</a
