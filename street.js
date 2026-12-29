@@ -93,6 +93,10 @@ export function cycle(scene) {
       1,
     );
     rim.rotation.y = Math.PI / 2;
+    const bead = part(wheel, new T.TorusGeometry(.31, .008, 5, 40), metal, 0, 0, 0, 1, 1, 1);
+    bead.rotation.y = Math.PI / 2;
+    rod(wheel, metal, .035, [-.065,0,0], [.065,0,0]);
+    box(wheel, 0xffab23, 0, .247, 0, .02, .034, .087);
     for (let j = 0; j < 10; j++) {
       const a = (j * Math.PI) / 10,
         y = Math.cos(a) * 0.32,
@@ -134,12 +138,21 @@ export function cycle(scene) {
   rod(g, black, 0.007, [0.035, 0.305, 0.09], [0.035, 0.345, 0.57]);
   // Everything added from here is the cyclist, except the pedals.
   const bodyStart = g.children.length;
-  const shirt = 0x157c79, helmet = 0xffb62d;
+  const shirt = 0x126963, helmet = 0xffb62d;
   oval(g, shirt, 0, 1.36, -0.05, 0.198, 0.27, 0.142).rotation.x = -0.57;
   oval(g, shirt, 0, 1.17, 0.08, 0.172, 0.2, 0.13).rotation.x = -0.45;
   // A light band across the back.
   const band = part(g, pipe, 0xf4efdf, 0, 1.3, -0.012, 0.201, 0.036, 0.156);
   band.rotation.x = -0.57;
+  // Three jersey pockets with reflective piping, and a contrasting collar.
+  for (const k of [-1, 0, 1]) {
+    const z = .204 - Math.abs(k) * .023;
+    for (const [y, depth, h, color] of [[1.17,z,.12,0x104845],[1.215,z-.019,.013,0xe5dac0]]) {
+      const pocket = box(g, color, k*.09, y, depth, .086, h, .028);
+      pocket.rotation.set(-.48, k*.41, 0, "YXZ");
+    }
+  }
+  oval(g, black, 0, 1.56, -.192, .092, .047, .085).rotation.x = -.55;
   oval(g, black, 0, 1.03, 0.17, 0.186, 0.135, 0.158);
   rod(g, skin, 0.055, [0, 1.52, -0.17], [0, 1.66, -0.25]);
   oval(g, skin, 0, 1.73, -0.275, 0.118, 0.155, 0.13);
@@ -154,6 +167,8 @@ export function cycle(scene) {
   oval(g, helmet, 0, 1.812, -0.262, 0.156, 0.052, 0.203);
   for (const k of [-1, 0, 1]) oval(g, helmet, k * 0.066, 1.872 - 0.014 * Math.abs(k), -0.25, 0.022, 0.066, 0.172);
   for (const k of [-0.55, 0.55]) oval(g, black, k * 0.066, 1.865, -0.25, 0.018, 0.058, 0.165);
+  oval(g, black, 0, 1.804, -.065, .067, .025, .016);
+  oval(g, 0xff3721, 0, 1.805, -.054, .046, .013, .011);
   for (const s of [-1, 1]) {
     const shoulder = [s * 0.18, 1.51, -0.13],
       elbow = [s * 0.264, 1.29, -0.26];
@@ -178,21 +193,26 @@ export function cycle(scene) {
     body = [rider, ...legs.flatMap(({ thigh, shin, shoe }) => [thigh, shin, shoe])];
   still(parts.slice(0, bodyStart));
   for (const wheel of wheels) join(wheel, wheel.children.slice());
-  let spin = 0;
+  let spin = 0, cadence = 0, crankAngle = 0;
   g.rotation.order = "YXZ";
-  return (x, y, z, yaw, v, dt, show, seated = true, lean = 0) => {
+  return (x, y, z, yaw, v, dt, show, seated = true, lean = 0, pedaling = false) => {
     g.visible = show;
     for (const m of body) m.visible = seated;
     g.position.set(x, y + 0.2 * Math.max(0, Math.abs(lean) - 0.4), z);
     g.rotation.set(0, -yaw, -lean);
-    spin += (dt * v) / 0.34;
+    // Freewheel when coasting. Shift up at speed so even a boost stays
+    // below 105 rpm at the crank while the tyres follow actual distance.
+    spin += (dt * v) / .369;
+    cadence = T.MathUtils.damp(cadence, pedaling ? 10.9 * Math.tanh(v / 9) : 0, 10, dt);
+    crankAngle += dt * cadence;
+    rider.position.x = .014 * Math.sin(crankAngle) * cadence / 11;
     for (const wheel of wheels) wheel.rotation.x = -spin;
     for (const { s, thigh, shin, shoe, pedal } of legs) {
       const hip = new V(0.135 * s, 1.035, 0.15),
         foot = new V(
           0.14 * s,
-          0.424 + s * 0.17 * Math.sin(spin * 0.39),
-          0.08 + s * 0.17 * Math.cos(spin * 0.39),
+          0.424 + s * 0.17 * Math.sin(crankAngle),
+          0.08 + s * 0.17 * Math.cos(crankAngle),
         );
       const mid = hip.clone().lerp(foot, 0.5),
         delta = foot.clone().sub(hip);
