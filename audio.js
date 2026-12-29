@@ -23,9 +23,30 @@ const LINES = [
   ["बड़े, कहाँ गायब हो आजकल?", "Bade, kahaan gayab ho aajkal?"],
 ];
 
+// SpeechSynthesisVoice has no standard gender field. Prefer named voices
+// and keep anonymous device voices separate when there are at least two.
+function voiceRole(voice) {
+  const name = (voice.name || "").replace(/Neural\b/gi, "");
+  if (/\b(male|madhur|hemant|ravi|prabhat|rishi|david|mark|james|alex|daniel|fred|aaron|guy|ryan)\b/i.test(name)) return "male";
+  if (/\b(female|swara|kalpana|heera|lekha|veena|neerja|zira|samantha|susan|karen|jenny|aria)\b/i.test(name)) return "female";
+}
+
+function chooseVoice(voices, role, id) {
+  const pools = [/^hi([-_]|$)/i, /^en[-_]IN$/i, /^en([-_]|$)/i].map(re => voices.filter(v => re.test(v.lang)));
+  for (const pool of pools) {
+    const matches = pool.filter(v => voiceRole(v) === role);
+    if (matches.length) return matches[Math.abs(id) % matches.length];
+  }
+  for (const pool of pools) {
+    const unknown = pool.filter(v => !voiceRole(v));
+    if (unknown.length) return unknown[role === "female" && unknown.length > 1 ? 1 : 0];
+  }
+  return pools.find(pool => pool.length)?.[0];
+}
+
 function streetTalk(caption) {
   const synth = window.speechSynthesis;
-  let due = 3, active, lastSpeaker, lastLine, bag = [];
+  let due = 3, active, lastSpeaker, lastLine, nextRole = "male", bag = [];
   function stop() {
     if (!active) return;
     active = null;
@@ -42,24 +63,26 @@ function streetTalk(caption) {
     if (synth?.speaking || synth?.pending) return;
     const nearby = actors.filter(o => o.walk && o.deck === me.deck && far(o) < 16);
     if (!nearby.length) return;
+    const preferred = nearby.filter(o => o.voiceRole === nextRole);
     const others = nearby.filter(o => o.model !== lastSpeaker);
     const pick = list => list[Math.floor(Math.random() * list.length)];
-    const speaker = pick(others.length ? others : nearby);
+    const speaker = pick(preferred.length ? preferred : others.length ? others : nearby);
+    const role = speaker.voiceRole || nextRole;
+    nextRole = role === "male" ? "female" : "male";
     lastSpeaker = speaker.model;
     due = t + 12 + Math.random() * 14;
     if (!bag.length) bag = LINES.slice();
     const line = pick(bag.filter(l => l !== lastLine));
     bag.splice(bag.indexOf(line), 1);
     lastLine = line;
-    const voices = synth?.getVoices() ?? [];
-    const hindi = voices.filter(v => /^hi([-_]|$)/i.test(v.lang));
-    const indian = voices.filter(v => /^en[-_]IN$/i.test(v.lang));
-    const pool = hindi.length ? hindi : indian.length ? indian : voices.filter(v => /^en/i.test(v.lang));
     if (!synth || !window.SpeechSynthesisUtterance) return caption(line[1]);
-    if (!hindi.length) caption(line[1]);
+    const voice = chooseVoice(synth.getVoices(), role, speaker.id);
+    const hindi = !voice || /^hi/i.test(voice.lang);
+    if (!voice || !hindi) caption(line[1]);
     // Some mobile engines expose no voice list but can still resolve hi-IN.
-    const speech = new SpeechSynthesisUtterance(line[hindi.length || !pool.length ? 0 : 1]);
-    if (pool.length) speech.voice = pool[Math.abs(speaker.id) % pool.length];
+    const speech = new SpeechSynthesisUtterance(line[hindi ? 0 : 1]);
+    if (voice) speech.voice = voice;
+    if (!voice || voiceRole(voice) !== role) speech.pitch = role === "male" ? 0.74 : 1.12;
     speech.lang = speech.voice?.lang || "hi-IN";
     speech.volume = 0.65 / (1 + (far(speaker) / 11) ** 2);
     speech.rate = 1.04;
@@ -67,13 +90,13 @@ function streetTalk(caption) {
     speech.onend = speech.onerror = event => {
       if (active?.speech !== speech) return;
       active = null;
-      if (event.type === "error" && hindi.length) caption(line[1]);
+      if (event.type === "error" && voice && hindi) caption(line[1]);
     };
     try {
       synth.speak(speech);
     } catch {
       active = null;
-      if (hindi.length) caption(line[1]);
+      if (voice && hindi) caption(line[1]);
     }
   }
   return { update, stop };

@@ -165,6 +165,7 @@ function figure(i) {
   const lids = [];
   for (const s of [-1, 1]) put(lids, ball, skin, s * 0.045, 0.013, 0.114, 0.027, 0.02, 0.019);
   const made = {
+    voiceRole: woman ? "female" : "male",
     head: fuse(head), lids: fuse(lids), body: fuse(body), arms: arms.map(fuse), legs: legs.map(fuse),
     size: (kind === "school" ? 0.72 + 0.03 * (i % 4) : woman ? 0.93 : 0.99) + 0.012 * (i % 5) - (kind === "elder" ? 0.04 : 0), stride: long ? 0.42 : kind === "elder" ? 0.55 : kind === "kurta" || kind === "suit" ? 0.72 : 1,
     // Someone who carries a stick needs that hand.
@@ -176,13 +177,14 @@ function figure(i) {
 
 // A person as a group, with the parts that move.
 export function person(i, live) {
-  const { head, lids, body, arms, legs, size, stride, stick, shoulder } = figure(i), g = new T.Group(), man = new T.Group(), mesh = (geometry, x, y) => {
+  const { head, lids, body, arms, legs, size, stride, stick, shoulder, voiceRole } = figure(i), g = new T.Group(), man = new T.Group(), mesh = (geometry, x, y) => {
     const part = new T.Mesh(geometry, dyed);
     part.position.set(x, y, 0);
     part.castShadow = live;
     man.add(part);
     return part;
   };
+  g.userData.voiceRole = voiceRole;
   man.scale.setScalar(size);
   g.add(man);
   mesh(body, 0, 0);
