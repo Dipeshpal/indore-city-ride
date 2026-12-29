@@ -218,7 +218,7 @@ with sync_playwright() as p:
  after=stamps();t.reload();t.wait_for_function('!!window.testRide');assert stamps()==after,stamps()
  assert not t.locator('text=Fix a building').count()
  t.select_option('#jump','market')
- t.keyboard.press('v')
+ assert t.evaluate('stats()[5]')==1,'start in centered chase view'
  t.mouse.move(456,330);t.mouse.down();t.mouse.move(557,356,steps=4)
  assert abs(t.evaluate('stats()[2]'))>.1
  assert t.evaluate('stats()[3]')>.05,'dragging down looks up'
@@ -230,7 +230,8 @@ with sync_playwright() as p:
  t.keyboard.up('w');t.keyboard.down('Space');t.wait_for_function('Math.abs(stats()[2])<.06 && stats()[4]===0',timeout=90000)
  print(t.evaluate('stats()'))
  assert abs(t.evaluate('stats()[2]'))<.06 and t.evaluate('stats()[4]')==0
- t.keyboard.up('Space');t.keyboard.press('v');t.wait_for_timeout(400)
+ t.keyboard.up('Space');t.keyboard.press('v')
+ t.wait_for_function('stats()[5]===2 && !document.querySelector("#locator").hidden',timeout=15000)
  assert t.locator('#locator').is_visible()
  t.keyboard.press('b')
  t.click('#audio')
