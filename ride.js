@@ -2482,7 +2482,14 @@ const audio = sound($("audio"), line => {
       onresize();
     },
   }),
-  tiffin = delivery({ button: $("deliver"), places: STAMPS, way, note, from: () => [x, z] }),
+  tiffin = delivery({
+    button: $("deliver"), scene, way, note, from: () => [x,z], roadside,
+    places: STAMPS.map(([name, label, X, Z]) => {
+      const [a,b] = name === "Nehru Stadium" ? [2698,808] : VIEWS[name] || [X,Z];
+      return [name,label,a,b];
+    }),
+    ground: (a,b) => sides.lift(a,b), canFinish: () => !aloft,
+  }),
   meter = fares({
     button: $("fares"), places: STAMPS, way, note, scene, from: () => [x, z], seat: (n) => (ride.load = n),
     // A free spot beside the road, facing it.
@@ -2508,6 +2515,29 @@ const audio = sound($("audio"), line => {
     },
   });
 way.ended = () => (touring = null, jobless());
+// Walk back along the route to a clear stop, with a clear path to the verge.
+function roadside(path) {
+  let left = 140;
+  for (let i=path.length-1;i>0 && left>0;i--) {
+    const [X,Z]=path[i], [u,w]=path[i-1], l=Math.hypot(X-u,Z-w);
+    if (l<.1) continue;
+    const dx=(X-u)/l, dz=(Z-w)/l;
+    for (let s=0;s<Math.min(l,left);s+=3) {
+      const x=X-dx*s, z=Z-dz*s;
+      if (overpass.find(x,z) || shastri.find(x,z) || wall(x,z,.9) || !safeCrossing(x,z) || inLake(x,z)) continue;
+      for (const side of [-1,1]) {
+        for (let d=.5;d<=10;d+=.5) {
+          const a=x+side*dz*d, b=z-side*dx*d;
+          if (wall(a,b,.45) || !safeCrossing(a,b) || inLake(a,b)) break;
+          if (d<2 || (inBounds(x,z) ? nearest(a,b).best<.2 : d<4)) continue;
+          path.length=i+1;
+          return {x,z,a,b};
+        }
+      }
+    }
+    left-=l;
+  }
+}
 function jobless() {
   tiffin.end();
   meter.end();
@@ -2865,15 +2895,13 @@ function frame(now) {
     tilt *= Math.exp(-elapsed * 5);
   }
   gaze *= Math.exp((-Math.abs(v) * dt) / 14);
-  // Show the bicycle in three-quarter view at rest, then line up behind
-  // the rider. A small, damped lag lets the bike turn before the camera.
+  // Keep the chase camera directly behind the rider, even through turns.
   const tracking = mode === 1 && !walking && !calm.matches && !fallen;
   const pace = tracking ? T.MathUtils.smoothstep(Math.abs(v), 0, 23) : 0;
   chaseSpeed = T.MathUtils.damp(chaseSpeed, pace, 4, dt);
   chaseTurn = T.MathUtils.damp(chaseTurn, tracking ? steering * Math.min(1, Math.abs(v)/6) : 0, 6, dt);
   brakeDive = T.MathUtils.damp(brakeDive, tracking && keys[" "] ? Math.min(1, Math.abs(v)/8) : 0, 9, dt);
-  const orbitYaw = walking ? 0.29 : 0.22 * (1 - T.MathUtils.smoothstep(chaseSpeed, 0, .48)) - chaseTurn * .115;
-  const heading = yaw + look + (mode === 1 ? orbitYaw : 0) + (keys.c && !air ? Math.PI : 0),
+  const heading = yaw + look + (keys.c && !air ? Math.PI : 0),
     // Ease the wheels up a kerb instead of jumping it.
     height = onDeck(x, z)?.h ?? (kerb += (sides.lift(x, z) - kerb) * (1 - Math.exp(-dt * 16))),
     chase = mode === 1;
@@ -2984,7 +3012,7 @@ function frame(now) {
   calmFor = Math.abs(v) > 1.5 && !mobile.matches ? calmFor + dt : 0;
   document.body.classList.toggle("quiet", calmFor > 2.5);
   way.update(x, z, clock, dt);
-  tiffin.update(dt, x, z);
+  tiffin.update(dt, x, z, clock);
   meter.update(x, z, walking ? 9 : v, clock);
   nightMarket.run(x, z, clock, day.dark);
   climate.update(cam.position, height, !aloft && (((overpass.find(x, z) || shastri.find(x, z))?.h ?? 0) > 4 || insidePalace(x, z, -46.4) || mandir(x, z)), clock, dt, day.dark);
