@@ -21,6 +21,8 @@ Run `npm ci` and `npm start` with Node and Python 3 installed. Open http://127.0
 
 Start tour takes you from Sarafa to Palasia via Rajwada, Krishnapura Chhatris, Mahatma Gandhi Marg, Shastri Flyover and Regal. The speed selector sets the tour pace and manual top speed. Use Go to for individual stops.
 
+Choose **Indore Junction** and head straight through the passage below the clock to reach platform 1. Ride or walk beside the trains and under Shastri Bridge. Approach a ramp to ride on top. Map drops on clear platforms and tracks stay at ground level. Trains and closed gates still block movement.
+
 - WASD or arrows to ride. Space brakes. The default limit is 60 km/h. Hold W or the up arrow to accelerate. Shift boosts to 100 km/h. Steering or pedalling takes over from the tour.
 - Click the view to look around with the mouse alone. Then the left button rings the bell, the right button zooms, the wheel changes the radio station and Esc frees the mouse. Dragging works too. On foot with a captured mouse, W, A, S and D follow the camera. Hold C to look behind.
 - On touch screens a sideways swipe drags the scene. Up and down is inverted for mouse and touch: drag down to look up. Release for automatic centering or press C. V cycles through outside, aerial and first person. R returns to Rajwada.

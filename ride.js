@@ -447,14 +447,19 @@ paint(ASPHALT);
 function deck(X) {
   return Math.max(0, Math.min(8, (X - 1169.2) * 0.05, (1622 - X) * 0.05));
 }
-const besideFlyover = (X, Z) => X >= 1169.2 && X <= 1622 && Math.abs(Z + 186 + (X - 1200) * 0.105) <= 23;
-function ground(X, Z) {
-  if (!besideFlyover(X, Z)) return 0;
-  const j = east.findIndex(([u]) => u >= X);
-  const a = east[j - 1][0],
-    b = east[j][0];
-  return T.MathUtils.lerp(deck(a), deck(b), (X - a) / (b - a));
-}
+// Shastri is drawn by hand below. Join each carriageway's mapped sections
+// and interpolate the same vertex heights for physics, independently of land.
+const spans = city.r.filter(([, name]) => name === "Shastri Flyover").map(([p]) => p);
+const shastri = flyovers([1169.2, 1618.7].map(start => {
+  const points = [...spans.find(p => p[0][0] === start)];
+  for (let i = 1; i < spans.length; i++) {
+    const [x, z] = points.at(-1);
+    const next = spans.find(([[a, b]]) => a === x && b === z);
+    if (!next) break;
+    points.push(...next.slice(1));
+  }
+  return { name: "Shastri Flyover", width: 9, path: points.flat(), heights: points.map(([x]) => deck(x)) };
+}));
 for (const [p, name, width] of r)
   for (let i = 1; i < p.length; i++) {
     const [x, z] = p[i - 1],
@@ -1111,7 +1116,7 @@ scene.children.at(-1).castShadow = scene.children.at(-1).receiveShadow = true;
 // Pigeons in front of the palace, in the courtyard and by the Chhatris.
 const ambient = life(scene, [[34, -28, 14], [36, -64, 12], [-17, -46.4, 10], [296, -100, 12]]);
 const ride = garage(scene, { select: document.getElementById("vehicle"), changed: () => mounted() }),
-  crowd = traffic(scene, tracks, (X, Z, deck) => (deck && overpass.at(deck, X, Z)?.h) || ground(X, Z) + sides.lift(X, Z), r);
+  crowd = traffic(scene, tracks, (X, Z, deck) => (deck && overpass.at(deck, X, Z)?.h) ?? sides.lift(X, Z), r, shastri);
 
 const $ = (id) => document.getElementById(id),
   ctx = $("map").getContext("2d"),
@@ -1276,6 +1281,7 @@ function spawn(X = 42.25, Z = -45.54, A = -1.535) {
   }
   look = tilt = gaze = 0;
   aloft = null;
+  level = 0;
   stand();
   x = X;
   z = Z;
@@ -1331,7 +1337,7 @@ const VIEWS = {
   "Gandhi Hall": [1210.5, -213, 0.3],
   "C21 Mall": [3950.5, -2894, 1.83],
   "Kanch Mandir": [-602, 181, 3.14],
-  "Indore Junction": [1424, 134, -1.57],
+  "Indore Junction": [1424, 132, -Math.PI/2],
   "Indore Airport": [-5212, -1141, 2.73],
   "Indore Zoo": [2333, 1543, 2.67],
   "Central Museum": [2464, 1391, 1.6],
@@ -1362,6 +1368,7 @@ $("jump").onchange = (e) => {
     else drop(X,Z);
   } else if (id) {
     spawn(...starts[id]);
+    if (id === "bridge") aloft = shastri.decks[0];
     gaze = 0.17;
   }
   e.target.value = "";
@@ -1692,22 +1699,24 @@ const armAt = (X, Z) => aloft && level > 1 && overpass.find(X, Z, level, aloft);
 const upThere = (X, Z) => onDeck(X, Z) || armAt(X, Z);
 // Step on at the foot of a ramp or where two decks join, and off at its end.
 function settle() {
-  const on = onDeck(x, z) || overpass.find(x, z, aloft ? level : 0);
+  const on = onDeck(x, z) || overpass.find(x, z, aloft ? level : 0) || (!aloft && shastri.find(x, z, 0));
   aloft = on ? on.deck || aloft : null;
   level = on ? on.h : 0;
 }
 function rideable(X, Z) {
   const on = onDeck(X, Z), arm = armAt(X, Z);
   if (on || arm) return [[on, aloft], [arm, arm?.deck]].some(([o, deck]) => o && Math.abs(o.off) < deck.width / 2 - 0.55);
+  return groundRideable(X, Z);
+}
+function groundRideable(X, Z) {
   if(!inBounds(X,Z) || !safeCrossing(X,Z))return false;
   // The Rajwada garden island.
   if (X > 46.6 && X < 79.4 && Z > -84.4 && Z < -35.6) return false;
-  const { best, road } = nearest(X, Z), raised = besideFlyover(X, Z);
-  if (raised && road.name === "Shastri Flyover") return best < -0.34;
+  const { best, road } = nearest(X, Z);
   if (best < (road.width >= 6 ? 5.25 : 2.4)) return true;
   // Open ground everywhere else: yards, paving and parks. Buildings, walls
   // and trees stop the bike by collision.
-  return !raised && !insidePalace(X, Z, -46.4) && !mandir(X, Z) && !inLake(X, Z);
+  return !insidePalace(X, Z, -46.4) && !mandir(X, Z) && !inLake(X, Z);
 }
 function inLake(X, Z) {
   return !!streamed.get(tileOf(X, Z))?.lakes?.some((p) => {
@@ -1741,7 +1750,7 @@ const available = new Set(cityMap.tiles), waiting = [],
   lakeside = park.leisure(scene, (hz, X, Z) => crowd.events.push({ kind: "flute", hz, id: 0, x: X, z: Z })),
   dancer = police.officer(scene),
   nightMarket = bazaar(scene, sarafa, signboards, lamp),
-  way = pathfinder({ scene, banner: $("route"), note, height: (X, Z) => (aloft && overpass.at(aloft, X, Z)?.h) || ground(X, Z) }),
+  way = pathfinder({ scene, banner: $("route"), note, height: (X, Z) => onDeck(X, Z)?.h ?? 0 }),
   // Close-up detail is drawn within this many metres of the rider.
   CLOSE = tier === "low" ? 90 : tier === "med" ? 130 : 190,
   sides = roadsides(scene, {
@@ -1964,7 +1973,7 @@ function* buildTile(id, data) {
   }
   if (trains) {
     const boards = signboards(scene, 8);
-    tile.meshes.push(...emit(id, 1, PLASTER, () => trains.build(id, free, (X, Z) => overpass.find(X, Z), boards, light)), ...added(() => boards.flush()));
+    tile.meshes.push(...emit(id, 1, PLASTER, () => trains.build(id, free, (X, Z) => overpass.find(X, Z) || shastri.find(X, Z), boards, light)), ...added(() => boards.flush()));
   }
   if (yellowLine) {
     const boards = signboards(scene, 8);
@@ -2129,6 +2138,17 @@ async function drop(X,Z){
  X=T.MathUtils.clamp(X,...CITY.x)
  Z=T.MathUtils.clamp(Z,...CITY.z)
  if(!await arrive(X,Z))return
+ // Keep a requested platform or track position instead of snapping to the
+ // nearest road (often the bridge overhead). Refresh distant trains first.
+ if(trains && (junction.onPlatform(X,Z) || trains.tracks.some(track=>track.nearest(X,Z).far<3))){
+   trains.run(X,Z,clock,0)
+   const bodies=[...trains.bodies,...crowd(X,Z,clock,0).filter(o=>!o.deck)]
+   if([0,-.7,.7].every(d=>groundRideable(X,Z+d)&&!inLake(X,Z+d)&&!wall(X,Z+d,.56)&&!contact(X,Z+d,bodies,.56))){
+     spawn(X,Z,0)
+     steering=0
+     return note('Bike placed here')
+   }
+ }
  const candidates=[]
  for(const road of allRoads()){
   const t=T.MathUtils.clamp(((X-road.x)*road.a+(Z-road.z)*road.d)/(road.l*road.l),0,1)
@@ -2140,8 +2160,8 @@ async function drop(X,Z){
  candidates.sort((a,b)=>a.dist-b.dist)
  if(!candidates.length||candidates[0].dist>1500)return note('No mapped street near there')
  const {u,w}=candidates[0]
- const bodies=crowd(u,w,clock,0)
- const clear=(a,b)=>!wall(a,b,.56)&&!contact(a,b,bodies)&&rideable(a,b)
+ const bodies=[...crowd(u,w,clock,0).filter(o=>!o.deck),...(trains?.bodies || [])]
+ const clear=(a,b)=>!wall(a,b,.56)&&!contact(a,b,bodies)&&groundRideable(a,b)
  for(const {u,w,road,dist} of candidates){
   const A=Math.atan2(road.a,-road.d)
   for(const step of [0,2,-2,4,-4,7,-7]){
@@ -2431,7 +2451,7 @@ const audio = sound($("audio"), line => {
     kerb(X, Z, dx, dz) {
       const spots = [2, 3, 4, 5, 6, 7.5].flatMap((d) => [d, -d]).map((d) => [X + dz * d, Z - dx * d]),
         at = spots.find(([a, b]) => nearest(a, b).best > 0.3 && !wall(a, b, 0.5) && inBounds(a, b) && safeCrossing(a, b)) || spots[0];
-      return [at[0], ground(...at) + sides.lift(...at), at[1], Math.atan2(X - at[0], at[1] - Z)];
+      return [at[0], sides.lift(...at), at[1], Math.atan2(X - at[0], at[1] - Z)];
     },
   }),
   party = festival({
@@ -2474,7 +2494,7 @@ const skyShown = skyFile.then(showSky);
 // Shops and homes light the old streets; two floodlights face the palace.
 for (const [X, Z] of [[25, -57], [25, -36]]) lamp("main", X, 6, Z, false, 0.25);
 for (const { x: X, z: Z, a, d, l, width } of segments)
-  if (width >= 4) for (let t = 9; t < l; t += 38) lamp("main", X + (a * t) / l, 5 + ground(X + (a * t) / l, Z + (d * t) / l), Z + (d * t) / l, false);
+  if (width >= 4) for (let t = 9; t < l; t += 38) lamp("main", X + (a * t) / l, 5 + (shastri.find(X + (a * t) / l, Z + (d * t) / l)?.h ?? 0), Z + (d * t) / l, false);
 // Where walkers may step and vehicles may swerve to make room for the rider.
 crowd.open = (X, Z, width, walk, slack = 0, deck = null) => deck ? Math.abs(overpass.at(deck, X, Z)?.off ?? 99) < deck.width / 2 - width - 0.4 : !wall(X, Z, width + 0.12) && !(!walk && trains?.held(X, Z)) &&
   (walk ? inBounds(X, Z) && safeCrossing(X, Z) : nearest(X, Z).best < slack - width * 0.6);
@@ -2519,7 +2539,7 @@ function scatter(everyone, height, dt) {
   const engines = everyone.filter((o) => !o.walk && !o.parked && !o.deck && Math.hypot(o.x - x, o.z - z) < 38);
   for (let n = often("smoke", Math.min(26, engines.length * 5)); n-- > 0; ) {
     const o = engines[Math.floor(Math.random() * engines.length)];
-    if (o) bits.emit("smoke", o.x - o.dx * o.length - o.dz * o.width * 0.5, ground(o.x, o.z) + 0.3, o.z - o.dz * o.length + o.dx * o.width * 0.5, -o.dx * 0.5, 0.15, -o.dz * 0.5, 0.25);
+    if (o) bits.emit("smoke", o.x - o.dx * o.length - o.dz * o.width * 0.5, 0.3, o.z - o.dz * o.length + o.dx * o.width * 0.5, -o.dx * 0.5, 0.15, -o.dz * 0.5, 0.25);
   }
   for (let n = often("leaf", 3); n-- > 0; ) {
     const crowns = canopy.get(Math.random() < 0.5 ? "main" : tileOf(x, z));
@@ -2744,6 +2764,7 @@ function frame(now) {
   const { road, best: off } = nearest(x, z);
   $("street").textContent =
     aloft ? aloft.name :
+    shastri.find(x, z) ? "Below Shastri Bridge" :
     move ? "High Court Square · " + move :
     Math.abs(x - 1365) < 70 && z > -70 && z < 270 ? "Indore Junction" + arrival() :
     KNOWN.find(([X, Z, r]) => Math.hypot(x - X, z - Z) < r)?.[3] ??
@@ -2807,7 +2828,7 @@ function frame(now) {
   gaze *= Math.exp((-Math.abs(v) * dt) / 14);
   const heading = yaw + look + (mode === 1 ? 0.29 : 0) + (keys.c && !air ? Math.PI : 0),
     // Ease the wheels up a kerb instead of jumping it.
-    height = onDeck(x, z)?.h || ground(x, z) + (kerb += (sides.lift(x, z) - kerb) * (1 - Math.exp(-dt * 16))),
+    height = onDeck(x, z)?.h ?? (kerb += (sides.lift(x, z) - kerb) * (1 - Math.exp(-dt * 16))),
     chase = mode === 1;
   // Look up a little towards the spires of Khajrana temple.
   const spires = (1 - T.MathUtils.smoothstep(Math.hypot(x - 5480, z + 1452), 45, 75)) *
@@ -2896,7 +2917,7 @@ function frame(now) {
   }
 
   if (walking) {
-    ride.draw(parked.x, (parked.deck && overpass.at(parked.deck, parked.x, parked.z)?.h) || ground(parked.x, parked.z) + sides.lift(parked.x, parked.z), parked.z, parked.yaw, 0, dt, true, false);
+    ride.draw(parked.x, (parked.deck && overpass.at(parked.deck, parked.x, parked.z)?.h) ?? sides.lift(parked.x, parked.z), parked.z, parked.yaw, 0, dt, true, false);
     visitor.visible = chase || air;
     visitor.position.set(x, height, z);
     visitor.rotation.y = -yaw;
@@ -2918,7 +2939,7 @@ function frame(now) {
   tiffin.update(dt, x, z);
   meter.update(x, z, walking ? 9 : v, clock);
   nightMarket.run(x, z, clock, day.dark);
-  climate.update(cam.position, ground(x, z), !aloft && ((overpass.find(x, z)?.h ?? 0) > 4 || insidePalace(x, z, -46.4) || mandir(x, z)), clock, dt, day.dark);
+  climate.update(cam.position, height, !aloft && (((overpass.find(x, z) || shastri.find(x, z))?.h ?? 0) > 4 || insidePalace(x, z, -46.4) || mandir(x, z)), clock, dt, day.dark);
   planes(x, z, clock);
   animals(x, z, clock);
   waterbirds(x, z, clock);

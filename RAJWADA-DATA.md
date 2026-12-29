@@ -108,6 +108,8 @@ These stand on the hand-built map; `REPLACES` in each module names the mapped ou
 
 ## Railway and Indore Junction
 
+For gameplay the station has an estimated eight-metre passage under the clock. Test from (1424, 132) facing west toward platform 1. Shastri uses the two existing carriageways in city.json with the same estimated heights as the visible road. Test the lower route from (1350, −163) facing north across both spans.
+
 `railway.js` draws 95 km of broad-gauge track, five stations and nine level crossings from OpenStreetMap; `junction.js` draws Indore Junction. Viewed on 26 December 2026; no imagery is stored.
 
 | Subject | Source and date | Read from the photo | Uncertain |

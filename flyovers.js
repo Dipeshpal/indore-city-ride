@@ -9,13 +9,13 @@ const TOP = 6.6, LIP = 0.92,
   PAINTED = [0xd9622c, 0xe3b02c, 0x2f6fa8, 0x3b8a63];
 
 export function flyovers(list) {
-  const decks = list.map(({ name, width, path, ramps, feet, two }) => {
+  const decks = list.map(({ name, width, path, ramps, feet, two, heights }) => {
     const points = [], marks = [0];
     for (let i = 0; i < path.length; i += 2) points.push([path[i], path[i + 1]]);
     for (let i = 1; i < points.length; i++) marks.push(marks[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
     const xs = points.map((p) => p[0]), zs = points.map((p) => p[1]);
     return {
-      name, width, points, marks, ramps, feet, two, total: marks.at(-1), festive: name.startsWith("Bengali"), wavy: name.startsWith("Khajrana"),
+      name, width, points, marks, ramps, feet, two, heights, total: marks.at(-1), festive: name.startsWith("Bengali"), wavy: name.startsWith("Khajrana"),
       box: [Math.min(...xs) - width, Math.max(...xs) + width, Math.min(...zs) - width, Math.max(...zs) + width],
     };
   });
@@ -49,8 +49,9 @@ export function flyovers(list) {
       if (far > best) continue;
       best = far;
       found = { s: deck.marks[k - 1] + c, off: far * Math.sign((Z - z) * a - (X - x) * d), nx: -d, nz: a };
+      if (deck.heights) found.h = deck.heights[k-1] + (deck.heights[k] - deck.heights[k-1]) * c / l;
     }
-    if (found) found.h = rise(deck, found.s);
+    if (found && !deck.heights) found.h = rise(deck, found.s);
     return found;
   }
   // The deck at a point, at about height `level` if given, other than `not`.

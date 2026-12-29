@@ -6,7 +6,7 @@ import { tools } from "./vijaynagar.js";
 // Indore Junction: the entrance block on Railway Station Road, four platforms
 // and two footbridges. Platforms and bridges are mapped; the front follows
 // Commons photos of 2010 to 2019, the roofs an aerial photo. Platforms are kept
-// low so that visitors on foot can step up. RAJWADA-DATA.md has the sources.
+// low enough for riders and walkers. RAJWADA-DATA.md has the sources.
 const CREAM = 0xe6c795, MAROON = 0x7a2f28, WHITE = 0xf2efe6, YELLOW = 0xf0c02a, GLASS = 0x5f9aa3, STEEL = 0x8f979b, SHEET = 0xb6bfc2, PAVE = 0xb9ae9d, DARK = 0x2b3033,
   FLOOR = 0.48,
   PLATFORMS = {
@@ -15,7 +15,8 @@ const CREAM = 0xe6c795, MAROON = 0x7a2f28, WHITE = 0xf2efe6, YELLOW = 0xf0c02a, 
     4: [[1323.4, 312], [1315, 269.5], [1309.4, 244.1], [1307.1, 222.4], [1306.9, 190.2], [1317.9, -23.6], [1322.7, -49.7], [1342, -112], [1335.3, -114], [1314, -51.9], [1310.4, -35], [1308.4, -19.1], [1295.8, 190.8], [1296.7, 224.3], [1298.6, 245.9], [1308, 285.6], [1318.7, 299.6]],
   };
 
-export const mandir = (X, Z) => X > 1294 && X < 1397 && Z > -183 && Z < 327 && Object.values(PLATFORMS).some((p) => contains(p, X, Z));
+export const onPlatform = (x, z) => x > 1294 && x < 1397 && z > -183 && z < 327 &&
+  Object.values(PLATFORMS).some(p => contains(p, x, z));
 
 // Left and right edge of a platform at one z.
 function edges(p, z) {
@@ -96,11 +97,19 @@ function platforms(k, signs) {
 
 function building(k, signs) {
   const { front, solid } = tools(k, signs), { quad, light, ring } = k, X = 1392.4, Z0 = 69, Z1 = 195, H = 9.4;
-  solid([[1377.4, Z0], [X, Z0], [X, Z1], [1371.4, Z1]], H, CREAM);
+  // Leave a continuous ground-floor passage under the clock to platform 1.
+  const rear = z => 1377.4 - 6 * (z - Z0) / (Z1 - Z0);
+  for (const [a, b, y] of [[Z0,128,0], [128,136,3.8], [136,Z1,0]])
+    solid([[rear(a), a], [X, a], [X, b], [rear(b), b]], H-y, CREAM, y);
+  quad([1374,3.8,128],[1374,3.8,136],[X+3,3.8,136],[X+3,3.8,128],WHITE);
+  for (const x of [1377, 1384, 1391]) {
+    solid(box(x-0.15,x+0.15,130,134),0.08,WHITE,3.68);
+    light(x,3.6,132);
+  }
   // Seen from the road, left is south.
   const f = front([X, Z1], [X, Z0]), m = f.L / 2, back = front([1377.4, Z0], [1371.4, Z1]);
   for (const g of [f, back]) {
-    g.box(0, g.L, 0, 0.8, 0, 0.15, MAROON);
+    for (const [a,b] of [[0,g.L/2-4.1],[g.L/2+4.1,g.L]]) g.box(a,b,0,0.8,0,0.15,MAROON);
     g.box(0, g.L, 4.7, 0.25, 0, 0.35, MAROON);
     g.box(-0.2, g.L + 0.2, H - 0.2, 0.35, -0.2, 0.6, MAROON);
   }
@@ -112,11 +121,13 @@ function building(k, signs) {
       f.box(u - 1.4, u + 1.4, y + 2.35, 0.14, 0, 0.6, MAROON);
     }
   for (let u = 3; u < back.L - 3; u += 7) {
+    if (Math.abs(u + 1.5 - back.L / 2) < 5.6) continue;
     back.panel(u, u + 3, 0.5, 3.4, 0.06, u % 2 ? 0x4a3a30 : 0x35424a);
     back.panel(u, u + 3, 3.4, 4.1, 0.08, [0x24599c, 0xb8322a, 0x2f7d5a][Math.round(u / 7) % 3]);
   }
   // Entrance block with glass corners, a ribbed canopy and the station clock.
-  f.box(m - 14, m + 14, 0, 11.2, 0, 3, CREAM);
+  f.box(m - 14, m + 14, 3.8, 7.4, 0, 3, CREAM);
+  for (const u of [m-14,m+4]) f.box(u,u+10,0,3.8,0,3,CREAM);
   f.box(m - 10.4, m + 10.4, 11.2, 1.5, 0, 3, CREAM);
   f.box(m - 14.2, m + 14.2, 11.1, 0.28, 0, 3.25, MAROON);
   f.box(m - 10.6, m + 10.6, 12.6, 0.28, 0, 3.25, MAROON);
@@ -130,12 +141,12 @@ function building(k, signs) {
   for (const u of [-1.75, 1.75]) f.box(m + u - 0.16, m + u + 0.16, 4.9, 5.2, 3, 0.35, MAROON);
   for (let i = 0; i < 4; i++) f.box(m - 9.5, m + 9.5, 3.9 + i * 0.27, 0.16, 3, 8.1 - i * 0.08, i % 2 ? MAROON : CREAM);
   f.box(m - 9.3, m + 9.3, 3.95, 0.95, 3, 7.8, CREAM);
-  f.panel(m - 8.6, m + 8.6, 0.1, 3.8, 3.04, 0x2a2622);
+  f.board("PLATFORM 1", m, 3.35, 6, 0.72, 0x24599c, 3.04);
   for (const u of [-8.8, -4.4, 4.4, 8.8]) {
     const [x, , z] = f.at(m + u, 0, 10.7);
     solid(box(x - 0.3, x + 0.3, z - 0.3, z + 0.3), 3.95, WHITE);
   }
-  for (const u of [-6.6, -2.2, 2.2, 6.6]) {
+  for (const u of [-6.6, 6.6]) {
     f.panel(m + u - 1.7, m + u + 1.7, 0.1, 3, 3.07, 0x4a5a60);
     f.panel(m + u - 0.05, m + u + 0.05, 0.1, 3, 3.09, WHITE);
   }
@@ -163,7 +174,7 @@ function building(k, signs) {
   f.board("इंदौर जं.", m - 6.4, 13.6, 8.4, 1.5, 0xf4f1e8, 2.6);
   f.board("INDORE JN.", m + 6.4, 13.6, 8.4, 1.5, 0xf4f1e8, 2.6);
   for (const u of [-7, 0, 7]) light(...f.at(m + u, 3.7, 5));
-  for (const [u, out, i] of [[-6, 3.8, 1], [-1.5, 4.2, 4], [2, 12, 6], [7.4, 4, 3]]) {
+  for (const [u, out, i] of [[-6, 3.8, 1], [-5, 4.2, 4], [6, 12, 6], [7.4, 4, 3]]) {
     const [x, , z] = f.at(m + u, 0, out);
     if (k.clear(x, z, 0.4)) devotee(k, x, z, i * 1.3, i);
   }
@@ -218,6 +229,6 @@ export const REPLACES = [[1384, 132]];
 export const MODELS = [];
 export const SCENES = [
   { at: [1384, 132], draw: building },
-  { at: [1340, 150], draw: platforms },
+  { at: [1340, 150], draw: platforms, bare: [...Object.values(PLATFORMS), box(1355,1405,127,137)] },
   { at: [1340, 100], draw: footbridges },
 ];

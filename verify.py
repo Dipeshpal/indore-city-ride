@@ -167,6 +167,27 @@ with sync_playwright() as p:
  nightMarket.run(-250,4,0,0)
  assert(!nightMarket.bodies.length,'market gone by day')
  // Railway: a train waits at the junction, and gates come down before one passes.
+ spawn(...VIEWS['Indore Junction'])
+ for(let u=1424;u>=1360;u-=.25)
+   assert(rideable(u,132)&&walkable(u,132)&&!wall(u,132,.45),'station passage '+u)
+ for(z=-235,x=1350;z<-154;z+=.25){
+   settle()
+   assert(!aloft&&level===0&&rideable(x,z)&&!wall(x,z,.45),'ground under Shastri '+z)
+ }
+ for(const span of shastri.decks){
+   spawn(...span.points[0])
+   let top=0
+   for(const point of span.points){
+     ;[x,z]=point
+     settle()
+     assert(aloft===span&&rideable(x,z),'Shastri ramp '+point)
+     top=Math.max(top,level)
+   }
+   assert(top===8&&level<.45,'Shastri deck profile')
+ }
+ await drop(1367,132)
+ settle()
+ assert(x===1367&&z===132&&!aloft,'drop on platform 1')
  trains.run(1365,60,725,1)
  assert(trains.bodies.some(o=>o.kind==='train'&&!o.speed),'train at the platform')
  let shut=0

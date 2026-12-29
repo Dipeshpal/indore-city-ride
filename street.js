@@ -267,7 +267,7 @@ function vehicle(i) {
   shadow(g, g.userData.w * 1.24, g.userData.l * 1.08);
   return g;
 }
-export function traffic(scene, tracks, ground, roads) {
+export function traffic(scene, tracks, ground, roads, shastri) {
   const way = (x) =>
     roads.find(
       ([p, name]) =>
@@ -283,14 +283,12 @@ export function traffic(scene, tracks, ground, roads) {
     ...way(3242.8),
     ...way(2807.2),
     ...roads.find(([, n]) => n === "Gandhi Pratima Square")[0].slice(1, 12),
-    ...way(1618.7).slice(1),
-    ...way(1538.9),
-    [1169.2, -187.7],
+    ...shastri.decks[1].points,
   ];
   const actors = [];
   // Buses keep to main roads.
   let wide = false;
-  function lane(points, offset, speed, spacing, walk = false, deck = null) {
+  function lane(points, offset, speed, spacing, walk = false, deck = null, crossing = null) {
     const path = new T.CurvePath();
     for (let i = 1; i < points.length; i++) {
       const a = new T.Vector2(...points[i - 1]),
@@ -309,6 +307,7 @@ export function traffic(scene, tracks, ground, roads) {
         offset,
         // The flyover this lane runs on, if any.
         deck,
+        crossing,
         wide,
         id: actors.length,
         // Sideways shift now and wanted, share of full speed, and timers.
@@ -350,9 +349,9 @@ export function traffic(scene, tracks, ground, roads) {
   const split = east.findIndex(([x]) => x === 1169.2);
   both(east.slice(0, split + 1), 1.92, 8.2, 50, false);
   both(east.slice(0, split + 1), 4.12, 1.1, 35, true);
-  for (const path of [east.slice(split), west]) {
-    lane(path, 1.68, 10.6, 43);
-    lane(path, 4.08, 1.18, 29, true);
+  for (const [i, path] of [east.slice(split), west].entries()) {
+    lane(path, 1.68, 10.6, 43, false, null, shastri.decks[i]);
+    lane(path, 4.08, 1.18, 29, true, null, shastri.decks[i]);
   }
 
   const parked = [];
@@ -483,6 +482,7 @@ export function traffic(scene, tracks, ground, roads) {
         release(a);
         continue;
       }
+      if (a.crossing) a.deck = shastri.at(a.crossing, p.x, p.y) ? a.crossing : null;
       const d = path
         .getPoint(Math.min(1, (a.s + 1.5) / total))
         .sub(path.getPoint(Math.max(0, (a.s - 1.5) / total)))
