@@ -191,7 +191,17 @@ export function navigator({ scene, banner, height, note }) {
     },
     update(x, z, clock, dt) {
       if (!trip) return;
-      const { path, marks, goal } = trip;
+      const { goal } = trip;
+      if (goal.stop?.refine && Math.hypot(x-goal.x,z-goal.z) < 220) {
+        const curb = goal.stop.refine();
+        if (curb && plan({ ...goal, x: curb.x, z: curb.z }, x, z)) {
+          // The customer and the route share this stop.
+          Object.assign(goal.stop, curb);
+          delete goal.stop.refine;
+          return;
+        }
+      }
+      const { path, marks } = trip;
       if (Math.hypot(x - goal.x, z - goal.z) < goal.radius && (!goal.canFinish || goal.canFinish())) {
         stop();
         if (goal.done) goal.done();

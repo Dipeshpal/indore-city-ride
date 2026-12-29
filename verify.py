@@ -120,10 +120,11 @@ with sync_playwright() as p:
  assert(tiffin.job&&way.line,'delivery starts')
  tiffin.update(.1,0,0);tiffin.update(.1,900,0)
  assert(!tiffin.job&&!way.line,'jump ends delivery')
- await arrive(2698,808)
  await way.to('Nehru Stadium',2698,808,6,()=>[3044,-690],{roadside})
  const curb=way.goal?.stop
- assert(curb && curb.z<866 && curb.b<866 && !wall(curb.x,curb.z,.6) && !wall(curb.a,curb.b,.4),'Nehru roadside handoff')
+ await arrive(2698,808)
+ way.update(2698,708,0,.01)
+ assert(curb && !curb.refine && way.goal.stop===curb && curb.z<866 && curb.b<866 && !wall(curb.x,curb.z,.6) && !wall(curb.a,curb.b,.4),'Nehru roadside handoff')
  way.stop()
  // Every vehicle can be chosen. The auto pulls less and carries passengers for a fare.
  {const from=[x,z],until=async(ok)=>{for(let k=0;k<400&&!ok();k++)await new Promise(r=>setTimeout(r,20))}

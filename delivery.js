@@ -31,7 +31,6 @@ export function delivery({ button, places, way, note, from, scene, roadside, gro
     const [x, z] = from(), [name, X, Z] = KITCHENS.slice().sort((a, b) => Math.hypot(a[1] - x, a[2] - z) - Math.hypot(b[1] - x, b[2] - z))[0];
     job = { food: FOOD[Math.floor(Math.random() * FOOD.length)], kitchen: name, left: null };
     label();
-    note(`Order in: collect ${job.food} at ${name}`, 5000);
     // Already standing at the counter?
     if (Math.hypot(X - x, Z - z) < 32) return bring();
     if (!(await way.to(name, X, Z, 26, from, { done: bring, side: () => `Collect ${job?.food}` }))) end();

@@ -2580,7 +2580,7 @@ const audio = sound($("audio"), line => {
   });
 way.ended = () => (touring = null, jobless());
 // Walk back along the route to a clear stop, with a clear path to the verge.
-function roadside(path) {
+function roadside(path, loadedOnly = false) {
   let left = 140;
   for (let i=path.length-1;i>0 && left>0;i--) {
     const [X,Z]=path[i], [u,w]=path[i-1], l=Math.hypot(X-u,Z-w);
@@ -2588,14 +2588,20 @@ function roadside(path) {
     const dx=(X-u)/l, dz=(Z-w)/l;
     for (let s=0;s<Math.min(l,left);s+=3) {
       const x=X-dx*s, z=Z-dz*s;
+      const loaded = inBounds(x,z);
+      if (loadedOnly && !loaded) continue;
       if (overpass.find(x,z) || shastri.find(x,z) || wall(x,z,.9) || !safeCrossing(x,z) || inLake(x,z)) continue;
       for (const side of [-1,1]) {
         for (let d=.5;d<=10;d+=.5) {
           const a=x+side*dz*d, b=z-side*dx*d;
           if (wall(a,b,.45) || !safeCrossing(a,b) || inLake(a,b)) break;
-          if (d<2 || (inBounds(x,z) ? nearest(a,b).best<.2 : d<4)) continue;
+          if (d<2 || (loaded ? !inBounds(a,b) || nearest(a,b).best<.2 : d<4)) continue;
           path.length=i+1;
-          return {x,z,a,b};
+          const stop = {x,z,a,b};
+          // Distant tiles have no walls or kerb widths yet. Keep the original
+          // approach so a detour cannot move the customer to a different gate.
+          if (!loaded) stop.refine = () => inBounds(x,z) && roadside(path.slice(), true);
+          return stop;
         }
       }
     }
