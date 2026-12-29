@@ -1564,9 +1564,8 @@ function setMenu(open) {
 }
 function layoutControls() {
   setMenu(false);
-  if (mobile.matches) $("settings").append($("bell"), $("location"), $("credits"));
+  if (mobile.matches) $("settings").append($("bell"), $("location"));
   else {
-    $("settings").after($("credits"));
     document.querySelector("header").append($("location"));
     $("touch").insertBefore($("bell"), $("openMap"));
   }

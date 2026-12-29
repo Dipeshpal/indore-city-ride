@@ -324,8 +324,28 @@
   #map:not(.large){width:250px;border:2px solid #0c1f1d;box-shadow:0 0 0 1px #ffffff40,0 6px 22px #0007;transition:width .2s}
   #map.wide:not(.large){width:400px}
 }
-#credits{color:#ffda93;font-size:13px;text-decoration:none}
-body>#credits{position:fixed;left:20px;top:128px;background:#102927de;border-radius:18px;padding:6px 14px}
+#credits{
+  position:fixed;left:20px;top:128px;display:inline-flex;align-items:center;justify-content:center;
+  gap:7px;box-sizing:border-box;height:44px;padding:0 15px;border:1px solid #ffe4ab;border-radius:24px;
+  background:#ffc35d;color:#102927;box-shadow:0 2px 10px #051c1a55;
+  font-size:14px;font-weight:750;white-space:nowrap;text-decoration:none;
+}
+#credits svg{position:static;transform:none;width:21px;height:21px}
+#credits:hover,#credits:focus-visible{background:#ffe1a8}
+#credits:focus-visible{outline:3px solid white;outline-offset:3px;box-shadow:0 0 0 7px #102927}
+.mapping #credits,.menuOpen #credits{display:none}
+@media(max-width:970px),(any-pointer:coarse){
+  #credits{left:auto;right:calc(var(--right) + var(--mini) + 104px);top:var(--top);font-size:13px;padding:0 12px}
+  body>header{max-width:calc(100vw - var(--left) - var(--right) - var(--mini) - 346px)}
+}
+@media(max-width:719px){
+  #credits .contribute{display:none}
+  body>header{max-width:calc(100vw - var(--left) - var(--right) - var(--mini) - 262px)}
+}
+@media(max-width:480px){
+  #credits{left:calc(var(--left) + 96px);right:auto;top:calc(var(--top) + 50px)}
+  body>header{max-width:calc(100vw - var(--left) - var(--right) - var(--mini) - 60px)}
+}
 body>canvas.cursorIdle:last-child{cursor:none}
 #install{position:fixed;z-index:14;left:50%;top:50%;transform:translate(-50%,-50%);width:min(330px,88vw);box-sizing:border-box;padding:16px;background:#102625f7;border-radius:18px;text-align:center;box-shadow:0 8px 28px #0008}
 #install[hidden],#installOpen[hidden],#landscape[hidden],#installPlay[hidden],nav [hidden]{display:none}
@@ -366,8 +386,8 @@ body>canvas.cursorIdle:last-child{cursor:none}
 #postcard div{display:flex;gap:10px}
 #postcard button{min-height:44px;padding:8px 18px}
 #postcard button[hidden]{display:none}
-#settings,#credits,footer{transition:opacity .7s}
-body.quiet :is(#settings,#credits),body.quiet footer span,body.locked :is(#settings,#credits),body.locked footer span{opacity:0;pointer-events:none}
+#settings,footer{transition:opacity .7s}
+body.quiet #settings,body.quiet footer span,body.locked #settings,body.locked footer span{opacity:0;pointer-events:none}
 footer span{transition:opacity .7s}
 #splash{position:fixed;inset:0;z-index:50;display:grid;place-content:center;justify-items:center;gap:6px;background:radial-gradient(circle at 50% 42%,#1f4a45,#0d211f);text-align:center;transition:opacity .5s}
 #splash.gone{opacity:0;pointer-events:none}
@@ -480,7 +500,10 @@ footer span{transition:opacity .7s}
     <button id="landscape" >Full screen</button>
     <button id="installOpen" hidden>Install app</button>
   </nav>
-  <a id="credits" href="/credits/">Credits</a>
+  <a id="credits" href="/credits/" aria-label="Credits and contribute on GitHub">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 7-5 5 5 5m12-10 5 5-5 5M14 4l-4 16"/></svg>
+    <span>Credits<span class="contribute"> &amp; Contribute</span></span>
+  </a>
   <canvas id="map" width="360" height="360"></canvas>
   <svg id="bike" viewBox="0 0 750 128">
     <g fill="none" stroke="#202425" stroke-width="4">
