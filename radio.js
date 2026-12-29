@@ -60,8 +60,8 @@ export function radio({ button, select, next, note }) {
 
   function show(value) {
     state = value;
-    const labels = {ready:"Radio ready", off:"Radio off", finding:"Finding stations...",
-      tuning:"Tuning...", playing:"Radio on", blocked:"Play radio", paused:"Radio paused", failed:"Retry radio"};
+    const labels = {ready:"Radio ready", off:"Radio off", finding:"Radio loading...",
+      tuning:"Radio tuning...", playing:"Radio on", blocked:"Radio: play", paused:"Radio paused", failed:"Radio: retry"};
     button.textContent = labels[state];
     button.setAttribute("aria-pressed", String(["finding","tuning","playing","paused"].includes(state)));
     select.hidden = next.hidden = !stations.length || ["ready","off","failed"].includes(state);
@@ -89,7 +89,7 @@ export function radio({ button, select, next, note }) {
         stations = [];
         save(cache, "");
         show("failed");
-        return note("Stations unavailable. Tap Retry radio to reconnect.");
+        return note("Stations unavailable. Tap the radio to reconnect.");
       }
       step(1);
     };
@@ -120,7 +120,7 @@ export function radio({ button, select, next, note }) {
       if (error.name !== "NotAllowedError") return skip();
       cancel();
       show("blocked");
-      note("Tap Play radio to start audio");
+      note("Tap the radio to start audio");
     });
   }
 

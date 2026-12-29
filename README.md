@@ -29,7 +29,7 @@ Start tour takes you from Sarafa to Palasia via Rajwada, Krishnapura Chhatris, M
 - With a mouse, the buttons fade while you ride and come back when you move it.
 - The side map turns with the view and shows landmarks, the route and north. Press Z to make it bigger. Click it or press M for the full route. North is up. Gold indicates the tour and mint marks your heading.
 - Press E for the bell or horn. Engines, horns, voices and birds sound from where they are. Sound starts on interaction and can be muted.
-- Live Indian radio starts on the first tap or key unless you previously turned it off. T toggles playback. Q or N skips stations. If the browser needs another tap, choose **Play radio**. **Retry radio** reconnects after a failure. The browser caches Radio Browser station metadata for six hours and streams directly from the broadcaster.
+- Live Indian radio starts on the first tap or key unless you previously turned it off. T toggles playback. Q or N skips stations. If the browser needs another tap, choose **Radio: play**. **Radio: retry** reconnects after a failure. The browser caches Radio Browser station metadata for six hours and streams directly from the broadcaster.
 - The time menu follows the real sun in Indore (Indian time) or stays at morning, afternoon, sunset or night. Add `?time=night` to a link to share one.
 - People and vehicles make room for you, brake or honk. Glancing off a wall scrapes along it; a fast square hit throws you off the bike for two seconds.
 - After dark, Rajwada changes colour storey by storey as it does in reality, and other landmarks are floodlit. Pick Night in the menu to see it.
