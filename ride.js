@@ -2387,7 +2387,9 @@ function map() {
   ctx.stroke();
   ctx.restore();
 }
-const audio = sound($("audio")),
+const audio = sound($("audio"), line => {
+    if (!$("dropnote").textContent) note("“" + line + "”", 2300);
+  }),
   tuner = radio({ button: $("radio"), select: $("station"), next: $("nextStation"), note }),
   // Stops of the "Go to" list that go by another name in the stamp book.
   SHORT = { Rajwada: "home", "Sarafa Bazaar": "market", "Krishnapura Chhatris": "ghat", "Treasure Island": "ti", "Regal Square": "regal", "Palasia Square": "palasia" },
@@ -2731,7 +2733,7 @@ function frame(now) {
     }
   }
   audio(
-    { x, z, yaw: yaw + look, speed: v, walking, braking: keys[" "] || keys.s, throttle: keys.w || keys.arrowup || keys.shift, motor: ride.now.clip ? ride.now : null },
+    { x, z, deck: aloft || null, yaw: yaw + look, speed: v, walking, braking: keys[" "] || keys.s, throttle: keys.w || keys.arrowup || keys.shift, motor: ride.now.clip ? ride.now : null },
     dt,
     { actors: everyone, events: crowd.events.splice(0), hit: impact, soft, wings: flock, dark: day.dark, rain: weatherNow.wet },
   );
