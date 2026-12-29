@@ -1,123 +1,197 @@
-// Live Indian radio from the free Radio Browser directory (no key needed).
-// It is on from the start, unless the player has switched it off before. Browsers
-// allow sound only after a tap or a key, so nothing is requested until then. The
-// stream plays straight from the station.
-const HOSTS = ["de1.api.radio-browser.info", "de2.api.radio-browser.info", "fi1.api.radio-browser.info"], KEY = "ride-station", CHOICE = "ride-radio";
+﻿// Radio Browser supplies metadata only. The audio element connects directly
+// to the broadcaster; never send the stream through the game server.
+const hosts = ["de1", "fi1", "de2"];
+const choice = "ride-radio", key = "ride-station", cache = "ride-stations-v2";
 
-async function ask(path) {
-  for (const host of HOSTS)
+async function directory(path) {
+  for (const host of hosts) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
     try {
-      const res = await fetch(`https://${host}/json/${path}`, { signal: AbortSignal.timeout(9000) });
-      if (res.ok) return await res.json();
-    } catch {}
+      const response = await fetch("https://" + host + ".api.radio-browser.info/json/" + path,
+        { signal: controller.signal });
+      if (!response.ok) continue;
+      const data = await response.json();
+      if (Array.isArray(data) && !data.length) continue;
+      return data;
+    } catch {
+      // The mirrors fail independently.
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   throw new Error("Radio directory unavailable");
 }
-const search = (more) => ask("stations/search?countrycode=IN&hidebroken=true&is_https=true&order=clickcount&reverse=true&" + more);
+
+function read(k) {
+  try { return localStorage.getItem(k); } catch { return null; }
+}
+function save(k, value) {
+  try { localStorage.setItem(k, value); } catch { /* private browsing */ }
+}
+
+function playable(rows, player) {
+  const seen = new Set();
+  const result = [];
+  for (const row of rows) {
+    const name = row.name?.trim();
+    if (!name || !row.stationuuid || seen.has(name.toLowerCase())) continue;
+    if (Number(row.hls) || !/^(MP3|AAC\+?)$/i.test(row.codec)) continue;
+    if (/AAC/i.test(row.codec) && !player.canPlayType("audio/aac")) continue;
+    const url = [row.url_resolved, row.url].find(value => /^https:\/\//i.test(value));
+    if (!url) continue;
+    seen.add(name.toLowerCase());
+    result.push({ name, stationuuid: row.stationuuid, codec: row.codec, url_resolved: url, state: row.state });
+  }
+  // Prefer local stations, then standard HTTPS ports and browser-friendly MP3.
+  const rank = s => (/Madhya Pradesh/i.test(s.state) ? -8 : 0)
+    + (/^https:\/\/[^/]+:\d+\//.test(s.url_resolved) ? 4 : 0)
+    + (s.codec === "MP3" ? 0 : 1);
+  return result.sort((a,b) => rank(a)-rank(b)).slice(0,40);
+}
 
 export function radio({ button, select, next, note }) {
   const player = new Audio();
   player.preload = "none";
   player.volume = 0.4;
-  let stations, on = true, waiting = true, tries = 0, timer;
-  try { on = waiting = localStorage.getItem(CHOICE) !== "off"; } catch {}
-  async function load() {
-    // Stations from Madhya Pradesh first, then the most played in India.
-    const [local, all] = await Promise.all([search("state=Madhya%20Pradesh&limit=15").catch(() => []), search("limit=80")]);
-    const seen = new Set();
-    stations = [...local, ...all].filter((s) => {
-      const name = s.name.trim().toLowerCase();
-      if (!name || seen.has(name) || s.hls || !/^(MP3|AAC\+?)$/.test(s.codec) || !s.url_resolved.startsWith("https:")) return false;
-      return seen.add(name);
-    }).slice(0, 40);
-    if (!stations.length) throw new Error("No stations");
-    select.replaceChildren(...stations.map((s, i) => new Option(s.name.trim().slice(0, 40), i)));
-    let saved;
-    try { saved = localStorage.getItem(KEY); } catch {}
-    select.value = Math.max(0, stations.findIndex((s) => s.stationuuid === saved));
+  let stations = [], timer, generation = 0, failures = 0;
+  let state = read(choice) === "off" ? "off" : "ready";
+  let pending;
+
+  function show(value) {
+    state = value;
+    const labels = {ready:"Radio ready", off:"Radio off", finding:"Finding stations...",
+      tuning:"Tuning...", playing:"Radio on", blocked:"Play radio", paused:"Radio paused", failed:"Retry radio"};
+    button.textContent = labels[state];
+    button.setAttribute("aria-pressed", String(["finding","tuning","playing","paused"].includes(state)));
+    select.hidden = next.hidden = !stations.length || ["ready","off","failed"].includes(state);
   }
-  function show() {
-    button.textContent = on ? "Radio on" : "Radio off";
-    button.setAttribute("aria-pressed", String(on));
-    select.hidden = next.hidden = !on || !stations;
-  }
-  function stop() {
-    on = waiting = false;
+
+  function cancel() {
+    generation++;
     clearTimeout(timer);
+    player.onplaying = player.onerror = player.onended = player.onwaiting = player.onstalled = null;
     player.pause();
     player.removeAttribute("src");
-    show();
+    player.load();
   }
+
   function tune() {
-    const station = stations[select.value];
-    clearTimeout(timer);
-    player.src = station.url_resolved;
-    note("Tuning " + station.name.trim());
-    timer = setTimeout(skip, 12000);
-    // A failed play() also raises the error event, which moves on.
-    player.play().catch((e) => {
-      if (e.name !== "NotAllowedError") return;
-      // Not a tap the browser counts: wait for the next one.
+    cancel();
+    const id = generation;
+    const station = stations[select.selectedIndex];
+    if (document.hidden) return show("paused");
+    show("tuning");
+    const skip = () => {
+      if (id !== generation || state === "blocked") return;
+      if (++failures >= Math.min(7,stations.length)) {
+        cancel();
+        stations = [];
+        save(cache, "");
+        show("failed");
+        return note("Stations unavailable. Tap Retry radio to reconnect.");
+      }
+      step(1);
+    };
+    const watch = () => {
       clearTimeout(timer);
-      waiting = true;
+      timer = setTimeout(skip, 8000);
+    };
+    player.onwaiting = watch;
+    player.onstalled = () => { if (player.readyState < 3) watch(); };
+    player.onerror = () => { if (player.error) skip(); };
+    player.onended = skip;
+    let counted = false;
+    player.onplaying = () => {
+      if (id !== generation || player.paused || player.readyState < 2) return;
+      clearTimeout(timer);
+      failures = 0;
+      show("playing");
+      if (counted) return;
+      counted = true;
+      save(key, station.stationuuid);
+      note("Now playing: " + station.name);
+      directory("url/" + encodeURIComponent(station.stationuuid)).catch(() => {});
+    };
+    player.src = station.url_resolved;
+    watch();
+    player.play().catch(error => {
+      if (id !== generation) return;
+      if (error.name !== "NotAllowedError") return skip();
+      cancel();
+      show("blocked");
+      note("Tap Play radio to start audio");
     });
-    try { localStorage.setItem(KEY, station.stationuuid); } catch {}
   }
-  function step(by = 1) {
-    select.value = (Number(select.value) + by + stations.length) % stations.length;
+
+  function step(by) {
+    select.selectedIndex = (select.selectedIndex + by + stations.length) % stations.length;
     tune();
   }
-  // A station that is off air: try the next few before giving up.
-  function skip() {
-    if (!on) return;
-    if (++tries > 6) {
-      stop();
-      return note("No radio station answered. Try again later");
-    }
-    step();
-  }
-  player.addEventListener("error", () => player.getAttribute("src") && skip());
-  player.addEventListener("playing", () => {
-    clearTimeout(timer);
-    tries = 0;
-    const station = stations[select.value];
-    note("Now playing: " + station.name.trim());
-    // The directory asks players to count a listen.
-    ask("url/" + station.stationuuid).catch(() => {});
-  });
-  function toggle() {
-    const choice = on ? "off" : "on";
-    try { localStorage.setItem(CHOICE, choice); } catch {}
-    if (on) stop();
-    else start();
-  }
-  // `quiet` is the start by itself, which says nothing if there is no network.
-  async function start(quiet = false) {
-    on = true;
-    waiting = false;
-    tries = 0;
-    show();
+
+  async function start() {
+    failures = 0;
+    if (stations.length) return tune();
+    const id = ++generation;
+    show("finding");
+    let list;
     try {
-      if (!stations) {
-        if (!quiet) note("Finding stations…");
-        await load();
+      const saved = JSON.parse(read(cache));
+      if (saved && Date.now()-saved.at < 6*3600000) list = playable(saved.rows, player);
+    } catch { /* stale cache */ }
+    if (!list?.length) {
+      // Unlock this same element during the gesture, before the network await.
+      // The data URI contains only a short silent PCM buffer.
+      player.src = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==";
+      player.play().catch(() => {});
+      pending ??= directory("stations/search?countrycode=IN&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=150")
+        .then(rows => playable(rows,player)).catch(() => []).finally(() => { pending = null; });
+      list = await pending;
+      if (id !== generation) return;
+      if (!list.length) {
+        cancel();
+        show("failed");
+        return note("Cannot find stations. Check your connection and retry.");
       }
-      if (!on) return;
-      show();
-      tune();
-    } catch {
-      stop();
-      if (!quiet) note("Radio needs an internet connection. Try again later");
+      save(cache, JSON.stringify({at:Date.now(),rows:list}));
     }
+    stations = list;
+    select.replaceChildren(...stations.map(s => new Option(s.name.slice(0,40),s.stationuuid)));
+    const saved = read(key);
+    select.selectedIndex = Math.max(0,stations.findIndex(s => s.stationuuid === saved));
+    tune();
+  }
+
+  function toggle() {
+    if (["ready","off","failed","blocked"].includes(state)) {
+      save(choice,"on");
+      start();
+    } else {
+      save(choice,"off");
+      cancel();
+      show("off");
+    }
+  }
+  function change(by = 1) {
+    if (!stations.length || state === "off") return;
+    failures = 0;
+    step(by);
   }
   button.onclick = toggle;
-  next.onclick = () => ((tries = 0), step());
-  for (const event of ["pointerup", "keyup"]) addEventListener(event, () => waiting && start(true));
-  select.addEventListener("change", () => ((tries = 0), tune()));
+  next.onclick = () => change();
+  select.onchange = () => { failures = 0; tune(); };
+  function firstGesture(event) {
+    if (state !== "ready" || event.target === button || event.key?.toLowerCase() === "t") return;
+    start();
+  }
+  addEventListener("pointerup", firstGesture);
+  addEventListener("keydown", firstGesture);
   document.addEventListener("visibilitychange", () => {
-    if (!on || waiting || !stations) return;
-    if (document.hidden) player.pause();
-    else tune();
+    if (document.hidden && ["playing","tuning"].includes(state)) {
+      cancel();
+      show("paused");
+    } else if (!document.hidden && state === "paused") tune();
   });
-  show();
-  return { toggle, next: (by = 1) => { if (on && !waiting && stations) (tries = 0), step(by); } };
+  show(state);
+  return { toggle, next: change };
 }
