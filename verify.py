@@ -154,6 +154,14 @@ with sync_playwright() as p:
  {const from=[x,z],until=async(ok)=>{for(let k=0;k<400&&!ok();k++)await new Promise(r=>setTimeout(r,20))}
  for(const kind of ['scooter','motorbike','auto']){ride.choose(kind);assert(ride.name===kind&&$('vehicle').value===kind,'vehicle '+kind);ride.draw(x,0,z,0,0,0,true)}
  assert(!$('fares').hidden&&$('bell').textContent==='Horn','auto has fares and a horn')
+ const rear=scene.getObjectByName('Player rear lights')
+ const [left,right,blinkL,blinkR]=rear.children,dim=left.material.color.r
+ ride.draw(x,0,z,0,6,.01,true,true,0,false,true,-1)
+ assert(left.material.color.r>dim&&right.visible&&blinkL.visible&&!blinkR.visible,'brake and left indicator')
+ ride.draw(x,0,z,0,6,.01,true,true,0,false,false,1)
+ assert(left.material.color.r===dim&&!blinkL.visible&&blinkR.visible,'release and right indicator')
+ ride.draw(x,0,z,0,6,.01,false)
+ assert(!rear.visible,'hide lamps in first person')
  assert(velocity(5,1,false,30,.1,ride.now.pull)<velocity(5,1,false,30,.1),'auto pulls less');
  [x,z]=[42,-45];meter.update(x,z,9,0);$('fares').click();await until(()=>meter.job?.there===false)
  Object.assign(meter.job,{stop:[x,z],there:true});meter.update(x,z,0,1);await until(()=>meter.job?.long)

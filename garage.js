@@ -1,6 +1,46 @@
 import { cycle, shadow, shading } from "./street.js";
 import { autoRickshaw, twoWheeler } from "./vehicles.js";
 import { cab, rider } from "./people.js";
+import * as T from "./node_modules/three/build/three.module.js";
+
+// Only the player's lights change. Traffic shares its own lamp materials.
+function rearLights(scene) {
+  const group = new T.Group();
+  group.name = "Player rear lights";
+  scene.add(group);
+  const geometry = new T.BoxGeometry(1,1,1);
+  function lens(color) {
+    const mesh = new T.Mesh(geometry,new T.MeshBasicMaterial({color}));
+    group.add(mesh);
+    return mesh;
+  }
+  const brakes = [lens(0xff1808),lens(0xff1808)], signals = [lens(0xffa711),lens(0xffa711)];
+  let last, phase = 0, direction = 0;
+  return (kind,x,y,z,yaw,v,dt,show,seated,lean,braking,steer) => {
+    group.visible = show && seated;
+    if (!group.visible) return;
+    if (kind !== last) {
+      const auto = kind === "auto", cycle = kind === "bicycle";
+      for (const [i,side] of [-1,1].entries()) {
+        brakes[i].position.set(auto ? side*.5 : 0,auto ? .62 : cycle ? .77 : .8,auto ? 1.34 : cycle ? .82 : .88);
+        brakes[i].scale.set(auto ? .095 : cycle ? .085 : .13,auto ? .13 : .06,.025);
+        signals[i].position.set(side*(auto ? .5 : .135),auto ? .78 : .8,auto ? 1.34 : .86);
+        signals[i].scale.set(.075,.055,.035);
+      }
+      brakes[1].visible = auto;
+      last = kind;
+      direction = 0;
+    }
+    group.position.set(x,y,z);
+    group.rotation.set(0,-yaw,-lean,"YXZ");
+    for (const light of brakes) light.material.color.setRGB(braking ? 5 : .62,braking ? .055 : .008,.002);
+    const turn = kind !== "bicycle" && Math.abs(v)>1 && Math.abs(steer)>.38 ? Math.sign(steer) : 0;
+    phase = turn === direction ? (phase+dt) % .68 : 0;
+    direction = turn;
+    signals[0].visible = turn<0 && phase<.34;
+    signals[1].visible = turn>0 && phase<.34;
+  };
+}
 
 // What the player rides: the bicycle, a scooter, a motorbike or an
 // auto-rickshaw. The last three are the vehicles of the traffic, built when they
@@ -21,7 +61,7 @@ export const RIDES = {
 const CABS = [2, 26, 8, 14];
 
 export function garage(scene, { select, changed }) {
-  const built = { bicycle: cycle(scene) };
+  const built = { bicycle: cycle(scene) }, lights = rearLights(scene);
   let name = new URLSearchParams(location.search).get("ride"), load = 0;
   if (!RIDES[name])
     try { name = localStorage.getItem(KEY); } catch {}
@@ -61,6 +101,9 @@ export function garage(scene, { select, changed }) {
     },
     // Passengers on the bench of the auto.
     set load(n) { load = n; },
-    draw: (...at) => (built[name] ||= build(name))(...at),
+    draw(x,y,z,yaw,v,dt,show,seated=true,lean=0,pedal=false,braking=false,steer=0) {
+      (built[name] ||= build(name))(x,y,z,yaw,v,dt,show,seated,lean,pedal);
+      lights(name,x,y,z,yaw,v,dt,show,seated && Math.abs(lean)<.6,lean,braking,steer);
+    },
   };
 }

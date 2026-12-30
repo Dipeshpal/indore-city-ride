@@ -3098,8 +3098,9 @@ function frame(now) {
     visitor.userData.walk(Math.abs(v) > 0.1 ? stride : 0, clock);
   } else {
     visitor.visible = false;
-    ride.draw(x, height, z, yaw, v, dt, chase || air, true, 1.25 * down + ride.now.lean * steering * Math.min(1, Math.abs(v) / 13),
-      !fallen && !braking && (power || tour || way.cruising || touchBoost || keys.w || keys.arrowup || keys.s || keys.arrowdown));
+    ride.draw(x, height+bump, z, yaw, v, dt, chase || air, true, 1.25 * down + ride.now.lean * steering * Math.min(1, Math.abs(v) / 13),
+      !fallen && !braking && (power || tour || way.cruising || touchBoost || keys.w || keys.arrowup || keys.s || keys.arrowdown),
+      braking, steering);
   }
 
   fronts(x, z);
