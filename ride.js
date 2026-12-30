@@ -60,6 +60,7 @@ import { daylight, sunAt, glow, lamp, forgetLamps, lampsNear } from "./daylight.
 import { radio } from "./radio.js";
 import * as T from "./node_modules/three/build/three.module.js";
 import { WATER_Y } from "./water.js";
+import { roadwork } from "./roadwork.js";
 const [city, expansion, terrain] = await Promise.all(["city.json","expansion.json","terrain.json"].map(async file => {
   const response = await fetch(file);
   if (!response.ok) throw new Error("Cannot load " + file);
@@ -558,6 +559,7 @@ for (const [p, name, width] of r)
       for (let j = 1; j < l - 1; j += 5) stripe(0.07, 0.05, 0xffffff, j, j + 2);
   }
 
+const suspension = roadwork(segments, quad, face);
 flush();
 surface = 1;
 paint(PLASTER);
@@ -3034,9 +3036,10 @@ function frame(now) {
       break;
     }
   }
+  const bump = suspension(x,z,yaw,v,dt,!walking && !aloft && !fallen && !calm.matches);
   cam.position.set(
     x - Math.sin(heading) * back,
-    height + (air ? 58 : chase ? (walking ? 1.55 : above - .13 * chaseSpeed) - reach * Math.sin(orbit) : walking ? 1.62 : eyes),
+    height + (air ? 58 : chase ? (walking ? 1.55 : above - .13 * chaseSpeed) - reach * Math.sin(orbit) + bump*.4 : walking ? 1.62 : eyes+bump),
     z + Math.cos(heading) * back,
   );
   // Lean the view into turns, more at speed.
@@ -3095,8 +3098,9 @@ function frame(now) {
     visitor.userData.walk(Math.abs(v) > 0.1 ? stride : 0, clock);
   } else {
     visitor.visible = false;
-    ride.draw(x, height, z, yaw, v, dt, chase || air, true, 1.25 * down + ride.now.lean * steering * Math.min(1, Math.abs(v) / 13),
-      !fallen && !braking && (power || tour || way.cruising || touchBoost || keys.w || keys.arrowup || keys.s || keys.arrowdown));
+    ride.draw(x, height+bump, z, yaw, v, dt, chase || air, true, 1.25 * down + ride.now.lean * steering * Math.min(1, Math.abs(v) / 13),
+      !fallen && !braking && (power || tour || way.cruising || touchBoost || keys.w || keys.arrowup || keys.s || keys.arrowdown),
+      braking, steering);
   }
 
   fronts(x, z);
