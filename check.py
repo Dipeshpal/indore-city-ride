@@ -38,6 +38,11 @@ with sync_playwright() as p:
  t.tap('[data-mode="buttons"]')
  assert t.locator('[data-k="d"]').bounding_box()['x']>206
  t.tap('#menu')
+ t.tap('#battery')
+ assert t.get_attribute('#battery','aria-pressed')=='true'
+ t.once('dialog',lambda d:d.dismiss())
+ t.select_option('#quality','ultra')
+ assert t.input_value('#quality')=='auto'
  t.tap('#inputMode')
  t.tap('[data-mode="right"]')
  assert t.locator('#stick').bounding_box()['x']>206
@@ -56,4 +61,5 @@ with sync_playwright() as p:
  t.reload()
  t.wait_for_function('document.querySelector("#street").textContent.includes("Rajwada")',timeout=60000)
  assert t.locator('#stick').bounding_box()['x']<390
+ assert t.get_attribute('#battery','aria-pressed')=='true'
  print('Phone layout passed')

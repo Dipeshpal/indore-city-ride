@@ -9,7 +9,7 @@ import { life } from "./life.js";
 import { decorate } from "./frontages.js";
 import { verifiedStoreys } from "./storefronts.js";
 import { monuments } from "./monuments.js";
-import { quality, pipeline } from "./post.js";
+import { graphicsPreference, quality, pipeline } from "./post.js";
 import { haze, softShadows } from "./atmosphere.js";
 import { mirror, reflective } from "./mirror.js";
 import { particles } from "./particles.js";
@@ -2775,8 +2775,42 @@ let odd = false;
 let clock = 0,
   turned = "0.0",
   previousMap = -1;
+// Changing materials and post-processing needs a fresh renderer. The frame
+// limit can be changed mid-ride without resetting a delivery or camera.
+const qualityMenu = $("quality"), saver = $("battery");
+qualityMenu.value = graphicsPreference();
+qualityMenu.onchange = () => {
+  releaseControls();
+  const choice = qualityMenu.value;
+  if (!confirm("Restart the ride to apply graphics settings? Active trips will end.")) {
+    qualityMenu.value = graphicsPreference();
+    return;
+  }
+  const url = new URL(location.href);
+  url.searchParams.delete("q");
+  try { localStorage.setItem("ride-quality",choice); }
+  catch { url.searchParams.set("q",choice); }
+  location.replace(url.href);
+};
+let limitFrames = false, nextFrame = 0;
+function batterySaver(on) {
+  limitFrames = on;
+  nextFrame = 0;
+  saver.setAttribute("aria-pressed",String(on));
+  saver.textContent = on ? "Saver · 30 FPS" : "Battery saver off";
+}
+try { batterySaver(localStorage.getItem("ride-saver")==="on"); } catch {}
+saver.onclick = () => {
+  batterySaver(!limitFrames);
+  try { localStorage.setItem("ride-saver",limitFrames ? "on" : "off"); } catch {}
+};
 let last = performance.now();
 function frame(now) {
+  if (limitFrames) {
+    if (now < nextFrame - 1) return requestAnimationFrame(frame);
+    const period = 1000/30;
+    nextFrame = (now-nextFrame >= period ? now : nextFrame) + period;
+  }
   const elapsed = Math.max(0,(now-last)/1000),dt = Math.min(0.06,elapsed);
   last = now;
  if(atlas.open){if(now-previousMap>120){map();previousMap=now}requestAnimationFrame(frame);return}
