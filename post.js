@@ -9,9 +9,14 @@ import { N8AOPostPass } from "./node_modules/n8ao/dist/N8AO.js";
 
 // Pick a tier once. ?q=low|med|high overrides; software GL (CI SwiftShader)
 // starts low and phones medium so the ride stays responsive.
+export function graphicsPreference() {
+  let asked = new URLSearchParams(location.search).get("q");
+  try { asked ??= localStorage.getItem("ride-quality"); } catch {}
+  return ["low", "med", "high", "ultra"].includes(asked) ? asked : "auto";
+}
 export function quality(gl) {
-  const asked = new URLSearchParams(location.search).get("q");
-  if (["low", "med", "high"].includes(asked)) return asked;
+  const asked = graphicsPreference();
+  if (asked !== "auto") return asked === "ultra" ? "high" : asked;
   const ctx = gl.getContext(),
     info = ctx.getExtension("WEBGL_debug_renderer_info"),
     name = info ? ctx.getParameter(info.UNMASKED_RENDERER_WEBGL) : "";
@@ -61,7 +66,8 @@ gl_FragColor.b = gl_FragColor.b > 0.0 ? min(gl_FragColor.b, 100.0) : 0.0;
 `;
 
 export function pipeline(gl, scene, cam, tier, sun) {
-  gl.setPixelRatio(tier === "high" ? Math.min(devicePixelRatio, 1.5) : 1);
+  gl.setPixelRatio(graphicsPreference() === "ultra" ? Math.min(2, Math.max(1.25,devicePixelRatio)) :
+    tier === "high" ? Math.min(devicePixelRatio, 1.5) : 1);
   if (tier === "low") {
     gl.toneMapping = T.ACESFilmicToneMapping;
     return { render: () => gl.render(scene, cam), resize() {}, mood() {} };
