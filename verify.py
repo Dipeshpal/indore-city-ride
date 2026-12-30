@@ -13,7 +13,16 @@ with sync_playwright() as p:
  t.on('response',lambda r:r.status>=400 and errors.append(f'{r.status} {r.url}'))
  # The radio is on from the start; stations on the internet are not under test.
  t.route('**/*radio-browser.info/**',lambda r:r.abort())
- js=Path('ride.js').read_text(encoding='utf8')+"""
+ # Probe the first (base terrain) batch before the GPU releases its CPU arrays.
+ js=Path('ride.js').read_text(encoding='utf8').replace('scene.add(mesh);\n}\nflush();',"""
+ if(!window.waterCheck) {
+   const sample=(x,z)=>new T.Raycaster(new T.Vector3(x,3,z),new T.Vector3(0,-1,0))
+     .intersectObject(mesh,false).map(h=>[h.face.materialIndex,h.point.y])
+   window.waterCheck=[sample(2224,1382),sample(2251,1376)]
+ }
+ scene.add(mesh);
+ }
+ flush();""",1)+"""
  window.stats=()=>[x,z,look,tilt,v,mode]
  window.testRide=()=>{
  const assert=(ok,label)=>{if(!ok)throw Error(label)}
@@ -37,6 +46,10 @@ with sync_playwright() as p:
  assert(rideable(3180,-580)&&nearest(3180,-580).best>5.25,'open ground')
  assert(!rideable(-10,-46.4),'palace is walk-only')
  assert(!rideable(...water[0][Math.floor(water[0].length/2)]),'river water boundary')
+ const [bank,stream]=window.waterCheck
+ assert(bank[0]?.[0]===GROUND&&Math.abs(bank[0][1])<.01,'bank at ground level')
+ assert(stream[0]?.[0]===WATER&&stream[0][1]<-1&&Math.abs(stream[0][1]-WATER_Y)<.01,'open recessed river')
+ assert(!safeCrossing(2251,1376)&&safeCrossing(333,-190),'water blocked and bridge open')
  assert($('gear').value==='16.666667','60 km/h standard speed')
  let speed=0
  for(let i=0;i<600;i++)speed=velocity(speed,1,false,100/3.6,1/60)
@@ -91,6 +104,9 @@ with sync_playwright() as p:
  // The same places once their streets have loaded.
  window.testAcross=async()=>{
  const assert=(ok,label)=>{if(!ok)throw Error(label)}
+ assert(await arrive(2260,1482),'Old A. B. Road loads')
+ assert(inLake(2260,1482)&&rideable(2260,1482),'road over the stream stays open')
+ assert(inLake(2265,1455)&&!rideable(2265,1455)&&!walkable(2265,1455),'stream beside the crossing stays blocked')
  assert(await arrive(5250,-215),'Bengali Square loads')
  assert(rideable(5262,-209)&&!wall(5262,-209),'under the flyover')
  let above=0
