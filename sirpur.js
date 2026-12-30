@@ -1,3 +1,4 @@
+import { WATER_Y } from "./water.js";
 import * as T from "./node_modules/three/build/three.module.js";
 import { devotee } from "./khajrana.js";
 import { sculptor } from "./monuments.js";
@@ -66,7 +67,7 @@ function bank(k, signs) {
   const tx = -3806.5, tz = 1596;
   if (clear(tx, tz, 2.2)) {
     const box = (a, b, c, d) => [[tx + a, tz + c], [tx + b, tz + c], [tx + b, tz + d], [tx + a, tz + d]];
-    for (const a of [-1.7, 1.6]) for (const b of [-1.7, 1.6]) solid(box(a, a + 0.14, b, b + 0.14), 6.2, WOOD);
+    for (const a of [-1.7, 1.6]) for (const b of [-1.7, 1.6]) solid(box(a, a + 0.14, b, b + 0.14), 6.2 - WATER_Y, WOOD, WATER_Y);
     solid(box(-2, 2, -2, 2), 0.14, 0x8f6b45, 3.4);
     for (const [a, b, c, d] of [[-2, 2, -2, -1.92], [-2, 2, 1.92, 2], [-2, -1.92, -2, 2], [1.92, 2, -2, 0.6]]) for (const y of [3.95, 4.4]) solid(box(a, b, c, d), 0.08, WOOD, y);
     for (let i = 0; i < 9; i++) solid(box(2 + i * 0.32, 2.3 + i * 0.32, 0.8, 1.8), 0.08, 0x8f6b45, 3.4 - i * 0.4);
@@ -82,14 +83,14 @@ function bank(k, signs) {
     if (rnd(s, side + 5) < 0.3 || (side > 0 && s < 62) || !clear(X, Z, 1.8)) continue;
     for (let q = 0; q < 7; q++) {
       const a = rnd(s + q, side) * 6.28, d = rnd(q, s) * 1.1, u = X + Math.cos(a) * d, w = Z + Math.sin(a) * d, h = 1.1 + rnd(s * 3, q) * 1.5, lean = (rnd(q, s * 2) - 0.5) * 0.7;
-      face([u - 0.05, 0, w], [u + 0.05, 0, w + 0.03], [u + lean, h, w + lean * 0.4], REED[(q + n) % 4]);
-      face([u, 0, w - 0.05], [u + 0.02, 0, w + 0.05], [u - lean * 0.5, h * 0.9, w + lean], REED[(q + 1) % 4]);
+      face([u - 0.05, WATER_Y, w], [u + 0.05, WATER_Y, w + 0.03], [u + lean, h, w + lean * 0.4], REED[(q + n) % 4]);
+      face([u, WATER_Y, w - 0.05], [u + 0.02, WATER_Y, w + 0.05], [u - lean * 0.5, h * 0.9, w + lean], REED[(q + 1) % 4]);
       if (q === 3) ring(u + lean * 0.9, w + lean * 0.36, h * 0.86, 0.045, [[0, 0.6], [0.04, 1], [0.24, 1], [0.28, 0]], 0x5a3a22, 5);
     }
   }
   // Floating leaves, thick in the eastern water as on the aerial photo.
   for (let i = 0; i < 300; i++) {
-    const X = -3760 + rnd(i, 1) * 110, Z = 1560 + rnd(i, 2) * 105, r = 0.25 + rnd(i, 3) * 0.75, y = 0.05 + i * 0.00008;
+    const X = -3760 + rnd(i, 1) * 110, Z = 1560 + rnd(i, 2) * 105, r = 0.25 + rnd(i, 3) * 0.75, y = WATER_Y + 0.05 + i * 0.00008;
     // East of the bank only.
     if (X < -3779 + (1600 - Z) * -0.56 + 5 || Z < 1500 - (X + 3694) * 0.92 + 8) continue;
     for (let q = 0; q < 6; q++) {
@@ -100,7 +101,7 @@ function bank(k, signs) {
   }
   // Bare trees with cormorants on their branches.
   SNAGS.forEach(([x, z, h], i) => {
-    const { rod } = sculptor(face, 8)(x, -0.3, z, i * 1.3, 1);
+    const { rod } = sculptor(face, 8)(x, WATER_Y - 0.3, z, i * 1.3, 1);
     rod(SNAG, 0.17, [0, 0, 0], [0.12, h * 0.55, 0.05]);
     rod(SNAG, 0.11, [0.12, h * 0.55, 0.05], [-0.1, h, 0.1]);
     const perch = [[-0.1, h, 0.1]];
@@ -111,7 +112,7 @@ function bank(k, signs) {
     }
     perch.forEach(([px, py, pz], q) => {
       const c = Math.cos(i * 1.3), s = Math.sin(i * 1.3);
-      if ((q + i) % 5 !== 4) cormorant(k, x + px * c + pz * s, py - 0.3, z - px * s + pz * c, q * 2.1 + i, (q + i) % 2);
+      if ((q + i) % 5 !== 4) cormorant(k, x + px * c + pz * s, WATER_Y + py - 0.3, z - px * s + pz * c, q * 2.1 + i, (q + i) % 2);
     });
   });
   for (const [x, z, a, i] of [[-3745.6, 1520.4, 2.2, 0], [-3774.5, 1552, -1.1, 3], [-3825, 1637, 1, 6], [-3799.6, 1604, -1.6, 5]]) if (clear(x, z, 0.35)) devotee(k, x, z, a, i);
@@ -167,7 +168,7 @@ export function sanctuary(scene) {
         const a = i * 2.4, s = r * Math.sqrt((i + 0.5) / n), t = clock * (0.05 + 0.02 * (i % 4)) * (i % 2 ? 1 : -1) + i, u = X + Math.cos(a) * s + 2.4 * Math.cos(t), v = Z + Math.sin(a) * s + 2.4 * Math.sin(t),
           coot = i % 5 > 2, mesh = coot ? made.coot : made.duck;
         if ((coot ? c : d) >= mesh.count) continue;
-        set(mesh, coot ? c++ : d++, u, 0.02 + 0.015 * Math.sin(clock * 1.6 + i + k), v, i % 2 ? -t : Math.PI - t, 0, 1.15);
+        set(mesh, coot ? c++ : d++, u, WATER_Y + 0.02 + 0.015 * Math.sin(clock * 1.6 + i + k), v, i % 2 ? -t : Math.PI - t, 0, 1.15);
       }
     });
     made.duck.count = d;
@@ -175,7 +176,7 @@ export function sanctuary(scene) {
     WADERS.forEach(([X, Z], i) => {
       // Stands still, then stabs at the water.
       const beat = (clock * 0.22 + i * 0.37) % 1, stab = beat > 0.9 ? Math.sin((beat - 0.9) * 31.4) * 0.75 : 0;
-      set(made.egret, i, X, -0.12, Z, i * 1.7 + 0.5 * Math.sin(clock * 0.13 + i), stab, 1.1);
+      set(made.egret, i, X, WATER_Y - 0.12, Z, i * 1.7 + 0.5 * Math.sin(clock * 0.13 + i), stab, 1.1);
     });
     for (let i = 0; i < 26; i++) {
       const flock = i < 15 ? 0 : 1, j = flock ? i - 15 : i, side = j % 2 ? 1 : -1, row = Math.ceil(j / 2), a = clock * (flock ? -0.045 : 0.06) + flock * 2.6, R = flock ? 120 : 85, turn = flock ? -1 : 1,

@@ -1,3 +1,4 @@
+import { WATER_Y } from "./water.js";
 import * as T from "./node_modules/three/build/three.module.js";
 import { devotee } from "./khajrana.js";
 import { sculptor } from "./monuments.js";
@@ -208,7 +209,7 @@ function fountain(k) {
 function landing(k, signs) {
   const { solid, clear, light, ring } = k, { front } = tools(k, signs), z = 4480;
   solid([[343.6, z - 1.5], [364, z - 1.5], [364, z + 1.5], [343.6, z + 1.5]], 0.12, WOOD, 0.3);
-  for (let x = 345; x < 364.5; x += 3.2) for (const s of [-1.45, 1.45]) ring(x, z + s, 0, 0.08, [[0, 1], [1.15, 1], [1.15, 0]], WOOD, 6);
+  for (let x = 345; x < 364.5; x += 3.2) for (const s of [-1.45, 1.45]) ring(x, z + s, 0, 0.08, [[WATER_Y-.2, 1], [1.15, 1], [1.15, 0]], WOOD, 6);
   for (const s of [-1.45, 1.45]) solid([[345, z + s - 0.03], [364, z + s - 0.03], [364, z + s + 0.03], [345, z + s + 0.03]], 0.07, WHITE, 1.05);
   if (clear(339.5, z + 5.6, 2.2)) {
     solid([[338, z + 4], [341.4, z + 4], [341.4, z + 7.4], [338, z + 7.4]], 2.5, PALE);
@@ -224,7 +225,7 @@ function landing(k, signs) {
 
 // Pedal boat in the shape of a swan, facing +z before it is turned.
 function swan(k, x, z, angle, tint, crew = false) {
-  const { oval, rod } = sculptor(k.face, 12)(x, 0.12, z, angle, 1), c = [0xf4f1ea, 0xf0c8d4, 0xf2dc7a][tint];
+  const { oval, rod } = sculptor(k.face, 12)(x, (crew ? 0 : WATER_Y) + 0.12, z, angle, 1), c = [0xf4f1ea, 0xf0c8d4, 0xf2dc7a][tint];
   oval(c, 0, 0.16, 0, 0.82, 0.34, 1.7);
   oval(0x6a4a34, 0, 0.36, -0.15, 0.6, 0.2, 1);
   for (const s of [-1, 1]) { oval(c, 0.76 * s, 0.5, -0.3, 0.14, 0.36, 0.95); rod(STEEL, 0.03, [0.55 * s, 0.5, -0.9], [0.55 * s, 1.75, -0.9]); rod(STEEL, 0.03, [0.55 * s, 0.5, 0.6], [0.55 * s, 1.75, 0.6]); }
@@ -332,7 +333,7 @@ export function leisure(scene, play) {
     boats.forEach((boat, i) => {
       boat.visible = near;
       const way = i % 2 ? -1 : 1, a = way * clock * (i === 5 ? 0.022 : 0.012 + 0.002 * i) + i * 1.05, rx = i === 5 ? 105 : 32 + i * 8, rz = i === 5 ? 120 : 30 + i * 14, cx = i === 5 ? 490 : 438, cz = i === 5 ? 4400 : 4460;
-      boat.position.set(cx + Math.cos(a) * rx, 0.03 * Math.sin(clock * 1.3 + i), cz + Math.sin(a) * rz);
+      boat.position.set(cx + Math.cos(a) * rx, WATER_Y + 0.03 * Math.sin(clock * 1.3 + i), cz + Math.sin(a) * rz);
       boat.rotation.set(0.012 * Math.sin(clock * 1.1 + i), Math.atan2(-Math.sin(a) * rx * way, Math.cos(a) * rz * way), 0.02 * Math.sin(clock * 0.9 + i * 2));
     });
     // The show has music from dusk on.

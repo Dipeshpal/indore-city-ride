@@ -2,6 +2,7 @@ const fs = require("node:fs");
 fs.mkdirSync("dist/vendor", { recursive: true });
 for (const name of [
   "index.html",
+  "water.js",
   "ride.js","cinema.js","post.js","atmosphere.js","palace.js","storefronts.js","vehicles.js","life.js","rajwada.js","vegetation.js","map.js","monuments.js",
   "physics.js",
   "kit.js",
@@ -66,7 +67,7 @@ for (const name of [
     .replaceAll("./node_modules/n8ao/dist/", "./vendor/");
   fs.writeFileSync("dist/" + name, source);
 }
-for (const name of ["city.json", "expansion.json", "base.json", "routes.json", "corrections.json", "tiles", "assets", "manifest.webmanifest", "icons", "LICENSE", "CREDITS.md"])
+for (const name of ["city.json", "terrain.json", "expansion.json", "base.json", "routes.json", "corrections.json", "tiles", "assets", "manifest.webmanifest", "icons", "LICENSE", "CREDITS.md"])
   fs.cpSync(name, "dist/" + name, { recursive: true });
 for (const file of [
   "build/three.module.js",
@@ -98,7 +99,7 @@ const phone = "(any-pointer: coarse), (max-width: 759px)",
   hints = [
     ...fs.readdirSync("dist").filter((file) => file.endsWith(".js")).map((file) => hint(file)),
     ...["three.module.js", "three.core.js", "postprocessing.js", "N8AO.js", "HDRLoader.js", "Pass.js"].map((file) => hint("vendor/" + file)),
-    ...["city.json", "expansion.json", "base.json", "corrections.json", "tiles/index.json"].map((file) => hint(file, 'as="fetch" crossorigin')),
+    ...["city.json", "terrain.json", "expansion.json", "base.json", "corrections.json", "tiles/index.json"].map((file) => hint(file, 'as="fetch" crossorigin')),
     hint("assets/sky_1k.hdr", `as="fetch" crossorigin media="${phone}"`),
     ...sheets.map((name) => hint(`assets/pbr/1k/${name}.webp`, `as="image" crossorigin fetchpriority="low" media="${phone}"`)),
   ],

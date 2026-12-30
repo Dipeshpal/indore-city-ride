@@ -80,6 +80,8 @@ No building outside the hand-built 2 km around Rajwada is modelled by hand. `pyt
 
 `open_data.py` downloads and samples the sources (`python -m pip install duckdb rasterio scipy requests "shapely>=2"`) and caches them in `~/.cache/indore-city-ride/open-data`. The tile format is described at the top of `stream_tiles.py`.
 
+`stream_tiles.py` also generates `terrain.json`. After editing water or grass outlines by hand, run `python basins.py` to rebuild the shoreline from the local tiles. Each surface stores an outer ring and any holes. A third coordinate of 1 marks an edge shared with another water mesh so it needs no bank. The shared water height in `water.js` is a gameplay estimate, 2.2 metres below street level.
+
 `kit.js` draws each building from its outline, storeys and one of nine styles (colony, old city, market, tower, basti, industrial, civic, mandir, other worship) read from its size and neighbours. It adds windows, balconies, shutters, signboards, stair heads, water tanks, street poles and wires. Walls within about 750 m load over several frames, and close-up detail is added near the rider.
 
 What is real and what is not: positions, outlines, roads, trees and names come from the data. Heights are satellite estimates, close for tall buildings and within about a storey for most low ones. Wall colours, windows and balconies are invented, because no open dataset records how Indore's walls look. Names can be out of date or on the wrong face of a building.

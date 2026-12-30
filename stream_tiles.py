@@ -945,6 +945,8 @@ def build():
         old.unlink()
     for k, data in tiles.items():
         save(out / f"{k}.json", data)
+    from basins import bake
+    bake(tiles, city["water"])
     # Main roads for the city map, simplified to about 4 m.
     roads = [[[round(v) for p in LineString(path).simplify(4).coords for v in p], width] for path, _, width in main]
     save(out / "index.json", {"tiles": sorted(tiles), "roads": roads, "areas": areas(places), "metro": {

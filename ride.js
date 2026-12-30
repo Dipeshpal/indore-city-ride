@@ -59,7 +59,8 @@ import { install } from "./install.js";
 import { daylight, sunAt, glow, lamp, forgetLamps, lampsNear } from "./daylight.js";
 import { radio } from "./radio.js";
 import * as T from "./node_modules/three/build/three.module.js";
-const [city, expansion] = await Promise.all(["city.json","expansion.json"].map(async file => {
+import { WATER_Y } from "./water.js";
+const [city, expansion, terrain] = await Promise.all(["city.json","expansion.json","terrain.json"].map(async file => {
   const response = await fetch(file);
   if (!response.ok) throw new Error("Cannot load " + file);
   return response.json();
@@ -372,38 +373,38 @@ function solid(p, h, c, y = 0) {
     quad([x, y, z], [u, y, v], top[j], top[i], c);
   }
 }
-// Ground with the Kanh channel cut out, so the river sits below the streets.
-const RIVER_HALF = 15,
-  RIVER_DEPTH = 2.2;
-const riverRuns = [];
-for (const path of water) {
-  let run = [];
-  for (const p of path) {
-    if (p[0] > -2400 && p[0] < 4500 && p[1] > -2350 && p[1] < 2150) run.push(p);
-    else if (run.length) riverRuns.push(run), (run = []);
+// Ground and water use the same baked shoreline, including islands.
+const RIVER_HALF = 15, RIVER_DEPTH = -WATER_Y;
+function horizontal(rings, y, color) {
+  const [outer, ...holes] = rings.map(r => r.map(([x,z]) => new T.Vector2(x,z)));
+  const triangles = T.ShapeUtils.triangulateShape(outer, holes);
+  const points = [outer,...holes].flat();
+  const at = i => [points[i].x, y, points[i].y];
+  for (const [a,b,c] of triangles)
+    face(at(c),at(b),at(a),color);
+}
+function basin(polygons) {
+  paint(WATER);
+  for (const rings of polygons) horizontal(rings, WATER_Y, 0x488b95);
+  paint(STONE);
+  for (const rings of polygons) for (const ring of rings) {
+    for (let i = 0; i < ring.length; i++) {
+      const [x,z,seam] = ring[i], [u,v] = ring[(i+1)%ring.length];
+      if (seam) continue;
+      // Pale coping, stone retaining face and a darker damp waterline.
+      const band = (top, bottom, color) =>
+        quad([x,top,z], [u,top,v], [u,bottom,v], [x,bottom,z], color);
+      const scale = .18 / (Math.hypot(u-x,v-z) || 1);
+      const dx = (v-z)*scale, dz = (x-u)*scale;
+      quad([x-dx,.022,z-dz], [u-dx,.022,v-dz], [u+dx,.022,v+dz], [x+dx,.022,z+dz], 0xd2bfa4);
+      band(.022, -.16, 0xd2bfa4);
+      band(-.16, WATER_Y+.34, 0xaa947c);
+      band(WATER_Y+.34, WATER_Y-.15, 0x635e4d);
+    }
   }
-  if (run.length > 1) riverRuns.push(run);
 }
-const banks = riverRuns.map((run) => {
-  const left = [], right = [];
-  run.forEach(([x, z], i) => {
-    const [a, b] = run[Math.max(0, i - 1)], [c, d] = run[Math.min(run.length - 1, i + 1)];
-    const l = Math.hypot(c - a, d - b) || 1, nx = (d - b) / l, nz = -(c - a) / l;
-    left.push([x + nx * RIVER_HALF, z + nz * RIVER_HALF]);
-    right.push([x - nx * RIVER_HALF, z - nz * RIVER_HALF]);
-  });
-  return [left, right];
-});
-{
-  const outer = [[-2450, -2400], [4550, -2400], [4550, 2200], [-2450, 2200]];
-  const holes = banks.map(([left, right]) => left.concat(right.slice().reverse()));
-  const all = outer.concat(...holes);
-  for (const [i, j, k] of T.ShapeUtils.triangulateShape(
-    outer.map((v) => new T.Vector2(...v)),
-    holes.map((h) => h.map((v) => new T.Vector2(...v))),
-  ))
-    face([all[k][0], 0, all[k][1]], [all[j][0], 0, all[j][1]], [all[i][0], 0, all[i][1]], 0xddd2c5);
-}
+for (const land of terrain.core.land) horizontal(land, 0, 0xddd2c5);
+basin(terrain.core.water);
 let seed = 987;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 function flush() {
@@ -413,7 +414,8 @@ function flush() {
   vertices.length = colors.length = marks.length = 0;
   opening = layer;
 }
-let opening = layer;
+// The first batch starts with ground and ends with the stone banks.
+let opening = GROUND;
 flush();
 surface = 1;
 paint(PLASTER);
@@ -886,36 +888,15 @@ const crossings = [
   return {x,z,dx,dz,length,width};
 });
 const channel=[];
-// Stone bank walls from street level down to the water.
-paint(STONE);
-for (const [left, right] of banks)
-  for (const side of [left, right])
-    for (let i = 1; i < side.length; i++) {
-      const [x, z] = side[i - 1], [u, v] = side[i];
-      quad([x, 0, z], [u, 0, v], [u, -RIVER_DEPTH - 0.4, v], [x, -RIVER_DEPTH - 0.4, z], 0xb9a58a);
-    }
-paint(WATER);
-// River centreline and stepped banks
+// River centreline for crossing guards and bridge supports.
 for (const path of water)
   for (let i = 1; i < path.length; i++) {
     const [x, z] = path[i - 1],
       [u, v] = path[i],
       len = Math.hypot(u - x, v - z);
     if (!len) continue;
-    if(Math.min(x,u)>2100 || Math.max(x,u)<-2100 || Math.min(z,v)>2060 || Math.max(z,v)<-2150)continue;
+    if (Math.min(x,u)>4534 || Math.max(x,u)<-2434 || Math.min(z,v)>2184 || Math.max(z,v)<-2384) continue;
     channel.push({x,z,dx:u-x,dz:v-z,len2:len*len});
-    const edge = (a, b, d) => [
-      a + (d * (v - z)) / len,
-      -RIVER_DEPTH,
-      b - (d * (u - x)) / len,
-    ];
-    quad(
-      edge(x, z, 15),
-      edge(u, v, 15),
-      edge(u, v, -15),
-      edge(x, z, -15),
-      0x488b95,
-    );
   }
 // Any other road over the channel gets a girder so no ribbon floats on air.
 paint(STONE);
@@ -1507,7 +1488,7 @@ function note(text, time = 2200) {
 function walkable(X, Z) {
   if (upThere(X, Z)) return rideable(X, Z);
   if (!inBounds(X, Z) || !safeCrossing(X, Z) || wall(X, Z, 0.26)) return false;
-  return insidePalace(X, Z, -46.4) || mandir(X, Z) || rideable(X, Z) || !wall(X, Z, 0.9);
+  return insidePalace(X, Z, -46.4) || mandir(X, Z) || rideable(X, Z) || (!inLake(X,Z) && !wall(X, Z, 0.9));
 }
 function toggleWalk() {
   if (tour) return;
@@ -1832,10 +1813,12 @@ function groundRideable(X, Z) {
   // The Rajwada garden island.
   if (X > 46.6 && X < 79.4 && Z > -84.4 && Z < -35.6) return false;
   const { best, road } = nearest(X, Z);
+  // A road crossing carries the rider, its generous verge cannot carry them over water.
+  if (inLake(X, Z)) return best <= 0;
   if (best < (road.width >= 6 ? 5.25 : 2.4)) return true;
   // Open ground everywhere else: yards, paving and parks. Buildings, walls
   // and trees stop the bike by collision.
-  return !insidePalace(X, Z, -46.4) && !mandir(X, Z) && !inLake(X, Z);
+  return !insidePalace(X, Z, -46.4) && !mandir(X, Z);
 }
 function inLake(X, Z) {
   return !!streamed.get(tileOf(X, Z))?.lakes?.some((p) => {
@@ -1965,7 +1948,14 @@ const shapes = { solid: smooth.solid, quad: smooth.quad, face: smooth.face, ring
 // Build one tile a step at a time; construct() spreads the steps over frames.
 function* buildTile(id, data) {
   const tile = streamed.get(id), [ox, oz] = id.split("_").map((n) => n * TILE), x1 = ox + TILE, z1 = oz + TILE;
-  // Ground outside the base plane only, so the two never overlap and flicker.
+  const scenes = SCENES.filter(({ at }) => tileOf(...at) === id);
+  const baked = terrain[id], ponds = scenes.flatMap(s => s.waters || []);
+  const unpack = flat => Array.from({ length: flat.length/2 }, (_, i) =>
+    [ox+flat[2*i]/10, oz+flat[2*i+1]/10]);
+  if (data.w || ponds.length) tile.lakes = [...(data.w || []).map(unpack), ...ponds];
+  const grass = [...(baked?.grass ?? (data.g || []).map(p => [unpack(p)])),
+    ...scenes.flatMap(s => s.lawns || []).map(p => [p])];
+  // The core spans parts of the outermost cells. Only fill the land beyond it.
   const pieces = [], top = Math.max(oz, -2400), end = Math.min(z1, 2200);
   if (oz < -2400) pieces.push([ox, oz, x1, Math.min(z1, -2400)]);
   if (z1 > 2200) pieces.push([ox, Math.max(oz, 2200), x1, z1]);
@@ -1973,25 +1963,15 @@ function* buildTile(id, data) {
     if (ox < -2450) pieces.push([ox, top, Math.min(x1, -2450), end]);
     if (x1 > 4550) pieces.push([Math.max(ox, 4550), top, x1, end]);
   }
-  if (pieces.length)
-    tile.meshes.push(...emit(id, 0, PLASTER, () => {
-      for (const [a, c, e, f] of pieces) quad([a, 0, f], [e, 0, f], [e, 0, c], [a, 0, c], 0xc4b69f);
-    }));
-  const scenes = SCENES.filter(({ at }) => tileOf(...at) === id);
-  for (const { lawns } of scenes) for (const lawn of lawns || []) (data.g ||= []).push(lawn.flatMap(([X, Z]) => [(X - ox) * 10, (Z - oz) * 10]));
+  if (pieces.length || grass.length) tile.meshes.push(...emit(id, 0, PLASTER, () => {
+    const dry = baked?.land ?? pieces.map(([a,c,e,f]) => [[[a,c],[e,c],[e,f],[a,f]], ...ponds]);
+    for (const rings of dry) horizontal(rings, 0, 0xc4b69f);
+    for (const rings of grass) horizontal(rings, .012, 0x6f8450);
+    if (baked?.water) basin(baked.water);
+    if (ponds.length) basin(ponds.map(p => [p]));
+  }));
   for (const { bare } of scenes)
     if (bare && data.t) data.t = data.t.filter((_, i, all) => { const k = i - (i % 3); return !bare.some((p) => contains(p, ox + all[k] / 10, oz + all[k + 1] / 10)); });
-  for (const { waters } of scenes) for (const shore of waters || []) (data.w ||= []).push(shore.flatMap(([X, Z]) => [(X - ox) * 10, (Z - oz) * 10]));
-  // Parks and playing fields, then lakes, just above the ground and under the roads.
-  for (const [list, material, y, color] of [[data.g, PLASTER, 0.012, 0x6f8450], [data.w, WATER, 0.018, 0x488b95]])
-    if (list) tile.meshes.push(...emit(id, 0, material, () => {
-      for (const flat of list) {
-        const p = Array.from({ length: flat.length / 2 }, (_, i) => [ox + flat[i * 2] / 10, oz + flat[i * 2 + 1] / 10]);
-        if (material === WATER) (tile.lakes ||= []).push(p);
-        for (const [i, j, k] of T.ShapeUtils.triangulateShape(p.map((v) => new T.Vector2(...v)), []))
-          face([p[k][0], y, p[k][1]], [p[j][0], y, p[j][1]], [p[i][0], y, p[i][1]], color);
-      }
-    }));
   tile.paths = [...(data.r || []).map(([path, , width, half]) => ({ path, width, dual: !!half })),
     ...mapped.filter(({ path }) => path.some(([X, Z], k) => {
       const [u, v] = path[k + 1] || path[k];
@@ -2586,6 +2566,32 @@ const audio = sound($("audio"), line => {
     clear: (X, Z, r) => !wall(X, Z, Math.max(0.2, r)) && (r < 0 || nearest(X, Z).best > r),
   }),
   climate = weather({
+    shoreline(ctx, X, Z) {
+      // The rain shader needs only a small, local mask. Keep bridges dry.
+      ctx.fillStyle = "white";
+      function fill(rings) {
+        ctx.beginPath();
+        for (const ring of rings) {
+          ctx.moveTo(...ring[0]);
+          for (const [x,z] of ring) ctx.lineTo(x,z);
+          ctx.closePath();
+        }
+        ctx.fill("evenodd");
+      }
+      for (const rings of terrain.core.water) fill(rings);
+      for (const [id,tile] of streamed) {
+        if (gap2(id,X,Z) > 1) continue;
+        for (const lake of tile.lakes || []) fill([lake]);
+      }
+      ctx.strokeStyle = "black";
+      for (const road of roadsByCell.get(cell(X)*65536+cell(Z)) || []) {
+        ctx.beginPath();
+        ctx.moveTo(road.x,road.z);
+        ctx.lineTo(road.x+road.a,road.z+road.d);
+        ctx.lineWidth = road.width;
+        ctx.stroke();
+      }
+    },
     scene, tier, select: $("weather"), roads: [layers[GROUND].material, layers[ASPHALT].material], walls: [layers[PLASTER].material],
     thunder: (after) => crowd.events.push({ kind: "thunder", after, id: 0, x, z }), refresh: () => day.refresh(),
   }),
@@ -2731,8 +2737,8 @@ function mood(now) {
   if (now - shoreAt > 500) {
     shoreAt = now;
     shore = null;
-    if (inLake(x, z) || [...streamed.values()].some(({ lakes }) => lakes?.some((p) => p.some(([X, Z]) => Math.hypot(X - x, Z - z) < 130)))) shore = 0.018;
-    else if (channel.some((c) => Math.hypot(c.x - x, c.z - z) < 60)) shore = -RIVER_DEPTH;
+    if (inLake(x, z) || [...streamed.values()].some(({ lakes }) => lakes?.some((p) => p.some(([X, Z]) => Math.hypot(X - x, Z - z) < 130)))) shore = WATER_Y;
+    else if (channel.some((c) => Math.hypot(c.x - x, c.z - z) < 60)) shore = WATER_Y;
   }
   // Phones show wet roads and puddles with the sky alone.
   const street = wet > 0.05, on = tier === "high" && mode !== 2 && !(street && aloft);

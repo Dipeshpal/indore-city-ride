@@ -1,4 +1,5 @@
 import * as T from "./node_modules/three/build/three.module.js";
+import { WATER_Y } from "./water.js";
 
 // Monsoon rain: falling drops and splashes around the camera, wet roads that
 // mirror the sky, and now and then lightning. Drops keep their place in the
@@ -7,7 +8,7 @@ const KEY = "ride-weather", BOX = [34, 17, 34];
 // How wet it is, from 0 to 1. Pedestrians look at it for their umbrellas.
 export const sky = { wet: 0 };
 
-export function weather({ scene, select, roads, walls, tier, thunder, refresh }) {
+export function weather({ scene, select, roads, walls, tier, thunder, refresh, shoreline }) {
   const asked = new URLSearchParams(location.search).get("weather"), calm = matchMedia("(prefers-reduced-motion:reduce)");
   let choice = asked;
   if (choice !== "rain" && choice !== "clear")
@@ -48,10 +49,31 @@ export function weather({ scene, select, roads, walls, tier, thunder, refresh })
     })),
     dots = new T.BufferGeometry(), splashes = Math.round(count / 5), spots = new Float32Array(splashes * 3);
   for (let i = 0; i < spots.length; i++) spots[i] = Math.random();
+  // Sample the water footprint in world space, without a raycast per drop.
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d"), mask = new T.CanvasTexture(canvas);
+  mask.flipY = mask.generateMipmaps = false;
+  mask.minFilter = mask.magFilter = T.NearestFilter;
+  const center = new T.Vector2(Infinity, Infinity);
+  function refreshMask(x, z) {
+    if (Math.abs(x-center.x)<6 && Math.abs(z-center.y)<6) return;
+    center.set(x,z);
+    ctx.resetTransform();
+    ctx.clearRect(0,0,128,128);
+    ctx.translate(64,64);
+    ctx.scale(128/48,128/48);
+    ctx.translate(-x,-z);
+    shoreline(ctx,x,z);
+    mask.needsUpdate = true;
+  }
   dots.setAttribute("position", new T.BufferAttribute(spots, 3));
   const rings = new T.Points(dots, new T.ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false, fog: false,
+    uniforms: { ...uniforms, waterMask: { value: mask }, center: { value: center } },
+    transparent: true, depthWrite: false, fog: false,
     vertexShader: `uniform vec3 box, eye; uniform float clock, ground; varying float vAge;
+      uniform sampler2D waterMask;
+      uniform vec2 center;
       ${wrap}
       void main() {
         float t = clock * 2.3 + position.y * 9.0;
@@ -59,7 +81,8 @@ export function weather({ scene, select, roads, walls, tier, thunder, refresh })
         // Each splash lands somewhere new.
         vec3 seed = fract(position + floor(t) * vec3(0.317, 0.0, 0.713));
         vec3 p = wrapped(vec3(seed.x, 0.0, seed.z), vec3(0.0));
-        p.y = ground + 0.09;
+        float wet = texture2D(waterMask, (p.xz-center)/48.0+0.5).r;
+        p.y = (wet > 0.5 && ground < 0.5 ? ${WATER_Y.toFixed(2)} : ground) + 0.09;
         vec4 view = viewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * view;
         gl_PointSize = min(46.0, (0.05 + vAge * 0.16) * 900.0 / max(1.0, -view.z));
@@ -111,6 +134,7 @@ export function weather({ scene, select, roads, walls, tier, thunder, refresh })
       }
       rain.visible = rings.visible = sky.wet > 0.02;
       if (!rain.visible) return void (bolt.intensity = 0);
+      refreshMask(cam.x,cam.z);
       shelter += ((covered ? 0.12 : 1) - shelter) * Math.min(1, dt * 4);
       uniforms.eye.value.copy(cam);
       uniforms.clock.value = clock % 3600;
