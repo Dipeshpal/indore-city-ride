@@ -3,6 +3,7 @@ fs.mkdirSync("dist/vendor", { recursive: true });
 for (const name of [
   "index.html",
   "water.js",
+  "roadwork.js",
   "ride.js","cinema.js","post.js","atmosphere.js","palace.js","storefronts.js","vehicles.js","life.js","rajwada.js","vegetation.js","map.js","monuments.js",
   "physics.js",
   "kit.js",

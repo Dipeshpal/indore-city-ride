@@ -26,6 +26,14 @@ with sync_playwright() as p:
  window.stats=()=>[x,z,look,tilt,v,mode]
  window.testRide=()=>{
  const assert=(ok,label)=>{if(!ok)throw Error(label)}
+ // Recreate a single stretch without rendering. Either repair type must
+ // compress the suspension on contact and settle back to zero afterwards.
+ const spring=roadwork([{x:0,z:0,a:20,d:0,l:20,width:6}],()=>{},()=>{})
+ let peak=0
+ for(let i=0;i<120;i++)for(const side of [-1,1])
+   peak=Math.max(peak,spring(i/6,side*1.08,Math.PI/2,10,1/120,true))
+ assert(peak>.003&&peak<.06,'suspension reacts within travel')
+ assert(spring(9,1.08,Math.PI/2,10,.01,false)===0,'reduced motion disables suspension')
  const a=crowd(37,-45,0,0).filter(o=>!o.parked)
  function color(body){
  const mesh=scene.getObjectByProperty('uuid',body.model)
