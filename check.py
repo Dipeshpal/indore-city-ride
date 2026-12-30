@@ -33,9 +33,16 @@ with sync_playwright() as p:
  assert t.locator('[data-k="w"]').get_attribute('aria-pressed')=='true'
  t.tap('[data-k=" "]')
  assert t.locator('[data-k="w"]').get_attribute('aria-pressed')=='false'
+ assert t.locator('[data-k="d"]').bounding_box()['x']<206
+ t.tap('#pickControls')
+ t.tap('[data-mode="buttons"]')
+ assert t.locator('[data-k="d"]').bounding_box()['x']>206
  t.tap('#menu')
- t.select_option('#inputMode','joystick')
- t.tap('#dismiss')
+ t.tap('#inputMode')
+ t.tap('[data-mode="right"]')
+ assert t.locator('#stick').bounding_box()['x']>206
+ t.tap('#pickControls')
+ t.tap('[data-mode="joystick"]')
  t.set_viewport_size({'width':780,'height':412})
  t.wait_for_timeout(500)
  assert t.locator('#stick').is_visible() and not t.locator('[data-k="a"]').is_visible()
@@ -46,4 +53,7 @@ with sync_playwright() as p:
  t.mouse.move(x,y+36)
  assert t.locator('[data-k="w"]').get_attribute('aria-pressed')=='false'
  t.mouse.up()
+ t.reload()
+ t.wait_for_function('document.querySelector("#street").textContent.includes("Rajwada")',timeout=60000)
+ assert t.locator('#stick').bounding_box()['x']<390
  print('Phone layout passed')

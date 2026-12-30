@@ -412,7 +412,29 @@ footer span{transition:opacity .7s}
 @media(prefers-reduced-motion:reduce){#stamped{animation:none}}
 @media(max-height:420px){#passport header{padding:7px 14px 0}#passport h2{font-size:17px}#passport p{padding:0 14px 6px;font-size:12px}#passport .extras{padding:0 14px 8px}.stamps{padding:0 14px 12px}}
 /* Keep primary actions on the ride, and group less frequent settings. */
-#stick,#more,#inputMode{display:none}
+#stick,#more,#inputMode,#pickControls{display:none}
+#controlPicker{box-sizing:border-box;width:min(94vw,490px);max-height:94dvh;overflow:auto;overscroll-behavior:contain;
+  padding:16px;border-radius:24px;border:1px solid #ffffff42;color:white;background:#102c29;font:14px system-ui;touch-action:pan-y}
+#controlPicker::backdrop{background:#02141499;backdrop-filter:blur(4px)}
+#controlPicker h2{margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;font-size:19px}
+#controlPicker button{color:inherit;font:inherit;touch-action:manipulation}
+#controlPicker #closeControls{width:44px;height:44px;padding:0;border-radius:50%;font-size:22px}
+#layouts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#layouts button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 4px;white-space:normal;
+  background:#ffffff08;border:1px solid #ffffff35;border-radius:16px}
+#layouts button[aria-pressed=true]{background:#284339;border-color:#ffca6b;box-shadow:inset 0 0 0 1px #ffca6b;color:#ffce7a}
+#layouts b{font-size:15px;line-height:1.3}
+#layouts small{font-size:12px;letter-spacing:normal;color:#d1e2de}
+#layouts span{display:flex;justify-content:space-between;align-items:end;background:#091e1d;padding:6px;
+  border-radius:9px;width:min(80%,124px);height:36px;color:#fff}
+#layouts i{font:700 16px/1.1 system-ui;letter-spacing:2px}
+#layouts em{color:#ffcb69;font:700 13px/1.3 system-ui}
+#layouts .knob{font-size:32px;line-height:1}
+#controlPicker p{margin:12px 0 0;color:#c1dad4;font-size:13px;text-align:center}
+@media(orientation:landscape) and (min-width:540px){
+  #controlPicker{width:min(95vw,760px);padding:12px}
+  #layouts{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 @media(min-width:971px) and (not (any-pointer:coarse)){
   #settings{gap:6px;align-content:flex-start}
   #settings :is(button,select){font-size:13px;min-height:40px;padding:8px 12px;border-radius:14px}
@@ -425,6 +447,18 @@ footer span{transition:opacity .7s}
 }
 @media(max-width:970px),(any-pointer:coarse){
   #inputMode{display:block;background:#ffc35d;color:#112c27;font-weight:750}
+  #pickControls svg{position:static;width:24px;height:24px;transform:none}
+  #touch #pickControls{display:flex;align-items:center;justify-content:center;gap:6px;grid-area:2/3;align-self:end;
+    justify-self:center;width:100%;max-width:108px;height:44px;border-radius:24px;color:#ffda90;background:#092321ce}
+  #touch.paired button[data-k="d"]{grid-area:2/2}
+  #touch.paired button[data-k="s"]{grid-area:1/4}
+  #touch.paired button[data-k=" "]{grid-area:2/4}
+  #touch.paired button[data-k="w"]{grid-area:2/5}
+  #touch.analog.right #stick{grid-area:1/4/3/6;justify-self:end}
+  #touch.right button[data-k="shift"]{grid-area:1/1}
+  #touch.right button[data-k=" "]{grid-area:1/2}
+  #touch.right button[data-k="s"]{grid-area:2/2}
+  #touch.right button[data-k="w"]{grid-area:2/1}
   #settings #jump{position:absolute;width:1px}
   #menuTitle{align-self:center}
   #touch{--pad:clamp(56px,16vmin,78px);grid-template-columns:var(--pad) var(--pad) 1fr var(--pad) var(--pad);
@@ -458,6 +492,10 @@ footer span{transition:opacity .7s}
   #route{top:calc(var(--top) + 106px);max-width:94vw;width:max-content}
   #touch{--pad:clamp(52px,16vw,72px);gap:6px}
 }
+@media(max-width:480px){
+  #pickControls span{display:none}
+  #touch #pickControls{max-width:48px}
+}
 </style>
   <script type="importmap">
     { "imports": {
@@ -489,7 +527,7 @@ footer span{transition:opacity .7s}
   <nav id="settings" aria-label="Ride settings">
     <strong id="menuTitle">Ride settings</strong>
     <button id="dismiss" aria-label="Close menu">&times;</button>
-    <select id="inputMode" aria-label="Steering controls"><option value="buttons">Buttons</option><option value="joystick">Joystick</option></select>
+    <button id="inputMode" aria-haspopup="dialog">Controls</button>
     <button id="more" aria-expanded="false">More</button>
     <button id="goto" aria-label="Choose a place on the map">Go to…</button>
     <select id="jump" aria-label="Jump to location">
@@ -580,7 +618,22 @@ footer span{transition:opacity .7s}
     <circle cx="375" cy="84" r="8" fill="#ffbb54" />
   </svg>
   <div id="dash"><b id="speed">0</b> km/h</div>
+<dialog id="controlPicker" aria-labelledby="controlTitle">
+  <h2 id="controlTitle">Choose controls<button id="closeControls" aria-label="Close controls">×</button></h2>
+  <div id="layouts">
+    <button data-mode="paired"><span aria-hidden="true"><i>← →</i><em>− ⇧<br>■ ▲</em></span><b>Classic</b><small>Steer on the left</small></button>
+    <button data-mode="buttons"><span aria-hidden="true"><i>■<br>← −</i><em>⇧<br>▲ →</em></span><b>Split arrows</b><small>One per thumb</small></button>
+    <button data-mode="joystick"><span aria-hidden="true"><i class="knob">◉</i><em>■ ⇧<br>− ▲</em></span><b>Left joystick</b><small>Drag with left thumb</small></button>
+    <button data-mode="right"><span aria-hidden="true"><em>⇧ ■<br>▲ −</em><i class="knob">◉</i></span><b>Right joystick</b><small>Drag with right thumb</small></button>
+  </div>
+  <p>Tap Ride to cruise. With a joystick, drag to steer and pull down to brake.</p>
+</dialog>
 <div id="touch">
+<button id="pickControls" aria-haspopup="dialog" aria-label="Choose controls">
+  <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+    <path d="M8 6h8q4 0 5 6l1 5q0 4-4 1l-3-3H9l-3 3q-4 3-4-1l1-5q1-6 5-6Z M6 11h4M8 9v4M15 12h.2M18 10h.2"/>
+  </svg><span>Controls</span>
+</button>
 <div id="stick" role="group" aria-label="Drag to steer, up to ride, down to brake"><span>AUTO</span><i></i><span>BRAKE</span></div>
 <button data-k="a" aria-label="Steer left">←</button><button data-k="d" aria-label="Steer right">→</button>
 <button id="bell">Bell</button><button id="openMap">Map</button>
