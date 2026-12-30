@@ -1582,7 +1582,7 @@ const mobile = matchMedia("(max-width:970px), (any-pointer:coarse)");
 addEventListener("pointerdown", (e) => e.target.closest("#keys") || ($("keys").hidden = true));
 const controls = [...document.querySelectorAll("[data-k]")];
 const presses = new Map();
-const stick = $("stick"), layout = $("inputMode"), rideButton = document.querySelector('[data-k="w"]');
+const stick = $("stick"), picker = $("controlPicker"), rideButton = document.querySelector('[data-k="w"]');
 let stickPointer = null, stickTurn = 0, stickBrake = false, cruise = false, triedScreen = false;
 function drive(on) {
   cruise = on;
@@ -1597,13 +1597,29 @@ function centerStick() {
   stick.style.removeProperty("--dy");
   stick.classList.remove("braking");
 }
-try { if (localStorage.getItem("ride-input") === "joystick") layout.value = "joystick"; } catch {}
-layout.onchange = () => {
+const layouts = [...picker.querySelectorAll("[data-mode]")];
+function chooseLayout(mode) {
   releaseControls();
-  $("touch").classList.toggle("analog", layout.value === "joystick");
-  try { localStorage.setItem("ride-input", layout.value); } catch {}
+  const touch = $("touch");
+  touch.classList.toggle("paired", mode === "paired");
+  touch.classList.toggle("analog", mode === "joystick" || mode === "right");
+  touch.classList.toggle("right", mode === "right");
+  for (const option of layouts) option.setAttribute("aria-pressed", String(mode === option.dataset.mode));
+}
+let savedMode;
+try { savedMode = localStorage.getItem("ride-input"); } catch {}
+chooseLayout(layouts.some(option => option.dataset.mode === savedMode) ? savedMode : "paired");
+$("pickControls").onclick = $("inputMode").onclick = () => {
+  setMenu(false);
+  picker.showModal();
+  picker.querySelector('[aria-pressed=true]').focus();
 };
-layout.onchange();
+$("closeControls").onclick = () => picker.close();
+for (const option of layouts) option.onclick = () => {
+  chooseLayout(option.dataset.mode);
+  try { localStorage.setItem("ride-input", option.dataset.mode); } catch {}
+  picker.close();
+};
 function slideStick(e) {
   if (stickPointer !== e.pointerId) return;
   const r = stick.getBoundingClientRect(), radius = r.width*.32;
@@ -1629,7 +1645,7 @@ $("touch").addEventListener("pointercancel",releaseControls);
 matchMedia("(orientation:portrait)").addEventListener("change",releaseControls);
 // Touch activation becomes available on release. Respect manual exit.
 $("touch").addEventListener("pointerup", e => {
-  if (triedScreen || !mobile.matches || e.pointerType !== "touch") return;
+  if (triedScreen || !mobile.matches || e.pointerType !== "touch" || !e.target.closest("[data-k],#stick")) return;
   triedScreen = true;
   if (document.fullscreenEnabled && !document.fullscreenElement && !matchMedia("(display-mode:standalone)").matches)
     document.documentElement.requestFullscreen().catch(() => {});
@@ -1655,6 +1671,7 @@ function setMenu(open) {
   else if (mobile.matches) $("menu").focus({preventScroll:true});
 }
 function layoutControls() {
+  if (!mobile.matches) picker.close();
   setMenu(false);
   if (mobile.matches) $("settings").append($("bell"), $("location"));
   else {
@@ -1680,6 +1697,7 @@ $("goto").onclick = () => {
   atlas.choose();
 };
 onkeydown = (e) => {
+  if (picker.open) return;
   const k = e.key.toLowerCase();
   if (document.body.classList.contains("menuOpen")) {
     if (k === "escape" || k === "m") setMenu(false);
@@ -2754,7 +2772,7 @@ function frame(now) {
   const elapsed = Math.max(0,(now-last)/1000),dt = Math.min(0.06,elapsed);
   last = now;
  if(atlas.open){if(now-previousMap>120){map();previousMap=now}requestAnimationFrame(frame);return}
-  if (stampBook.open || card.open || document.body.classList.contains("menuOpen")) {
+  if (picker.open || stampBook.open || card.open || document.body.classList.contains("menuOpen")) {
     post.render(dt);
     requestAnimationFrame(frame);
     return;
